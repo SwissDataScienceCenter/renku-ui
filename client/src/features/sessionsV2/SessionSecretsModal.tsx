@@ -285,10 +285,10 @@ function LoggedOutSessionSecrets({
 }
 
 function PinnedSessionSecrets({
-  rows,
-  secretsMountDirectory,
-  userSecretsReady,
-}: {
+                                rows,
+                                secretsMountDirectory,
+                                userSecretsReady,
+                              }: {
   rows: {
     item: VisibleItem;
     slot: SessionSecretSlotWithSecret | undefined;
@@ -313,6 +313,7 @@ function PinnedSessionSecrets({
     </SessionSecretAccordion>
   );
 }
+
 
 function PinnedSessionSecretItem({
   row,
