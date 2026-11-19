@@ -52,7 +52,6 @@ import {
   type SessionPostRequest,
 } from "./api/sessionsV2.api";
 import { SelectResourceClassModal } from "./components/SessionModals/SelectResourceClass";
-import DataConnectorSecretsModal from "./DataConnectorSecretsModal";
 import SaveCloudStorageCredentials from "./SaveCloudStorageCredentials";
 import { CUSTOM_LAUNCH_SEARCH_PARAM } from "./session.constants";
 import {
@@ -73,6 +72,7 @@ import SessionRemotePoolModal, {
 import SessionRepositoriesModal from "./SessionRepositoriesModal";
 import SessionSecretsModal from "./SessionSecretsModal";
 import SessionSshKeyRequiredModal from "./SessionSshKeyRequiredModal";
+import SessionStorageCredentials from "./SessionStorageCredentials";
 import EnvVariablesModal from "./SessionView/EnvVariablesModal";
 import startSessionOptionsV2Slice from "./startSessionOptionsV2.slice";
 import type {
@@ -333,11 +333,11 @@ function StartSessionWithCloudStorageModal({
           title={`Launching session ${launcher.name}`}
           status={steps}
         />
-        <DataConnectorSecretsModal
+        <SessionStorageCredentials
+          dataConnectorConfigs={configsNeedingCredentials}
           isOpen={showDataConnectorSecretsModal}
           onCancel={onCancel}
-          onStart={onStart}
-          dataConnectorConfigs={configsNeedingCredentials}
+          onFinished={onStart}
         />
       </div>
     </div>
