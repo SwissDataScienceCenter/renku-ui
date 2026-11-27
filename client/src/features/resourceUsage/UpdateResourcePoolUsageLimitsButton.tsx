@@ -149,7 +149,7 @@ function UpdateResourcePoolUsageLimitsModal({
               className="form-label"
               for={`UpdateResourcePoolUsageLimitsUser-${id}`}
             >
-              User limit (credits)
+              User limit (credits per week)
             </Label>
             <Controller
               control={control}

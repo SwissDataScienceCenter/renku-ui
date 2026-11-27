@@ -727,6 +727,7 @@ function SessionStatusV2TextQuotaInformation({
     <span className="text-muted">
       <UsageAvailable
         usageAvailableHours={resourceClass.usage_hours_remaining}
+        usageResetAt={resourceClass.usage_hours_reset_at}
       />
     </span>
   );

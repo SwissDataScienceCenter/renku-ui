@@ -429,8 +429,18 @@
           "total_limit": {
             "type": "integer"
           },
+          "total_limit_expiry": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The date when the total limit expires and potentially resets.\nIf undefined the limit does not reset or there is simply no limit.\n"
+          },
           "user_limit": {
             "type": "integer"
+          },
+          "user_limit_expiry": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The date when the user limit expires and potentially resets.\nIf undefined the limit does not reset or there is simply no limit.\n"
           }
         },
         "required": ["pool_id", "total_limit", "user_limit"]

@@ -229,6 +229,7 @@ function SessionStarting({ launcher, project }: StartSessionFromLauncherProps) {
             resourceClass?.usage_hours_remaining != null && (
               <UsageAvailable
                 usageAvailableHours={resourceClass?.usage_hours_remaining}
+                usageResetAt={resourceClass?.usage_hours_reset_at}
               />
             )
           }
@@ -570,6 +571,7 @@ function StartSessionFromLauncher({
           resourceClass?.usage_hours_remaining != null && (
             <UsageAvailable
               usageAvailableHours={resourceClass?.usage_hours_remaining}
+              usageResetAt={resourceClass?.usage_hours_reset_at}
             />
           )
         }

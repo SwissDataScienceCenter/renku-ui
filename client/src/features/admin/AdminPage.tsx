@@ -43,6 +43,7 @@ import { ErrorAlert } from "~/components/Alert";
 import RtkOrDataServicesError from "~/components/errors/RtkOrDataServicesError";
 import ChevronFlippedIcon from "~/components/icons/ChevronFlippedIcon";
 import { Loader } from "~/components/Loader";
+import { TimeCaption } from "~/components/TimeCaption";
 import AppContext from "~/utils/context/appContext";
 import { DEFAULT_APP_PARAMS } from "~/utils/context/appParams.constants";
 import { isFetchBaseQueryError } from "~/utils/helpers/ApiErrors";
@@ -305,12 +306,24 @@ function ResourcePoolItem({ resourcePool }: ResourcePoolItemProps) {
               </div>
               {usageLimits != null && (
                 <div className="col">
-                  {usageLimits.user_limit} credits / user
+                  {usageLimits.user_limit} credits / user / week
                 </div>
               )}
               {usageLimits != null && (
                 <div className="col">
                   {usageLimits.total_limit} credits total
+                  {usageLimits.total_limit_expiry && (
+                    <>
+                      {" "}
+                      <TimeCaption
+                        datetime={usageLimits.total_limit_expiry}
+                        enableTooltip
+                        noCaption
+                        prefix="(resets"
+                        suffix=")"
+                      />
+                    </>
+                  )}
                 </div>
               )}
               <div className={cx("col", "ms-auto")}>

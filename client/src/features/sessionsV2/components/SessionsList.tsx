@@ -97,6 +97,7 @@ export function SessionRowResourceRequests({
         >
           <UsageAvailable
             usageAvailableHours={usageLimit.resourceClass.usage_hours_remaining}
+            usageResetAt={usageLimit.resourceClass.usage_hours_reset_at}
           />
         </div>
       )}

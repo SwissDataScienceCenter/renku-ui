@@ -24,7 +24,7 @@
         "matching": false,
         "quota_enforced": false,
         "usage_hours_remaining": 0,
-        "usage_hours_total": 1
+        "usage_hours_reset_at": "2026-11-23T00:00:00Z"
       },
       {
         "id": 2,
@@ -38,7 +38,7 @@
         "matching": true,
         "quota_enforced": true,
         "usage_hours_remaining": 0,
-        "usage_hours_total": 1
+        "usage_hours_reset_at": "2026-11-23T00:00:00Z"
       }
     ]
   },
@@ -69,7 +69,7 @@
         "matching": true,
         "quota_enforced": true,
         "usage_hours_remaining": 200,
-        "usage_hours_total": 200
+        "usage_hours_reset_at": "2026-11-23T00:00:00Z"
       },
       {
         "id": 4,
@@ -83,7 +83,7 @@
         "matching": true,
         "quota_enforced": true,
         "usage_hours_remaining": 100,
-        "usage_hours_total": 100
+        "usage_hours_reset_at": "2026-11-23T00:00:00Z"
       },
       {
         "id": 5,
@@ -97,7 +97,7 @@
         "matching": true,
         "quota_enforced": true,
         "usage_hours_remaining": 50,
-        "usage_hours_total": 50
+        "usage_hours_reset_at": "2026-11-23T00:00:00Z"
       },
       {
         "id": 6,
@@ -111,7 +111,7 @@
         "matching": true,
         "quota_enforced": true,
         "usage_hours_remaining": 25,
-        "usage_hours_total": 25
+        "usage_hours_reset_at": "2026-11-23T00:00:00Z"
       }
     ]
   }

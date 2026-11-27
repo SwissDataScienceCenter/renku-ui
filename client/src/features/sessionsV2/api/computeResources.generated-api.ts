@@ -873,11 +873,11 @@ export type QuotaWithId = {
   id: Name;
 };
 export type UsageHoursRemaining = number;
-export type UsageHoursTotal = number;
+export type UsageHoursResetAt = string;
 export type ResourceClassWithIdFiltered = ResourceClassWithId & {
   matching?: boolean;
   usage_hours_remaining?: UsageHoursRemaining;
-  usage_hours_total?: UsageHoursTotal;
+  usage_hours_reset_at?: UsageHoursResetAt;
 };
 export type PublicFlag = boolean;
 export type RemoteConfigurationFirecrestProviderId = string;

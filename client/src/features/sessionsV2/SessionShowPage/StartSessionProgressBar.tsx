@@ -59,6 +59,7 @@ export function StartSessionProgressBarV2({
         {resourceClass?.usage_hours_remaining != null && (
           <UsageAvailable
             usageAvailableHours={resourceClass.usage_hours_remaining}
+            usageResetAt={resourceClass.usage_hours_reset_at}
           />
         )}
         <div className={cx("d-flex", "gap-3", "mt-3")}>

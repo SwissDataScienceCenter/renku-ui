@@ -19,6 +19,7 @@
 import cx from "classnames";
 import { Alarm, Stopwatch } from "react-bootstrap-icons";
 
+import { TimeCaption } from "../../components/TimeCaption";
 import { dataConnectorsOverrideFromConfig } from "../cloudStorage/projectCloudStorage.utils";
 import { FaviconStatus } from "../display/display.types";
 import type {
@@ -736,15 +737,32 @@ export function usageAvailableString(
 
 export function UsageAvailable({
   usageAvailableHours,
+  usageResetAt,
 }: {
   usageAvailableHours: number;
+  usageResetAt?: string;
 }) {
+  const resetCaption = usageResetAt && (
+    <>
+      {" "}
+      (
+      <TimeCaption
+        datetime={usageResetAt}
+        enableTooltip
+        noCaption
+        prefix="resets"
+      />
+      )
+    </>
+  );
+
   if (usageAvailableHours <= 0)
     return (
       <>
         <Alarm fontSize={16} className={cx("flex-shrink-0", "me-2")} />
         <span>
           Usage quota for this resource pool <strong>has been reached</strong>
+          {resetCaption}
         </span>
       </>
     );
@@ -755,6 +773,7 @@ export function UsageAvailable({
       <span>
         <strong>{usageAvailableString(usageAvailableHours, false)}</strong>{" "}
         until quota is used
+        {resetCaption}
       </span>
     </>
   );

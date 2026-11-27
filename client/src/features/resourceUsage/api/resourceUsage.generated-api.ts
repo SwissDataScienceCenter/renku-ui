@@ -122,7 +122,15 @@ export type ResourceUsageSummary = {
 export type ResourcePoolLimits = {
   pool_id: number;
   total_limit: number;
+  /** The date when the total limit expires and potentially resets.
+    If undefined the limit does not reset or there is simply no limit.
+     */
+  total_limit_expiry?: string;
   user_limit: number;
+  /** The date when the user limit expires and potentially resets.
+    If undefined the limit does not reset or there is simply no limit.
+     */
+  user_limit_expiry?: string;
 };
 export type ResourcePoolUsage = {
   total_usage: ResourceUsageSummary;
