@@ -213,7 +213,7 @@ export default function SessionLaunchWizard({
       submitLabel="Launch session"
       submitOutcome="launches the session"
       summaryTitle={launcher.name}
-      title="Launch session"
+      title="Review session and verify prerequisites"
     />
   );
 }

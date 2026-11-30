@@ -29,7 +29,9 @@ export default function useSessionLaunchSnapshot(
 ): SessionLaunchSnapshot | null {
   const [snapshot, setSnapshot] = useState<SessionLaunchSnapshot | null>(null);
   if (snapshot == null && input != null) {
-    setSnapshot(buildSessionLaunchSnapshot(input));
+    const next = buildSessionLaunchSnapshot(input);
+    setSnapshot(next);
+    return next;
   }
   return snapshot;
 }
