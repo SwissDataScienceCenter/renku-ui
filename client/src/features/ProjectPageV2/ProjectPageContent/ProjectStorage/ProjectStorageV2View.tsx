@@ -90,7 +90,7 @@ export default function ProjectStorageV2View({
             toggleEdit={toggleEdit}
           />
 
-          <InfoAlert dismissible={false} timeout={0}>
+          <InfoAlert className="mb-0" dismissible={false} timeout={0}>
             Project storage is mounted in your sessions and jobs (not in apps).
             Project owners and project editors have read-write access, while
             other users have read-only access to this storage.
