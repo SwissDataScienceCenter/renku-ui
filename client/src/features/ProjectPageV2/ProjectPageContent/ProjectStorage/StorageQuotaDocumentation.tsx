@@ -40,7 +40,7 @@ export default function StorageQuotaDocumentation({
   return (
     <div className={className}>
       <LazyMarkdown
-        fallback={<div className={className}>Loading documentation...</div>}
+        fallback={<div>Loading documentation...</div>}
       >
         {storageQuota.storage_flavor_documentation}
       </LazyMarkdown>
