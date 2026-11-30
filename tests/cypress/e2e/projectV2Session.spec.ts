@@ -1363,7 +1363,7 @@ describe("launch session prerequisites", () => {
     cy.url().should("match", /\/p\/.*\/sessions\/show\/.*/);
   });
 
-  it.only("shows every missing launch prerequisite and navigates without launching", () => {
+  it("shows every missing launch prerequisite and navigates without launching", () => {
     mockAllMissingLaunchPrerequisites();
     cy.visit("/p/user1-uuid/test-2-v2-project");
     cy.getDataCy("session-launcher-item")
@@ -1577,20 +1577,29 @@ const LAUNCH_WIZARD_STEPS: LaunchWizardStep[] = [
     label: "Session secrets",
     summaries: ["0 of 3 resolved", "3 pending"],
     continueLabel: "Skip all and continue to SSH key",
-    content: ["Session secret 1", "Session secret 2", "Session secret 3"],
+    content: [
+      "3 session secrets",
+      "Session secret 1",
+      "Session secret 2",
+      "Session secret 3",
+    ],
   },
   {
     id: "sshKey",
     label: "SSH key",
     summaries: ["0 of 1 resolved", "1 pending"],
     continueLabel: "Skip all and continue to storage credentials",
-    content: ["you have not set up an SSH key"],
+    content: ["1 SSH key", "you have not set up an SSH key"],
   },
   {
     id: "storageCredentials",
     label: "Storage credentials",
     summaries: ["0 of 2 resolved", "2 pending"],
-    content: ["Storage credentials 1", "Storage credentials 2"],
+    content: [
+      "2 data connectors",
+      "Storage credentials 1",
+      "Storage credentials 2",
+    ],
   },
 ];
 

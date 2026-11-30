@@ -80,7 +80,7 @@ export default function SessionImageModal({
     dispatch(startSessionOptionsV2Slice.actions.setImageReady(true));
   }, [dispatch]);
 
-  const content =
+  const imageStatus =
     isLoading || !data ? (
       <Loader />
     ) : (
@@ -168,6 +168,15 @@ export default function SessionImageModal({
         )}
       </>
     );
+  const content = (
+    <>
+      <p data-cy="session-image-warning">
+        There is <span className="fw-bold">1 environment image</span> that
+        requires your attention before launching the session.
+      </p>
+      {imageStatus}
+    </>
+  );
 
   if (embedded) {
     return <div data-cy="session-image-modal">{content}</div>;

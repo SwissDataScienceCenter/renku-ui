@@ -110,11 +110,14 @@ export default function SessionExpiredDataConnectorsModal({
     <>
       {pendingCount > 0 && (
         <p data-cy="session-expired-data-connectors-warning">
-          There{" "}
-          {pendingCount === 1
-            ? "is 1 data connector that has expired"
-            : `are ${pendingCount} data connectors that have expired`}{" "}
-          and <b>will not be mounted</b> until an owner refreshes it.
+          There {pendingCount === 1 ? "is" : "are"}{" "}
+          <span className="fw-bold">
+            {pendingCount}{" "}
+            {pendingCount === 1 ? "data connector" : "data connectors"}
+          </span>{" "}
+          that {pendingCount === 1 ? "has" : "have"} expired and{" "}
+          <b>will not be mounted</b> until an owner refreshes{" "}
+          {pendingCount === 1 ? "it" : "them"}.
         </p>
       )}
       <ExpiredConnectorAccordion key={openIds.join("|")} openIds={openIds}>

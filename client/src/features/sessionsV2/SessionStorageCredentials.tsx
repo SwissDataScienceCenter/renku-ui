@@ -190,18 +190,36 @@ export default function SessionStorageCredentials({
     return null;
   }
 
+  const pendingCount = configs.filter(
+    (config) => !isStorageCredentialResolved(config),
+  ).length;
+  const credentialAction =
+    context === "job" ? "submitting the job" : "launching the session";
   const list = (
-    <Accordion open={openIds} toggle={toggle}>
-      {configs.map((config) => (
-        <SessionStorageCredentialItem
-          key={config.dataConnector.id}
-          config={config}
-          context={context}
-          onTestEnd={onTestEnd}
-          onTestStart={onTestStart}
-        />
-      ))}
-    </Accordion>
+    <>
+      {pendingCount > 0 && (
+        <p data-cy="session-storage-credentials-warning">
+          There {pendingCount === 1 ? "is" : "are"}{" "}
+          <span className="fw-bold">
+            {pendingCount}{" "}
+            {pendingCount === 1 ? "data connector" : "data connectors"}
+          </span>{" "}
+          that {pendingCount === 1 ? "requires" : "require"} credentials before{" "}
+          {credentialAction}:
+        </p>
+      )}
+      <Accordion open={openIds} toggle={toggle}>
+        {configs.map((config) => (
+          <SessionStorageCredentialItem
+            key={config.dataConnector.id}
+            config={config}
+            context={context}
+            onTestEnd={onTestEnd}
+            onTestStart={onTestStart}
+          />
+        ))}
+      </Accordion>
+    </>
   );
   const copy = DATA_CONNECTOR_CREDENTIAL_STRINGS[context];
 

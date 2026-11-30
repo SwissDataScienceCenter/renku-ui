@@ -75,9 +75,9 @@ export default function SessionSshKeyRequiredModal({
   );
   const message = (
     <p data-cy="session-ssh-key-required-warning">
-      This session is configured for SSH access, but you have not set up an SSH
-      key yet. Without one, you will not be able to connect to the session over
-      SSH.
+      There is <span className="fw-bold">1 SSH key</span> that requires your
+      attention before launching the session. You have not set up an SSH key
+      yet. Without one, you will not be able to connect to the session over SSH.
     </p>
   );
 

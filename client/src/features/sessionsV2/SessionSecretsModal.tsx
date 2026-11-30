@@ -89,6 +89,7 @@ interface SessionSecretsModalProps {
   sessionSecretSlotsWithSecrets: SessionSecretSlotWithSecret[];
   onSkip?: () => void;
   onCancel?: () => void;
+  requires?: string;
   title?: string;
   userSecretsReady?: boolean;
   visibleItems?: VisibleItem[];
@@ -101,6 +102,7 @@ export default function SessionSecretsModal({
   sessionSecretSlotsWithSecrets,
   onSkip: onSkipProp,
   onCancel: onCancelProp,
+  requires = "a value before launching the session",
   title = "Session secrets",
   userSecretsReady = false,
   visibleItems,
@@ -150,32 +152,43 @@ export default function SessionSecretsModal({
       slot,
     }));
   }, [pinnedSecrets, sessionSecretSlotsWithSecrets]);
-  const content = user?.isLoggedIn ? (
-    <PinnedSessionSecrets
-      rows={secretRows}
-      secretsMountDirectory={project.secrets_mount_directory}
-      userSecretsReady={userSecretsReady}
-    />
-  ) : (
+  const secretsSkipped = user?.isLoggedIn
+    ? userSecretsReady
+    : userSecretsReady && pinnedSecrets != null;
+  const pendingSecretCount = secretRows.filter((row) =>
+    sessionSecretStartsOpen(row, secretsSkipped),
+  ).length;
+  const content = (
     <>
-      <WarnAlert dismissible={false} timeout={0}>
-        <p className="mb-0">
-          This session is expecting some secrets.{" "}
-          <a
-            className={cx("btn", "btn-primary", "btn-sm")}
-            href={loginUrl.href}
-          >
-            Log in
-          </a>{" "}
-          to provide a value for these secrets.
-        </p>
-      </WarnAlert>
+      <SessionSecretsAttention count={pendingSecretCount} requires={requires} />
+      {user?.isLoggedIn ? (
+        <PinnedSessionSecrets
+          rows={secretRows}
+          secretsMountDirectory={project.secrets_mount_directory}
+          userSecretsReady={userSecretsReady}
+        />
+      ) : (
+        <>
+          <WarnAlert dismissible={false} timeout={0}>
+            <p className="mb-0">
+              This session is expecting some secrets.{" "}
+              <a
+                className={cx("btn", "btn-primary", "btn-sm")}
+                href={loginUrl.href}
+              >
+                Log in
+              </a>{" "}
+              to provide a value for these secrets.
+            </p>
+          </WarnAlert>
 
-      <LoggedOutSessionSecrets
-        secretsMountDirectory={project.secrets_mount_directory}
-        slots={loggedOutSlots}
-        userSecretsReady={userSecretsReady && pinnedSecrets != null}
-      />
+          <LoggedOutSessionSecrets
+            secretsMountDirectory={project.secrets_mount_directory}
+            slots={loggedOutSlots}
+            userSecretsReady={userSecretsReady && pinnedSecrets != null}
+          />
+        </>
+      )}
     </>
   );
 
@@ -351,6 +364,27 @@ function PinnedSessionSecretItem({
       secretsMountDirectory={secretsMountDirectory}
       skipped={skipped}
     />
+  );
+}
+
+function SessionSecretsAttention({
+  count,
+  requires,
+}: {
+  count: number;
+  requires: string;
+}) {
+  if (count < 1) {
+    return null;
+  }
+  return (
+    <p data-cy="session-secrets-warning">
+      There {count === 1 ? "is" : "are"}{" "}
+      <span className="fw-bold">
+        {count} {count === 1 ? "session secret" : "session secrets"}
+      </span>{" "}
+      that {count === 1 ? "requires" : "require"} {requires}:
+    </p>
   );
 }
 
