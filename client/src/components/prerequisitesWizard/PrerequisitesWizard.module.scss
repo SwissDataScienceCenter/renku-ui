@@ -14,12 +14,6 @@ $circle-top: calc(
 $status-grey: var(--#{$prefix}border-color);
 $status-primary: var(--#{$prefix}primary);
 
-.body {
-  @include media-breakpoint-up(lg) {
-    min-height: 32rem;
-  }
-}
-
 .panel {
   flex: 0 0 20rem;
   max-width: 20rem;

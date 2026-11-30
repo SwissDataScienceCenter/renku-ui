@@ -226,6 +226,6 @@ export const SESSION_ALL_RESOLVED_STATES: StepStates = {
   repositories: { resolved: 3 },
   expiredDataConnectors: { resolved: 2 },
   sessionSecrets: { resolved: 3 },
-  sshKey: { isSatisfied: true },
+  sshKey: { resolved: 1 },
   storageCredentials: { resolved: 3 },
 };
