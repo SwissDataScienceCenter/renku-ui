@@ -28,22 +28,11 @@ interface StorageQuotaDocumentationProps {
 export default function StorageQuotaDocumentation({
   storageQuota,
 }: StorageQuotaDocumentationProps) {
-  const className = cx(
-    "border-3",
-    "border-dark-subtle",
-    "border-start",
-    "mt-1",
-    "ms-1",
-    "ps-2",
-  );
-
   return (
-    <div className={className}>
-      <LazyMarkdown
-        fallback={<div>Loading documentation...</div>}
-      >
+    <small className={cx("form-text", "text-muted")}>
+      <LazyMarkdown fallback={<div>Loading documentation...</div>}>
         {storageQuota.storage_flavor_documentation}
       </LazyMarkdown>
-    </div>
+    </small>
   );
 }

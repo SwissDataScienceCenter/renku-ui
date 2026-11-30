@@ -16,6 +16,8 @@
  * limitations under the License.
  */
 
+import cx from "classnames";
+
 import RtkOrDataServicesError from "~/components/errors/RtkOrDataServicesError";
 import { Loader } from "~/components/Loader";
 import {
@@ -40,7 +42,7 @@ export default function StorageQuotaResources({
 
   if (isLoading) {
     return (
-      <div className="ps-1">
+      <div className={cx("mt-3", "ps-1")}>
         <Loader className="me-1" inline size={16} />
         Loading storage quota...
       </div>
@@ -50,7 +52,7 @@ export default function StorageQuotaResources({
   if (error || resources == null) {
     return (
       <>
-        <p className="mb-0">Error: could not load quota usage</p>
+        <p className={cx("mt-3", "mb-0")}>Error: could not load quota usage</p>
         <RtkOrDataServicesError dismissible={false} error={error} />
       </>
     );
@@ -60,7 +62,7 @@ export default function StorageQuotaResources({
   const percent = Math.ceil((used / storageQuota.total_size) * 100);
 
   return (
-    <div className="ps-1">
+    <div className={cx("mt-3", "ps-1")}>
       <div>
         Free space: {resources.free_size}&nbsp;GB, used space: {used}&nbsp;GB
       </div>

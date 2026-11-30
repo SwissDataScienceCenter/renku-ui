@@ -174,12 +174,12 @@ function ProjectStorageV2InfoBox({
           <code>{storage.mount_path}</code>
         </InfoEntry>
         {storage.k8s_pvc_name && (
-          <InfoEntry title="(?) PVC name">
+          <InfoEntry title="PVC name">
             <code>{storage.k8s_pvc_name}</code>
           </InfoEntry>
         )}
         {storage.k8s_pvc_status && (
-          <InfoEntry title="(?) PVC status phase">
+          <InfoEntry title="PVC status phase">
             <code>{storage.k8s_pvc_status}</code>
           </InfoEntry>
         )}
