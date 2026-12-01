@@ -73,6 +73,7 @@ await import(BUILD_PATH).then(
       res.send(SITEMAP);
     });
     app.get("/robots.txt", (_, res) => {
+      res.type("text/plain");
       res.send(ROBOTS);
     });
     if (CONFIG_JSON.TERMS_PAGES_ENABLED) {
