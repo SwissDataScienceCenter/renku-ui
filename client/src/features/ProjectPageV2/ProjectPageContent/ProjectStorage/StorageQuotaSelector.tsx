@@ -16,19 +16,32 @@
  * limitations under the License.
  */
 
+import cx from "classnames";
 import { useCallback, useEffect, useMemo } from "react";
+import { ChevronDown } from "react-bootstrap-icons";
 import {
   Controller,
   FieldValues,
   UseControllerProps,
   useWatch,
 } from "react-hook-form";
-import Select, { type GroupBase, type SingleValue } from "react-select";
+import Select, {
+  components,
+  type ClassNamesConfig,
+  type GroupBase,
+  type GroupHeadingProps,
+  type MenuListProps,
+  type OptionProps,
+  type SelectComponentsConfig,
+  type SingleValue,
+} from "react-select";
 import { Label } from "reactstrap";
 
 import type { StorageQuota } from "~/features/sessionsV2/api/computeResources.api";
 import StorageQuotaDocumentation from "./StorageQuotaDocumentation";
 import type { ResourcePoolWithStorageQuotas } from "./useGetStorageQuotasWithResourcePools.hook";
+
+import styles from "./StorageQuotaSelector.module.scss";
 
 interface StorageQuotaSelectorProps<
   T extends FieldValues,
@@ -158,18 +171,20 @@ function StorageQuotaSelect({
     <Select
       id="project-storage-quota-select"
       inputId="project-storage-quota-select-input"
-      name={name}
-      isClearable={false}
-      isSearchable={false}
-      options={options}
+      classNames={selectClassNames}
+      components={selectComponents}
+      defaultValue={defaultValue}
       getOptionLabel={(option) => option.storage_flavor_display_name}
       getOptionValue={(option) => option.id}
-      onChange={onChange}
-      onBlur={onBlur}
-      value={value}
+      isClearable={false}
       isDisabled={disabled}
-      defaultValue={defaultValue}
-      //   unstyled
+      isSearchable={false}
+      name={name}
+      onBlur={onBlur}
+      onChange={onChange}
+      options={options}
+      unstyled
+      value={value}
     />
   );
 }
@@ -188,3 +203,134 @@ function makeGroupedOptions(
     resourcePool,
   }));
 }
+
+const selectComponents: SelectComponentsConfig<
+  StorageQuota,
+  false,
+  OptionGroup
+> = {
+  DropdownIndicator: (props) => {
+    return (
+      <components.DropdownIndicator {...props}>
+        <ChevronDown className="bi" />
+      </components.DropdownIndicator>
+    );
+  },
+  // Option: (
+  //   props: OptionProps<StorageQuota, false, OptionGroup>,
+  // ) => {
+  //   const { data: sessionClass } = props;
+  //   return (
+  //     <components.Option {...props}>
+  //       <OptionOrSingleValueContent sessionClass={sessionClass} />
+  //     </components.Option>
+  //   );
+  // },
+  // SingleValue: (
+  //   props: SingleValueProps<ResourceClassWithIdFiltered, false, OptionGroup>,
+  // ) => {
+  //   const { data: sessionClass } = props;
+  //   return (
+  //     <components.SingleValue {...props}>
+  //       <OptionOrSingleValueContent sessionClass={sessionClass} />
+  //     </components.SingleValue>
+  //   );
+  // },
+  GroupHeading: (
+    props: GroupHeadingProps<StorageQuota, false, OptionGroup>,
+  ) => {
+    return (
+      <components.GroupHeading {...props}>
+        <span className={cx("text-uppercase", "me-1")}>{props.data.label}</span>
+        {/* {props.data.maxIdle && (
+          <span> (paused after {props.data.maxIdle} of inactivity)</span>
+        )} */}
+      </components.GroupHeading>
+    );
+  },
+  MenuList: (props: MenuListProps<StorageQuota, false, OptionGroup>) => {
+    return (
+      <components.MenuList
+        {...props}
+        innerProps={{
+          ...props.innerProps,
+          onClick: (e) => {
+            e.stopPropagation();
+          },
+        }}
+      />
+    );
+  },
+};
+
+const selectClassNames: ClassNamesConfig<StorageQuota, false, OptionGroup> = {
+  control: ({ menuIsOpen }) =>
+    cx(
+      menuIsOpen ? "rounded-top" : "rounded",
+      "bg-white",
+      "border",
+      "cursor-pointer",
+      // styles.control2,
+    ),
+  dropdownIndicator: () => cx("pe-2"),
+  groupHeading: () => cx("px-2", styles.groupHeading),
+  menu: () => cx("bg-white", "rounded-bottom", "border", "border-top-0"),
+  menuList: () => cx("d-grid", "gap-2"),
+  option: ({ isFocused, isSelected }) =>
+    cx(
+      "d-grid",
+      "gap-1",
+      "p-2",
+      // styles.option,
+      // isFocused && styles.optionIsFocused,
+      // !isFocused && isSelected && styles.optionIsSelected,
+    ),
+  placeholder: () => cx("px-2"),
+  singleValue: () => cx("d-grid", "gap-1", "px-2" /*, styles.singleValue*/),
+};
+
+interface OptionOrSingleValueContentProps {
+  storageQuota: StorageQuota;
+}
+
+const OptionOrSingleValueContent = ({
+  storageQuota,
+}: OptionOrSingleValueContentProps) => {
+  // const canBeUsed =
+  //   sessionClass.matching &&
+  //   (sessionClass.usage_hours_remaining == null ||
+  //     sessionClass.usage_hours_remaining > 0);
+  // const labelClassName = cx(
+  //   "text-wrap",
+  //   "text-break",
+  //   styles.label,
+  //   canBeUsed && styles.labelMatches,
+  // );
+  // const detailValueClassName = cx(styles.detail, styles.detailValue);
+  // const detailLabelClassName = cx(styles.detail, styles.detailLabel);
+  // const icon = canBeUsed ? faCheckCircle : faExclamationTriangle;
+  // return (
+  //   <>
+  //     <span className={labelClassName}>
+  //       <FontAwesomeIcon icon={icon} /> {sessionClass.name}{" "}
+  //       <span className="text-muted">
+  //         {usageAvailableString(sessionClass.usage_hours_remaining, true)}
+  //       </span>
+  //     </span>{" "}
+  //     <span className={detailValueClassName}>{sessionClass.cpu}</span>{" "}
+  //     <span className={detailLabelClassName}>CPUs</span>{" "}
+  //     <span className={detailValueClassName}>{sessionClass.memory}</span>
+  //     <span className={detailLabelClassName}>
+  //       <span className={styles.detailUnit}>GB</span> RAM
+  //     </span>{" "}
+  //     <span className={detailValueClassName}>
+  //       {sessionClass.default_storage}
+  //     </span>
+  //     <span className={detailLabelClassName}>
+  //       <span className={styles.detailUnit}>GB</span> Disk
+  //     </span>{" "}
+  //     <span className={detailValueClassName}>{sessionClass.gpu}</span>{" "}
+  //     <span className={detailLabelClassName}>GPUs</span>{" "}
+  //   </>
+  // );
+};
