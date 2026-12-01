@@ -71,11 +71,8 @@ export function LauncherDetailsFields({
     [resourcePools],
   );
 
-  const watchCurrentSessionClass = useWatch({
-    control,
-    name: "resourceClass",
-    defaultValue: defaultSessionClass,
-  });
+  const watchedSessionClass = useWatch({ control, name: "resourceClass" });
+  const watchCurrentSessionClass = watchedSessionClass ?? defaultSessionClass;
   const watchCurrentDiskStorage = useWatch({ control, name: "disk_storage" });
 
   return (
