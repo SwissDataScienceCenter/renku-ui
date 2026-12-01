@@ -32,7 +32,6 @@ interface SaveNewSessionSecretArgs {
   value: string;
 }
 
-/** Save a new value for a session secret slot, then give the new user secret a name. */
 export default function useSaveNewSessionSecret(secretSlot: SessionSecretSlot) {
   const { id: slotId, name: slotName, project_id: projectId } = secretSlot;
 
@@ -93,7 +92,6 @@ export default function useSaveNewSessionSecret(secretSlot: SessionSecretSlot) {
   };
 }
 
-/** Default user secret name for a slot: "<slot name> (<project name>)". */
 export function useDefaultSecretName(secretSlot: SessionSecretSlot) {
   const { data: project } = useGetProjectsByProjectIdQuery({
     projectId: secretSlot.project_id,

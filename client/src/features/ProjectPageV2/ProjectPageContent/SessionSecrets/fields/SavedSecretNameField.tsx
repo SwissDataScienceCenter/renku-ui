@@ -28,7 +28,6 @@ interface SavedSecretNameFieldProps<
   placeholder?: string;
 }
 
-/** Name of the user secret that is created when a new value is saved. */
 export default function SavedSecretNameField<T extends FieldValues>({
   control,
   formId,

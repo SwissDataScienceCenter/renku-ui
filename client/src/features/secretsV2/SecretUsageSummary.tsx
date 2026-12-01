@@ -30,7 +30,6 @@ interface SecretUsageSummaryProps {
   secret: SecretWithId;
 }
 
-/** One-line summary of where a user secret is used and when it was edited. */
 export default function SecretUsageSummary({
   className,
   projects,

@@ -26,7 +26,6 @@ import {
 } from "../projectsV2/api/projectV2.enhanced-api";
 import type { SecretWithId } from "../usersV2/api/users.api";
 
-/** Map each secret ID to the projects whose session secret slots use it. */
 export default function useGetSecretsUsage(
   secrets: SecretWithId[] | undefined,
 ) {
