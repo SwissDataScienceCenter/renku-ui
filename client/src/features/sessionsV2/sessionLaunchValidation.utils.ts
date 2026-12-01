@@ -124,8 +124,13 @@ export function dataConnectorsHaveExpired(
 export function remotePoolNeedsAttention(
   missingEnvVariables: RemotePoolRequiredEnvVariable[],
   isImageCompatible: boolean | undefined,
+  needsIntegration = false,
 ): boolean {
-  return missingEnvVariables.length > 0 || isImageCompatible === false;
+  return (
+    missingEnvVariables.length > 0 ||
+    isImageCompatible === false ||
+    needsIntegration
+  );
 }
 
 export function sshKeyNeedsAttention(

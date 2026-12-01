@@ -646,6 +646,19 @@ export function ensureHTTPS(url: string): string {
 }
 
 /**
+ * The integration (provider ID) users must connect to start sessions on a
+ * remote resource pool. Only "firecrest" pools use it when starting sessions.
+ */
+export function getRemotePoolIntegrationId(
+  resourcePool: Pick<ResourcePoolWithIdFiltered, "remote"> | null | undefined,
+): string | undefined {
+  const remote = resourcePool?.remote;
+  return remote?.kind === "firecrest"
+    ? (remote.provider_id ?? undefined)
+    : undefined;
+}
+
+/**
  * How a resource pool runs sessions remotely: through a remote session
  * controller (`remote.kind`), or on another Kubernetes cluster (`cluster_id`).
  * Null for local pools, or when the pool is unknown.
