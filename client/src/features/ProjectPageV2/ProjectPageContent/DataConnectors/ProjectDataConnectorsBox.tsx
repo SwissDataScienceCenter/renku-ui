@@ -84,7 +84,6 @@ export default function ProjectDataConnectorsBox({
     projectId: project.id,
   });
 
-  // NEW
   const {
     data: projectStoragesV2,
     error: projectStoragesV2Error,

@@ -36,6 +36,7 @@ import OffcanvasTopButtons from "~/components/offcanvas/OffcanvasTopButtons";
 import type { ProjectStorageV2 } from "~/features/cloudStorage/api/projectCloudStorage.api";
 import { InfoEntry } from "~/features/dataConnectorsV2/components/DataConnectorInfoBox";
 import { computeResourcesApi } from "~/features/sessionsV2/api/computeResources.api";
+import { useGetUserQueryState } from "~/features/usersV2/api/users.api";
 import ProjectStorageV2Actions from "./ProjectStorageV2Actions";
 import ProjectStorageV2EditModal from "./ProjectStorageV2EditModal";
 import StorageQuotaDocumentation from "./StorageQuotaDocumentation";
@@ -138,12 +139,16 @@ function ProjectStorageV2InfoBox({
   storage: ProjectStorageV2;
   headerTag?: "h2" | "h3" | "h4";
 }) {
+  const { data: user } = useGetUserQueryState();
+
   const { data: storageQuota, isUninitialized } =
     computeResourcesApi.endpoints.getStorageQuotasByStorageQuotaId.useQueryState(
       { storageQuotaId: storage.storage_quota_id },
     );
   computeResourcesApi.endpoints.getStorageQuotasByStorageQuotaId.useQuerySubscription(
-    isUninitialized ? { storageQuotaId: storage.storage_quota_id } : skipToken,
+    isUninitialized && user?.isLoggedIn
+      ? { storageQuotaId: storage.storage_quota_id }
+      : skipToken,
   );
 
   return (

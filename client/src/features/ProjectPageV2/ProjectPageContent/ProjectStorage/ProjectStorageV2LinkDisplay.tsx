@@ -16,6 +16,7 @@
  * limitations under the License.
  */
 
+import { skipToken } from "@reduxjs/toolkit/query";
 import cx from "classnames";
 import { useCallback, useMemo, useState } from "react";
 import { Link, To, useLocation } from "react-router";
@@ -24,6 +25,7 @@ import { Col, ListGroupItem, Row } from "reactstrap";
 import RenkuStorageIcon from "~/components/icons/RenkuStorageIcon";
 import type { ProjectStorageV2 } from "~/features/cloudStorage/api/projectCloudStorage.api";
 import { useGetStorageQuotasByStorageQuotaIdQuery } from "~/features/sessionsV2/api/computeResources.api";
+import { useGetUserQueryState } from "~/features/usersV2/api/users.api";
 import useLocationHash from "~/utils/customHooks/useLocationHash.hook";
 import ProjectStorageV2Actions from "./ProjectStorageV2Actions";
 import ProjectStorageV2EditModal from "./ProjectStorageV2EditModal";
@@ -36,6 +38,8 @@ interface ProjectStorageV2LinkDisplayProps {
 export default function ProjectStorageV2LinkDisplay({
   storage,
 }: ProjectStorageV2LinkDisplayProps) {
+  const { data: user } = useGetUserQueryState();
+
   // Handle hash
   const [hash, setHash] = useLocationHash();
   const storageHash = useMemo(
@@ -67,9 +71,13 @@ export default function ProjectStorageV2LinkDisplay({
   }, []);
 
   // Load storage quota
-  const { data: storageQuota } = useGetStorageQuotasByStorageQuotaIdQuery({
-    storageQuotaId: storage.storage_quota_id,
-  });
+  const { data: storageQuota } = useGetStorageQuotasByStorageQuotaIdQuery(
+    user?.isLoggedIn
+      ? {
+          storageQuotaId: storage.storage_quota_id,
+        }
+      : skipToken,
+  );
 
   return (
     <>
