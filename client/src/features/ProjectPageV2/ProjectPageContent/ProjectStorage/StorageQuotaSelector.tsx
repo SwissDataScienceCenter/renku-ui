@@ -34,6 +34,7 @@ import Select, {
   type OptionProps,
   type SelectComponentsConfig,
   type SingleValue,
+  type SingleValueProps,
 } from "react-select";
 import { Label } from "reactstrap";
 
@@ -216,35 +217,29 @@ const selectComponents: SelectComponentsConfig<
       </components.DropdownIndicator>
     );
   },
-  // Option: (
-  //   props: OptionProps<StorageQuota, false, OptionGroup>,
-  // ) => {
-  //   const { data: sessionClass } = props;
-  //   return (
-  //     <components.Option {...props}>
-  //       <OptionOrSingleValueContent sessionClass={sessionClass} />
-  //     </components.Option>
-  //   );
-  // },
-  // SingleValue: (
-  //   props: SingleValueProps<ResourceClassWithIdFiltered, false, OptionGroup>,
-  // ) => {
-  //   const { data: sessionClass } = props;
-  //   return (
-  //     <components.SingleValue {...props}>
-  //       <OptionOrSingleValueContent sessionClass={sessionClass} />
-  //     </components.SingleValue>
-  //   );
-  // },
+  Option: (props: OptionProps<StorageQuota, false, OptionGroup>) => {
+    const { data: storageQuota } = props;
+    return (
+      <components.Option {...props}>
+        <OptionOrSingleValueContent storageQuota={storageQuota} />
+      </components.Option>
+    );
+  },
+  SingleValue: (props: SingleValueProps<StorageQuota, false, OptionGroup>) => {
+    const { data: storageQuota } = props;
+
+    return (
+      <components.SingleValue {...props}>
+        <OptionOrSingleValueContent storageQuota={storageQuota} />
+      </components.SingleValue>
+    );
+  },
   GroupHeading: (
     props: GroupHeadingProps<StorageQuota, false, OptionGroup>,
   ) => {
     return (
       <components.GroupHeading {...props}>
         <span className={cx("text-uppercase", "me-1")}>{props.data.label}</span>
-        {/* {props.data.maxIdle && (
-          <span> (paused after {props.data.maxIdle} of inactivity)</span>
-        )} */}
       </components.GroupHeading>
     );
   },
@@ -270,7 +265,6 @@ const selectClassNames: ClassNamesConfig<StorageQuota, false, OptionGroup> = {
       "bg-white",
       "border",
       "cursor-pointer",
-      // styles.control2,
     ),
   dropdownIndicator: () => cx("pe-2"),
   groupHeading: () => cx("px-2", styles.groupHeading),
@@ -281,12 +275,12 @@ const selectClassNames: ClassNamesConfig<StorageQuota, false, OptionGroup> = {
       "d-grid",
       "gap-1",
       "p-2",
-      // styles.option,
-      // isFocused && styles.optionIsFocused,
-      // !isFocused && isSelected && styles.optionIsSelected,
+      styles.option,
+      isFocused && styles.optionIsFocused,
+      !isFocused && isSelected && styles.optionIsSelected,
     ),
   placeholder: () => cx("px-2"),
-  singleValue: () => cx("d-grid", "gap-1", "px-2" /*, styles.singleValue*/),
+  singleValue: () => cx("d-grid", "gap-1", "px-2", styles.singleValue),
 };
 
 interface OptionOrSingleValueContentProps {
@@ -296,41 +290,17 @@ interface OptionOrSingleValueContentProps {
 const OptionOrSingleValueContent = ({
   storageQuota,
 }: OptionOrSingleValueContentProps) => {
-  // const canBeUsed =
-  //   sessionClass.matching &&
-  //   (sessionClass.usage_hours_remaining == null ||
-  //     sessionClass.usage_hours_remaining > 0);
-  // const labelClassName = cx(
-  //   "text-wrap",
-  //   "text-break",
-  //   styles.label,
-  //   canBeUsed && styles.labelMatches,
-  // );
-  // const detailValueClassName = cx(styles.detail, styles.detailValue);
-  // const detailLabelClassName = cx(styles.detail, styles.detailLabel);
-  // const icon = canBeUsed ? faCheckCircle : faExclamationTriangle;
-  // return (
-  //   <>
-  //     <span className={labelClassName}>
-  //       <FontAwesomeIcon icon={icon} /> {sessionClass.name}{" "}
-  //       <span className="text-muted">
-  //         {usageAvailableString(sessionClass.usage_hours_remaining, true)}
-  //       </span>
-  //     </span>{" "}
-  //     <span className={detailValueClassName}>{sessionClass.cpu}</span>{" "}
-  //     <span className={detailLabelClassName}>CPUs</span>{" "}
-  //     <span className={detailValueClassName}>{sessionClass.memory}</span>
-  //     <span className={detailLabelClassName}>
-  //       <span className={styles.detailUnit}>GB</span> RAM
-  //     </span>{" "}
-  //     <span className={detailValueClassName}>
-  //       {sessionClass.default_storage}
-  //     </span>
-  //     <span className={detailLabelClassName}>
-  //       <span className={styles.detailUnit}>GB</span> Disk
-  //     </span>{" "}
-  //     <span className={detailValueClassName}>{sessionClass.gpu}</span>{" "}
-  //     <span className={detailLabelClassName}>GPUs</span>{" "}
-  //   </>
-  // );
+  const labelClassName = cx("text-wrap", "text-break", styles.label);
+  const detailClassName = cx(styles.detail);
+  return (
+    <>
+      <span className={labelClassName}>
+        {storageQuota.storage_flavor_display_name}
+      </span>{" "}
+      <span className={detailClassName}>
+        {storageQuota.storage_flavor_min_size}&ndash;{storageQuota.max_size}
+        &nbsp;GB
+      </span>
+    </>
+  );
 };

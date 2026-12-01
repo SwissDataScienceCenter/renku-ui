@@ -8,3 +8,53 @@
   font-size: 0.8rem;
   color: var(--bs-rk-text-light);
 }
+
+.option,
+.singleValue {
+  // Two lines on small viewports
+  grid-template-columns: repeat(2, max-content auto);
+  row-gap: 0 !important;
+
+  @include media-breakpoint-up(sm) {
+    // One line on large viewports
+    grid-template-columns: 6fr // Storage flavor name
+      1fr; // Size
+    align-items: center;
+  }
+
+  & .label {
+    // Class name spans one line on small viewports
+    grid-column: 1 / -1;
+
+    @include media-breakpoint-up(sm) {
+      grid-column: auto;
+    }
+  }
+
+  & .detail {
+    font-size: smaller;
+    justify-self: end;
+
+    @include media-breakpoint-up(lg) {
+      font-size: medium;
+    }
+  }
+}
+
+.option {
+  cursor: pointer !important;
+
+  border-bottom: 1px dotted #a3a3a3;
+  &:last-of-type {
+    border-bottom: none;
+  }
+
+  &:hover,
+  &IsFocused {
+    background-color: #e4e7ea;
+  }
+
+  &IsSelected {
+    background-color: #e4e7ea80;
+  }
+}
