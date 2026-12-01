@@ -16,9 +16,11 @@
  * limitations under the License.
  */
 
+import cx from "classnames";
 import { Controller, type FieldValues } from "react-hook-form";
 import { FormText, Input, Label } from "reactstrap";
 
+import { SECRET_NAME_MAX_LENGTH } from "../useSaveNewSessionSecret.hook";
 import type { SessionSecretFormFieldProps } from "./fields.types";
 
 interface SavedSecretNameFieldProps<
@@ -30,12 +32,14 @@ interface SavedSecretNameFieldProps<
 
 export default function SavedSecretNameField<T extends FieldValues>({
   control,
+  errors,
   formId,
   name,
   placeholder,
 }: SavedSecretNameFieldProps<T>) {
   const fieldIdSuffix = `saved-secret-${name}`;
   const fieldId = formId ? `${formId}-${fieldIdSuffix}` : fieldIdSuffix;
+  const error = errors[name];
 
   return (
     <div className="mb-3">
@@ -46,6 +50,7 @@ export default function SavedSecretNameField<T extends FieldValues>({
         render={({ field: { ref, ...rest } }) => (
           <Input
             data-cy="saved-secret-name-input"
+            className={cx(error && "is-invalid")}
             id={fieldId}
             innerRef={ref}
             placeholder={placeholder}
@@ -53,7 +58,16 @@ export default function SavedSecretNameField<T extends FieldValues>({
             {...rest}
           />
         )}
+        rules={{
+          maxLength: {
+            value: SECRET_NAME_MAX_LENGTH,
+            message: `The name can have at most ${SECRET_NAME_MAX_LENGTH} characters.`,
+          },
+        }}
       />
+      <div className="invalid-feedback">
+        {typeof error?.message === "string" ? error.message : "Invalid name"}
+      </div>
       <FormText>
         The name in your user secrets. You can reuse this secret in other
         projects.

@@ -114,8 +114,9 @@ function GeneralSecretUsedIn({
   const firstSlot = secretSlots.find(
     ({ project_id }) => project_id === firstProject.id,
   );
+  const otherSlots = secretSlots.filter(({ id }) => id !== firstSlot?.id);
   const moreLabel =
-    projects.length > 1 ? `+${projects.length - 1} more` : "Show all slots";
+    projects.length > 1 ? `+${projects.length - 1} more` : "Show other slots";
 
   return (
     <div>
@@ -161,7 +162,7 @@ function GeneralSecretUsedIn({
             <GeneralSecretUsedInProject
               key={project.id}
               project={project}
-              secretSlots={secretSlots}
+              secretSlots={otherSlots}
             />
           ))}
         </ul>

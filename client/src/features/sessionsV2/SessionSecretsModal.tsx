@@ -353,21 +353,10 @@ function ProvideNewValueContent({ secretSlot }: ProvideNewValueContentProps) {
     if (defaultName && getValues("name") === "") {
       setValue("name", defaultName);
     }
-  }, [defaultName, getValues, setValue]);
+  }, [defaultName, getValues, secretSlot, setValue]);
 
   if (status === "saved") {
     return null;
-  }
-
-  if (status === "renameFailed") {
-    return (
-      <CardBody className="pt-0">
-        <WarnAlert dismissible={false}>
-          The secret is saved, but its name could not be changed. You can rename
-          it on the User Secrets page.
-        </WarnAlert>
-      </CardBody>
-    );
   }
 
   const formId = `new-value-${slotId}`;

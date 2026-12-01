@@ -30,7 +30,6 @@ import { Input, Label } from "reactstrap";
 import RtkOrDataServicesError from "../../../../../components/errors/RtkOrDataServicesError";
 import { Loader } from "../../../../../components/Loader";
 import SecretUsageSummary from "../../../../secretsV2/SecretUsageSummary";
-import useGetSecretsUsage from "../../../../secretsV2/useGetSecretsUsage.hook";
 import {
   useGetUserSecretsQuery,
   type SecretWithId,
@@ -124,7 +123,6 @@ function UserSecretSelector<T extends FieldValues>({
 }: UserSecretSelectorProps<T>) {
   const fieldIdSuffix = `session-secret-${name}`;
   const fieldId = formId ? `${formId}-${fieldIdSuffix}` : fieldIdSuffix;
-  const secretsUsage = useGetSecretsUsage(userSecrets);
 
   return (
     <>
@@ -144,10 +142,7 @@ function UserSecretSelector<T extends FieldValues>({
                 context === "menu" ? (
                   <>
                     <div className="fw-semibold">{option.name}</div>
-                    <SecretUsageSummary
-                      projects={secretsUsage?.[option.id]}
-                      secret={option}
-                    />
+                    <SecretUsageSummary secret={option} />
                   </>
                 ) : (
                   option.name

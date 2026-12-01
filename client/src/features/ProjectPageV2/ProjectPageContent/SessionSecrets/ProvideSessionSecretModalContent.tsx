@@ -31,7 +31,6 @@ import {
   ModalHeader,
 } from "reactstrap";
 
-import { WarnAlert } from "../../../../components/Alert";
 import RtkOrDataServicesError from "../../../../components/errors/RtkOrDataServicesError";
 import { Loader } from "../../../../components/Loader";
 import type { SessionSecretSlot } from "../../../projectsV2/api/projectV2.api";
@@ -166,7 +165,7 @@ function ProvideSessionSecretModalNewValueContent({
     if (defaultName && getValues("name") === "") {
       setValue("name", defaultName);
     }
-  }, [defaultName, getValues, setValue]);
+  }, [defaultName, getValues, secretSlot, setValue]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -185,12 +184,6 @@ function ProvideSessionSecretModalNewValueContent({
     <Form noValidate onSubmit={onSubmit}>
       <ModalBody>
         {error && <RtkOrDataServicesError error={error} dismissible={false} />}
-        {status === "renameFailed" && (
-          <WarnAlert dismissible={false}>
-            The secret is saved, but its name could not be changed. You can
-            rename it on the User Secrets page.
-          </WarnAlert>
-        )}
 
         <SavedSecretNameField
           control={control}
@@ -234,21 +227,19 @@ function ProvideSessionSecretModalNewValueContent({
           <XLg className={cx("bi", "me-1")} />
           Close
         </Button>
-        {status !== "renameFailed" && (
-          <Button
-            color="primary"
-            disabled={isLoading}
-            data-cy="provide-session-secret-save-button"
-            type="submit"
-          >
-            {isLoading ? (
-              <Loader className="me-1" inline size={16} />
-            ) : (
-              <PlusLg className={cx("bi", "me-1")} />
-            )}
-            Save new secret
-          </Button>
-        )}
+        <Button
+          color="primary"
+          disabled={isLoading}
+          data-cy="provide-session-secret-save-button"
+          type="submit"
+        >
+          {isLoading ? (
+            <Loader className="me-1" inline size={16} />
+          ) : (
+            <PlusLg className={cx("bi", "me-1")} />
+          )}
+          Save new secret
+        </Button>
       </ModalFooter>
     </Form>
   );

@@ -18,6 +18,7 @@
 
 import { useCallback, useState } from "react";
 
+import useRenkuToast from "~/components/toast/useRenkuToast";
 import type { SessionSecretSlot } from "../../../projectsV2/api/projectV2.api";
 import {
   useGetProjectsByProjectIdQuery,
@@ -25,7 +26,9 @@ import {
 } from "../../../projectsV2/api/projectV2.enhanced-api";
 import { usePatchUserSecretMutation } from "../../../usersV2/api/users.api";
 
-type SaveStatus = "idle" | "saving" | "saved" | "renameFailed";
+export const SECRET_NAME_MAX_LENGTH = 99;
+
+type SaveStatus = "idle" | "saving" | "saved";
 
 interface SaveNewSessionSecretArgs {
   name: string;
@@ -37,12 +40,15 @@ export default function useSaveNewSessionSecret(secretSlot: SessionSecretSlot) {
 
   const [patchSessionSecrets, { error, reset: resetPatch }] =
     usePatchProjectsByProjectIdSessionSecretsMutation();
-  const [patchUserSecret, { error: renameError, reset: resetRename }] =
-    usePatchUserSecretMutation();
+  const [patchUserSecret] = usePatchUserSecretMutation();
+  const { renkuToastWarning } = useRenkuToast();
   const [status, setStatus] = useState<SaveStatus>("idle");
 
   const save = useCallback(
     async ({ name, value }: SaveNewSessionSecretArgs) => {
+      if (status !== "idle") {
+        return;
+      }
       setStatus("saving");
       let secretId: string | undefined;
       try {
@@ -59,33 +65,40 @@ export default function useSaveNewSessionSecret(secretSlot: SessionSecretSlot) {
       }
 
       const newName = name.trim();
-      if (secretId == null || newName === "" || newName === slotName) {
-        setStatus("saved");
-        return;
+      if (secretId != null && newName !== "" && newName !== slotName) {
+        try {
+          await patchUserSecret({
+            secretId,
+            secretPatch: { name: newName },
+          }).unwrap();
+        } catch {
+          renkuToastWarning({
+            textHeader: "Secret saved without its new name",
+            textBody: `The secret is saved as "${slotName}". You can rename it on the User Secrets page.`,
+          });
+        }
       }
-      try {
-        await patchUserSecret({
-          secretId,
-          secretPatch: { name: newName },
-        }).unwrap();
-        setStatus("saved");
-      } catch {
-        setStatus("renameFailed");
-      }
+      setStatus("saved");
     },
-    [patchSessionSecrets, patchUserSecret, projectId, slotId, slotName],
+    [
+      patchSessionSecrets,
+      patchUserSecret,
+      projectId,
+      renkuToastWarning,
+      slotId,
+      slotName,
+      status,
+    ],
   );
 
   const reset = useCallback(() => {
     setStatus("idle");
     resetPatch();
-    resetRename();
-  }, [resetPatch, resetRename]);
+  }, [resetPatch]);
 
   return {
     error,
     isLoading: status === "saving",
-    renameError,
     reset,
     save,
     status,
@@ -96,5 +109,7 @@ export function useDefaultSecretName(secretSlot: SessionSecretSlot) {
   const { data: project } = useGetProjectsByProjectIdQuery({
     projectId: secretSlot.project_id,
   });
-  return project ? `${secretSlot.name} (${project.name})` : undefined;
+  return project
+    ? `${secretSlot.name} (${project.name})`.slice(0, SECRET_NAME_MAX_LENGTH)
+    : undefined;
 }

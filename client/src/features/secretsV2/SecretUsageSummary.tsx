@@ -23,18 +23,18 @@ import type { Project } from "../projectsV2/api/projectV2.api";
 import { useGetNamespacesByNamespaceSlugQuery } from "../projectsV2/api/projectV2.enhanced-api";
 import type { SecretWithId } from "../usersV2/api/users.api";
 import UserAvatar from "../usersV2/show/UserAvatar";
+import useGetRelatedProjects from "./useGetRelatedProjects.hook";
 
 interface SecretUsageSummaryProps {
   className?: string;
-  projects: Project[] | undefined;
   secret: SecretWithId;
 }
 
 export default function SecretUsageSummary({
   className,
-  projects,
   secret,
 }: SecretUsageSummaryProps) {
+  const { projects } = useGetRelatedProjects({ secret });
   const isUnused = secret.session_secret_slot_ids.length === 0;
   const [first, ...others] = projects ?? [];
 
