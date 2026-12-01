@@ -16,7 +16,6 @@
  * limitations under the License.
  */
 
-import "cypress-file-upload";
 import registerGeneralCommands from "./commands/general";
 import registerReactSelectCommands from "./commands/react-select";
 import registerSessionsCommands from "./commands/sessions";
