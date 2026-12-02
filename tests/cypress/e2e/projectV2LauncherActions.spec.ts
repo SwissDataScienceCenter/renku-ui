@@ -53,6 +53,14 @@ function setupProjectSessionsPage({
     .getRepositoryMetadata({
       repositoryUrl: "https://domain.name/repo1.git",
     })
+    .getRepositoryMetadata({
+      repositoryUrl: "https://domain.name/repo2.git",
+    })
+    .sessionLauncherDataConnectors()
+    .sessionLauncherSecrets()
+    .listProjectDataConnectors({
+      fixture: "dataConnector/empty-list.json",
+    })
     .sessionSecretSlots({
       fixture: "projectV2SessionSecrets/empty_list.json",
     })

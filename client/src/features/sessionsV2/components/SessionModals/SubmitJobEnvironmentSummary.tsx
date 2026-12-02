@@ -30,53 +30,55 @@ interface SubmitJobEnvironmentSummaryProps {
   launcher: SessionLauncher;
 }
 
-export default function SubmitJobEnvironmentSummary({
+export function SubmitJobEnvironmentMeta({
+  launcher,
+}: SubmitJobEnvironmentSummaryProps) {
+  const { isCodeEnvironment, lastBuild, lastSuccessfulBuild } =
+    useLauncherEnvironmentReadiness({ launcher });
+  const environmentKindLabel = getEnvironmentKindLabel(launcher.environment);
+
+  return (
+    <div
+      className={cx("d-flex", "flex-wrap", "align-items-center", "gap-4")}
+      data-cy="submit-job-environment"
+    >
+      {environmentKindLabel != null && (
+        <span className={cx("text-muted", "small")}>
+          <LauncherEnvironmentIcon launcher={launcher} />
+          {environmentKindLabel}
+        </span>
+      )}
+      {isCodeEnvironment && (
+        <BuildStatusDescription
+          status={lastBuild?.status ?? lastSuccessfulBuild?.status}
+          createdAt={lastBuild?.created_at ?? lastSuccessfulBuild?.created_at}
+          completedAt={
+            lastBuild?.status === "succeeded"
+              ? lastBuild?.result?.completed_at
+              : lastSuccessfulBuild?.status === "succeeded"
+                ? lastSuccessfulBuild?.result?.completed_at
+                : undefined
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+export function SubmitJobEnvironmentWarnings({
   launcher,
 }: SubmitJobEnvironmentSummaryProps) {
   const {
     containerImage,
-    isCodeEnvironment,
     isCustomImageEnvironment,
     isLastBuildRunning,
     isLoadingContainerImage,
-    lastBuild,
     lastSuccessfulBuild,
     useOldImage,
   } = useLauncherEnvironmentReadiness({ launcher });
 
-  const environmentKindLabel = getEnvironmentKindLabel(launcher.environment);
-
   return (
     <>
-      <h2 className={cx("fw-bold", "mb-0")} data-cy="submit-job-launcher-name">
-        {launcher.name}
-      </h2>
-
-      <div
-        className={cx("d-flex", "flex-wrap", "align-items-center", "gap-4")}
-        data-cy="submit-job-environment"
-      >
-        {environmentKindLabel != null && (
-          <span className={cx("text-muted", "small")}>
-            <LauncherEnvironmentIcon launcher={launcher} />
-            {environmentKindLabel}
-          </span>
-        )}
-        {isCodeEnvironment && (
-          <BuildStatusDescription
-            status={lastBuild?.status ?? lastSuccessfulBuild?.status}
-            createdAt={lastBuild?.created_at ?? lastSuccessfulBuild?.created_at}
-            completedAt={
-              lastBuild?.status === "succeeded"
-                ? lastBuild?.result?.completed_at
-                : lastSuccessfulBuild?.status === "succeeded"
-                  ? lastSuccessfulBuild?.result?.completed_at
-                  : undefined
-            }
-          />
-        )}
-      </div>
-
       {useOldImage && lastSuccessfulBuild && (
         <WarnAlert
           className="mb-0"
@@ -111,13 +113,31 @@ export default function SubmitJobEnvironmentSummary({
       {isCustomImageEnvironment &&
         !isLoadingContainerImage &&
         containerImage?.accessible === false && (
-          <WarnAlert className="mb-0" dismissible={false}>
+          <WarnAlert
+            className="mb-0"
+            data-cy="submit-job-inaccessible-image-warning"
+            dismissible={false}
+          >
             <p className="mb-0">
               Image accessibility could not be verified. You may still submit if
               your integration provides access at runtime.
             </p>
           </WarnAlert>
         )}
+    </>
+  );
+}
+
+export default function SubmitJobEnvironmentSummary({
+  launcher,
+}: SubmitJobEnvironmentSummaryProps) {
+  return (
+    <>
+      <h2 className={cx("fw-bold", "mb-0")} data-cy="submit-job-launcher-name">
+        {launcher.name}
+      </h2>
+      <SubmitJobEnvironmentMeta launcher={launcher} />
+      <SubmitJobEnvironmentWarnings launcher={launcher} />
     </>
   );
 }
