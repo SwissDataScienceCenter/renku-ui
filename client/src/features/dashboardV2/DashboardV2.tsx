@@ -19,7 +19,7 @@
 import { SerializedError } from "@reduxjs/toolkit";
 import { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import cx from "classnames";
-import { ReactNode, useContext } from "react";
+import { useContext } from "react";
 import {
   Calendar3Week,
   Eye,
@@ -70,6 +70,7 @@ import { SESSION_LAUNCHER_KIND } from "../sessionsV2/sessionsV2.types";
 import { useGetUserQueryState } from "../usersV2/api/users.api";
 import UserAvatar from "../usersV2/show/UserAvatar";
 import DashboardV2Sessions from "./DashboardV2Sessions";
+import FooterDashboardCard from "./FooterDashboardCard";
 
 import DashboardStyles from "./DashboardV2.module.scss";
 
@@ -157,42 +158,6 @@ function FooterDashboard() {
         </FooterDashboardCard>
       </Col>
     </Row>
-  );
-}
-
-interface FooterDashboardCardProps {
-  className?: string;
-  children: ReactNode;
-  url: string;
-}
-export function FooterDashboardCard({
-  className,
-  children,
-  url,
-}: FooterDashboardCardProps) {
-  return (
-    <Card className={cx(DashboardStyles.DashboardCard, "border-0", "h-100")}>
-      <CardBody className={DashboardStyles.FooterCard}>
-        <a
-          target="_blank"
-          className={cx(
-            className,
-            "text-primary",
-            "d-flex",
-            "flex-column",
-            "gap-4",
-            "align-items-center",
-            "py-4",
-            "link-primary",
-            "stretched-link",
-          )}
-          rel="noreferrer noopener"
-          href={url}
-        >
-          {children}
-        </a>
-      </CardBody>
-    </Card>
   );
 }
 
