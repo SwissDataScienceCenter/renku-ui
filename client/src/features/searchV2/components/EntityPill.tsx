@@ -17,7 +17,7 @@
  */
 
 import cx from "classnames";
-import { useRef } from "react";
+import { useRef, type RefObject } from "react";
 import {
   Database,
   Folder2Open,
@@ -84,7 +84,10 @@ export default function EntityPill({
         </Badge>
       </div>
       {tooltip && (
-        <UncontrolledTooltip placement={tooltipPlacement} target={ref}>
+        <UncontrolledTooltip
+          placement={tooltipPlacement}
+          target={ref as RefObject<HTMLElement>}
+        >
           {toDisplayName(entityType)}
         </UncontrolledTooltip>
       )}

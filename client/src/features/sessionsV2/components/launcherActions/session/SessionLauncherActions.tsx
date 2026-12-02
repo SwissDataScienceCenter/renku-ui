@@ -17,7 +17,7 @@
  */
 
 import cx from "classnames";
-import { Fragment, useMemo, useRef } from "react";
+import { Fragment, useMemo, useRef, type RefObject } from "react";
 import { generatePath } from "react-router";
 import { Button, ButtonGroup, UncontrolledTooltip } from "reactstrap";
 
@@ -58,7 +58,7 @@ function UsageQuotaReachedLaunchButton({
           Quota Reached
         </Button>
       </span>
-      <UncontrolledTooltip target={tooltipTarget}>
+      <UncontrolledTooltip target={tooltipTarget as RefObject<HTMLElement>}>
         Please launch using a different resource class. The quota for this
         resource pool has been fully used.
       </UncontrolledTooltip>

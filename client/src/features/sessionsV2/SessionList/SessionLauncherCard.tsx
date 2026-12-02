@@ -18,7 +18,7 @@
 
 import { skipToken } from "@reduxjs/toolkit/query";
 import cx from "classnames";
-import { useRef } from "react";
+import { useRef, type RefObject } from "react";
 import {
   Braces,
   ClockHistory,
@@ -75,7 +75,7 @@ function RestrictedBadge() {
         <UiChecksGrid className={cx("bi", "me-1")} />
         Restricted
       </RenkuBadge>
-      <UncontrolledTooltip target={ref}>
+      <UncontrolledTooltip target={ref as RefObject<HTMLElement>}>
         This launcher restricts data connectors or session secrets.
       </UncontrolledTooltip>
     </>

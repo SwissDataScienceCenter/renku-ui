@@ -18,7 +18,7 @@
 
 import { skipToken } from "@reduxjs/toolkit/query";
 import cx from "classnames";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { UncontrolledTooltip } from "reactstrap";
 
 import { projectV2Api } from "../../projectsV2/api/projectV2.enhanced-api";
@@ -202,7 +202,7 @@ export function OverflowBadge({
       >
         +{count}
       </div>
-      <UncontrolledTooltip target={ref}>
+      <UncontrolledTooltip target={ref as RefObject<HTMLElement>}>
         {truncateTooltipText(tooltip)}
       </UncontrolledTooltip>
     </>

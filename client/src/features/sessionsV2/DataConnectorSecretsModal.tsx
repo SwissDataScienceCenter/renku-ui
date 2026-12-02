@@ -17,7 +17,14 @@
  */
 
 import cx from "classnames";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import {
   ArrowRepeat,
   ChevronRight,
@@ -92,7 +99,7 @@ function ClearCredentialsButton({
           Clear <Eraser className={cx("bi", "me-1")} />
         </Button>
       </span>
-      <UncontrolledTooltip target={clearButtonRef}>
+      <UncontrolledTooltip target={clearButtonRef as RefObject<HTMLElement>}>
         Forget saved credentials.
       </UncontrolledTooltip>
     </>
@@ -642,7 +649,7 @@ function SkipConnectionTestButton({
           Skip
         </Button>
       </span>
-      <UncontrolledTooltip target={skipButtonRef}>
+      <UncontrolledTooltip target={skipButtonRef as RefObject<HTMLElement>}>
         {`Skip the data connector. It will not be mounted in the ${targetLabel}.`}
       </UncontrolledTooltip>
     </>

@@ -17,7 +17,7 @@
  */
 
 import cx from "classnames";
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, type RefObject } from "react";
 import { PlayCircle } from "react-bootstrap-icons";
 import { Link, type To } from "react-router";
 import { UncontrolledTooltip } from "reactstrap";
@@ -80,7 +80,7 @@ function SessionLaunchLink({
       </Link>
       {tooltipContent ? (
         <UncontrolledTooltip
-          target={linkRef}
+          target={linkRef as RefObject<HTMLElement>}
           data-cy={
             isCustomLaunch
               ? "start-custom-session-tooltip"

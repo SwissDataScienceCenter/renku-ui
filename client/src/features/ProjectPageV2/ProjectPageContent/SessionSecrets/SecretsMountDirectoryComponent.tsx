@@ -17,7 +17,14 @@
  */
 
 import cx from "classnames";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { ArrowCounterclockwise, Pencil, XLg } from "react-bootstrap-icons";
 import { useForm } from "react-hook-form";
 import {
@@ -67,7 +74,7 @@ export default function SecretsMountDirectoryComponent() {
                 <Pencil className="me-1" />
                 <span>Edit</span>
               </Button>
-              <UncontrolledTooltip target={ref}>
+              <UncontrolledTooltip target={ref as RefObject<HTMLElement>}>
                 Edit the secrets mount location
               </UncontrolledTooltip>
             </>

@@ -42,7 +42,7 @@ function ProjectVisibility({ isPrivate }: { isPrivate: boolean }) {
 }
 
 interface ProjectPageHeaderInfoProps {
-  metadataRef: RefObject<HTMLDivElement>;
+  metadataRef: RefObject<HTMLDivElement | null>;
   project: Project;
 }
 
