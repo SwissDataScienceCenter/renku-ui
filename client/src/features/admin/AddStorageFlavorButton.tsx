@@ -95,7 +95,7 @@ function AddStorageFlavorModal({ isOpen, toggle }: AddStorageFlavorModalProps) {
     if (result.isSuccess) {
       toggle();
     }
-  }, [reset, result.isSuccess, toggle]);
+  }, [result.isSuccess, toggle]);
 
   useEffect(() => {
     if (!isOpen) {
