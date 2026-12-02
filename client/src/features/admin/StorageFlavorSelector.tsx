@@ -183,7 +183,6 @@ function StorageFlavorSelect({
       value={value}
       isDisabled={disabled}
       defaultValue={defaultValue}
-      //   unstyled
     />
   );
 }

@@ -202,6 +202,10 @@ export const computeResourcesApi = withFixedEndpoints.enhanceEndpoints({
                 id,
                 type: "StorageQuota" as const,
               })),
+              ...result.map(({ storage_flavor_id }) => ({
+                id: storage_flavor_id,
+                type: "StorageFlavor" as const,
+              })),
               { id: "LIST", type: "StorageQuota" },
             ]
           : [{ id: "LIST", type: "StorageQuota" }],
