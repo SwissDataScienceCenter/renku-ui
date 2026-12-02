@@ -381,7 +381,8 @@ export type BuilderVariant = string;
 export type FrontendVariant = string;
 export type RepositoryRevision = string;
 export type BuildContextDir = string;
-export type AiAgents = string[] | null;
+export type AiAgent = "pi" | "claude" | "codex";
+export type AiAgents = AiAgent[] | null;
 export type BuildParameters = any & {
   repository: Repository;
   platforms?: BuildPlatforms;

@@ -1408,11 +1408,16 @@
         "minLength": 1,
         "maxLength": 99
       },
+      "AIAgent": {
+        "description": "An AI coding agent that can be installed in an environment built from code.",
+        "type": "string",
+        "enum": ["pi", "claude", "codex"]
+      },
       "AIAgents": {
         "description": "The AI coding agents to install in the built environment. When not set, the agents requested by the repository's project.toml are installed.",
         "type": "array",
         "items": {
-          "type": "string"
+          "$ref": "#/components/schemas/AIAgent"
         },
         "nullable": true,
         "example": ["pi", "claude", "codex"]
