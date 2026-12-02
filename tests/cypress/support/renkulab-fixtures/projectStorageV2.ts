@@ -37,18 +37,13 @@ interface ProjectStorageListArgs extends SimpleFixture {
   // storageQuotaId?: string; // NOTE: query param not used in specs for now
 }
 
-// interface ProjectStoragePatchArgs extends SimpleFixture {
-//   storageId?: string;
-// }
+interface ProjectStoragePatchArgs extends SimpleFixture {
+  storageId?: string;
+}
 
-// interface ProjectStorageDeleteArgs extends SimpleFixture {
-//   storageId?: string;
-// }
-
-// interface ProjectStorageAllowArgs extends SimpleFixture {
-//   projectId?: string;
-//   allowed?: boolean;
-// }
+interface ProjectStorageDeleteArgs extends SimpleFixture {
+  storageId?: string;
+}
 
 export function ProjectStorageV2<T extends FixturesConstructor>(Parent: T) {
   return class ProjectStorageV2Fixtures extends Parent {
@@ -77,20 +72,6 @@ export function ProjectStorageV2<T extends FixturesConstructor>(Parent: T) {
       return this;
     }
 
-    //     getProjectStorageAllow(args?: ProjectStorageAllowArgs) {
-    //       const {
-    //         fixture = "projectStorage/project-storage-allow.json",
-    //         name = "getProjectStorageAllow",
-    //         projectId = "THEPROJECTULID26CHARACTERS",
-    //         allowed = false,
-    //       } = args ?? {};
-    //       const response = allowed ? { fixture } : { statusCode: 404 };
-    //       cy.intercept("GET", `/api/data/storage/allow/${projectId}`, response).as(
-    //         name,
-    //       );
-    //       return this;
-    //     }
-
     listProjectStorages(args?: ProjectStorageListArgs) {
       const {
         fixture = "projectStorageV2/project-storage-list.json",
@@ -111,32 +92,12 @@ export function ProjectStorageV2<T extends FixturesConstructor>(Parent: T) {
       return this;
     }
 
-    //     postProjectStorage(args?: SimpleFixture) {
-    //       const {
-    //         fixture = "projectStorage/new-project-storage.json",
-    //         name = "postProjectStorage",
-    //       } = args ?? {};
-    //       cy.fixture(fixture).then((projectStorage) => {
-    //         // eslint-disable-next-line max-nested-callbacks
-    //         cy.intercept("POST", `/api/data/storage`, (req) => {
-    //           const newProjectStorage = req.body;
-    //           expect(newProjectStorage.size).to.not.be.undefined;
-    //           expect(newProjectStorage.mount_path).to.not.be.undefined;
-    //           projectStorage.size = newProjectStorage.size;
-    //           projectStorage.mount_path = newProjectStorage.mount_path;
-    //           req.reply({ body: projectStorage, statusCode: 201 });
-    //         }).as(name);
-    //       });
-    //       return this;
-    //     }
-
     postProjectStorage(args?: SimpleFixture) {
       const {
         fixture = "projectStorageV2/new-project-storage.json",
         name = "postProjectStorage",
       } = args ?? {};
       cy.fixture(fixture).then((projectStorage) => {
-        // noeslint-disable-next-line max-nested-callbacks
         cy.intercept("POST", "/api/data/storages", (req) => {
           const newProjectStorage = req.body;
           expect(newProjectStorage.project_id).to.not.be.undefined;
@@ -153,35 +114,37 @@ export function ProjectStorageV2<T extends FixturesConstructor>(Parent: T) {
       return this;
     }
 
-    //     patchProjectStorage(args?: ProjectStoragePatchArgs) {
-    //       const {
-    //         fixture = "projectStorage/new-project-storage.json",
-    //         name = "patchProjectStorage",
-    //         storageId = "PROJECTSTORAGEULID26CHARACTERS",
-    //       } = args ?? {};
-    //       cy.fixture(fixture).then((projectStorage) => {
-    //         // eslint-disable-next-line max-nested-callbacks
-    //         cy.intercept("PATCH", `/api/data/storage/${storageId}`, (req) => {
-    //           const newProjectStorage = req.body;
-    //           expect(newProjectStorage.size).to.not.be.undefined;
-    //           expect(newProjectStorage.mount_path).to.not.be.undefined;
-    //           projectStorage.size = newProjectStorage.size;
-    //           projectStorage.mount_path = newProjectStorage.mount_path;
-    //           req.reply({ body: projectStorage, statusCode: 200 });
-    //         }).as(name);
-    //       });
-    //       return this;
-    //     }
+    patchProjectStorage(args?: ProjectStoragePatchArgs) {
+      const {
+        fixture = "projectStorageV2/new-project-storage.json",
+        name = "patchProjectStorage",
+        storageId = "STORAGEULID26CHARACTERS123",
+      } = args ?? {};
+      cy.fixture(fixture).then((projectStorage) => {
+        cy.intercept("PATCH", `/api/data/storages/${storageId}`, (req) => {
+          const newProjectStorage = req.body;
+          if (newProjectStorage.requested_size != null) {
+            projectStorage.requested_size = newProjectStorage.requested_size;
+            projectStorage.actual_size = undefined;
+          }
+          if (newProjectStorage.mount_path != null) {
+            projectStorage.mount_path = newProjectStorage.mount_path;
+          }
+          req.reply({ body: projectStorage, statusCode: 200 });
+        }).as(name);
+      });
+      return this;
+    }
 
-    //     deleteProjectStorage(args?: ProjectStorageDeleteArgs) {
-    //       const {
-    //         name = "deleteProjectStorage",
-    //         storageId = "PROJECTSTORAGEULID26CHARACTERS",
-    //       } = args ?? {};
-    //       cy.intercept("DELETE", `/api/data/storage/${storageId}`, {
-    //         statusCode: 204,
-    //       }).as(name);
-    //       return this;
-    //     }
+    deleteProjectStorage(args?: ProjectStorageDeleteArgs) {
+      const {
+        name = "deleteProjectStorage",
+        storageId = "STORAGEULID26CHARACTERS123",
+      } = args ?? {};
+      cy.intercept("DELETE", `/api/data/storages/${storageId}`, {
+        statusCode: 204,
+      }).as(name);
+      return this;
+    }
   };
 }

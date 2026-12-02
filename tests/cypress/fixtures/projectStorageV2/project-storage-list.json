@@ -6,6 +6,8 @@
     "requested_size": 8,
     "actual_size": 8,
     "mount_path": "store",
+    "k8s_pvc_name": "ps-storageulid26characters123",
+    "k8s_pvc_status": "Bound",
     "created_by": "b2f29bd6-dc24-4611-8a3c-15133d5eca8e",
     "creation_date": "2026-11-30T14:39:53.316610Z",
     "updated_at": "2026-11-30T15:04:02.829452Z",
