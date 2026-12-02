@@ -16,10 +16,17 @@
  * limitations under the License.
  */
 
+import { useEffect } from "react";
+import { Button, Modal, ModalBody, ModalFooter, ModalHeader } from "reactstrap";
+
+import { Loader } from "~/components/Loader";
 import type { Project } from "~/features/projectsV2/api/projectV2.api";
 import type { SessionLauncher } from "../../api/sessionLaunchersV2.api";
-import SubmitJobFormModal from "./SubmitJobFormModal";
-import SubmitJobPrerequisiteModals from "./SubmitJobPrerequisiteModals";
+import SaveCloudStorageCredentials from "../../SaveCloudStorageCredentials";
+import JobSubmitWizard from "./JobSubmitWizard";
+import SubmitJobFormModal, {
+  useSubmitJobReviewForm,
+} from "./SubmitJobFormModal";
 import useSubmitJobFlow from "./useSubmitJobFlow";
 
 export type { SubmitJobForm } from "./useSubmitJobForm";
@@ -37,35 +44,127 @@ function JobSubmitModalOpen({
   toggle,
 }: Omit<JobSubmitModalProps, "isOpen">) {
   const submitJobFlow = useSubmitJobFlow({ launcher, project });
+  const review = useSubmitJobReviewForm({
+    isLauncherResourcesError: submitJobFlow.isLauncherResourcesError,
+    isPermissionsError: submitJobFlow.isPermissionsError,
+    isSubmitting: submitJobFlow.isSubmitting,
+    launcher,
+  });
+
+  useEffect(() => {
+    if (submitJobFlow.postSessionResult.isSuccess) {
+      toggle();
+    }
+  }, [submitJobFlow.postSessionResult.isSuccess, toggle]);
+
+  if (submitJobFlow.postSessionResult.isSuccess) {
+    return null;
+  }
+
+  if (submitJobFlow.showSaveCredentials && submitJobFlow.dataConnectorConfigs) {
+    return (
+      <Modal
+        backdrop="static"
+        centered
+        data-cy="submit-job-save-credentials"
+        isOpen
+      >
+        <ModalBody>
+          <SaveCloudStorageCredentials
+            dataConnectors={submitJobFlow.dataConnectorConfigs}
+            onComplete={submitJobFlow.onSaveCredentialsComplete}
+            title={`Submitting job ${launcher.name}`}
+          />
+        </ModalBody>
+      </Modal>
+    );
+  }
+
+  if (submitJobFlow.isSubmitting) {
+    return (
+      <Modal backdrop="static" centered data-cy="submit-job-submitting" isOpen>
+        <ModalHeader tag="h2">Submitting job</ModalHeader>
+        <ModalBody>
+          <p className="mb-0">
+            <Loader inline size={16} className="me-1" />
+            Submitting job...
+          </p>
+        </ModalBody>
+      </Modal>
+    );
+  }
+
+  if (submitJobFlow.isCheckingLaunchPrerequisites) {
+    return (
+      <Modal
+        backdrop="static"
+        centered
+        data-cy="submit-job-modal"
+        isOpen
+        toggle={toggle}
+      >
+        <ModalHeader tag="h2" toggle={toggle}>
+          Review and submit job
+        </ModalHeader>
+        <ModalBody>
+          <Loader inline size={16} />
+        </ModalBody>
+        <ModalFooter>
+          <Button color="outline-primary" onClick={toggle}>
+            Cancel
+          </Button>
+          <Button
+            color="primary"
+            data-cy="submit-job-confirm-button"
+            disabled
+            type="button"
+          >
+            Submit job
+          </Button>
+        </ModalFooter>
+      </Modal>
+    );
+  }
+
+  if (
+    submitJobFlow.snapshot != null &&
+    submitJobFlow.snapshot.steps.length > 0 &&
+    submitJobFlow.dataConnectorConfigs != null
+  ) {
+    return (
+      <JobSubmitWizard
+        dataConnectorConfigs={submitJobFlow.dataConnectorConfigs}
+        hasWritePermission={submitJobFlow.hasWritePermission}
+        launcher={launcher}
+        onCancel={toggle}
+        onDataConnectorsChange={submitJobFlow.setDataConnectorConfigs}
+        onSubmit={submitJobFlow.requestSubmit}
+        project={project}
+        repositories={submitJobFlow.repositories}
+        review={review}
+        sessionSecretSlotsWithSecrets={
+          submitJobFlow.sessionSecretSlotsWithSecrets ?? []
+        }
+        snapshot={submitJobFlow.snapshot}
+        submitJobFlow={submitJobFlow}
+      />
+    );
+  }
 
   return (
-    <>
-      <SubmitJobFormModal
-        isOpen
-        launcher={launcher}
-        submitJobFlow={submitJobFlow}
-        toggle={toggle}
-      />
-      <SubmitJobPrerequisiteModals
-        configsNeedingCredentials={submitJobFlow.configsNeedingCredentials}
-        dataConnectorConfigs={submitJobFlow.dataConnectorConfigs}
-        expiredDataConnectorConfigs={submitJobFlow.expiredDataConnectorConfigs}
-        launcher={launcher}
-        onCancel={submitJobFlow.cancelValidation}
-        onDataConnectorsComplete={submitJobFlow.onDataConnectorsComplete}
-        onDataConnectorsExpiredContinue={
-          submitJobFlow.onDataConnectorsExpiredContinue
-        }
-        onRepositoriesSkip={submitJobFlow.onRepositoriesSkip}
-        onSaveCredentialsComplete={submitJobFlow.onSaveCredentialsComplete}
-        onSecretsSkip={submitJobFlow.onSecretsSkip}
-        project={project}
-        sessionSecretSlotsWithSecrets={
-          submitJobFlow.sessionSecretSlotsWithSecrets
-        }
-        validationStep={submitJobFlow.validationStep}
-      />
-    </>
+    <SubmitJobFormModal
+      isOpen
+      launcher={launcher}
+      onSubmit={(data) =>
+        submitJobFlow.requestSubmit(
+          data,
+          submitJobFlow.dataConnectorConfigs ?? [],
+        )
+      }
+      review={review}
+      submitJobFlow={submitJobFlow}
+      toggle={toggle}
+    />
   );
 }
 
