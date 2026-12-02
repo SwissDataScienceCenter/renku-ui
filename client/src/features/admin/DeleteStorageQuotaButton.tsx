@@ -17,7 +17,7 @@
  */
 
 import cx from "classnames";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckLg, TrashFill, XLg } from "react-bootstrap-icons";
 import { Button, Modal, ModalBody, ModalFooter, ModalHeader } from "reactstrap";
 
@@ -25,15 +25,18 @@ import RtkOrDataServicesError from "~/components/errors/RtkOrDataServicesError";
 import { Loader } from "~/components/Loader";
 import {
   useDeleteStorageQuotasByStorageQuotaIdMutation,
+  type ResourcePoolWithId,
   type StorageQuota,
 } from "../sessionsV2/api/computeResources.api";
 
 interface DeleteStorageQuotaButtonProps {
   storageQuota: StorageQuota;
+  resourcePool: ResourcePoolWithId | undefined;
 }
 
 export default function DeleteStorageQuotaButton({
   storageQuota,
+  resourcePool,
 }: DeleteStorageQuotaButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
   const toggle = useCallback(() => {
@@ -49,6 +52,7 @@ export default function DeleteStorageQuotaButton({
       <DeleteStorageQuotaModal
         isOpen={isOpen}
         storageQuota={storageQuota}
+        resourcePool={resourcePool}
         toggle={toggle}
       />
     </>
@@ -58,12 +62,14 @@ export default function DeleteStorageQuotaButton({
 interface DeleteStorageQuotaModalProps {
   isOpen: boolean;
   storageQuota: StorageQuota;
+  resourcePool: ResourcePoolWithId | undefined;
   toggle: () => void;
 }
 
 function DeleteStorageQuotaModal({
   isOpen,
   storageQuota,
+  resourcePool,
   toggle,
 }: DeleteStorageQuotaModalProps) {
   const [deleteStorageQuota, result] =
@@ -84,6 +90,14 @@ function DeleteStorageQuotaModal({
     }
   }, [isOpen, result]);
 
+  const name = useMemo(
+    () =>
+      resourcePool
+        ? `${resourcePool.name} · ${storageQuota.storage_flavor_display_name}`
+        : storageQuota.id,
+    [resourcePool, storageQuota.id, storageQuota.storage_flavor_display_name],
+  );
+
   return (
     <Modal backdrop="static" centered isOpen={isOpen} size="lg" toggle={toggle}>
       <ModalHeader className="text-danger" tag="h3">
@@ -93,7 +107,7 @@ function DeleteStorageQuotaModal({
         {result.error && <RtkOrDataServicesError error={result.error} />}
         <p className="mb-0">
           Please confirm that you want to delete the storage quota{" "}
-          <strong>{storageQuota.id}</strong>.
+          <strong>{name}</strong>.
         </p>
       </ModalBody>
       <ModalFooter>

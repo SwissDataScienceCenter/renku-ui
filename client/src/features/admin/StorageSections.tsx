@@ -315,7 +315,10 @@ function StorageQuotaItem({
             storageQuota={storageQuota}
             resourcePool={resourcePool}
           />
-          <DeleteStorageQuotaButton storageQuota={storageQuota} />
+          <DeleteStorageQuotaButton
+            storageQuota={storageQuota}
+            resourcePool={resourcePool}
+          />
         </CardBody>
       </Collapse>
     </Card>

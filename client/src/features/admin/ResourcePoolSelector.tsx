@@ -205,7 +205,6 @@ function ResourcePoolSelect({
       value={value}
       isDisabled={disabled}
       defaultValue={defaultValue}
-      //   unstyled
     />
   );
 }

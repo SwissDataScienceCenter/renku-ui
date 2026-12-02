@@ -32,8 +32,8 @@ import {
 import RtkOrDataServicesError from "~/components/errors/RtkOrDataServicesError";
 import { Loader } from "~/components/Loader";
 import {
-  ResourcePoolWithId,
   usePatchStorageQuotasByStorageQuotaIdMutation,
+  type ResourcePoolWithId,
   type StorageQuota,
 } from "../sessionsV2/api/computeResources.api";
 import type { StorageQuotaForm } from "./adminComputeResources.types";

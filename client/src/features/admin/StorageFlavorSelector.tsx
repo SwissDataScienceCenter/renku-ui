@@ -92,7 +92,7 @@ export default function StorageFlavorSelector<T extends FieldValues>({
           fieldState: { error },
         }) => (
           <>
-            <div data-cy="resource-pool-select">
+            <div data-cy="storage-flavor-select">
               <StorageFlavorSelect
                 idPrefix={idPrefix}
                 defaultValue={defaultValue}
@@ -170,8 +170,8 @@ function StorageFlavorSelect({
 
   return (
     <Select
-      id={`${idPrefix}-resource-pool-select`}
-      inputId={`${idPrefix}-resource-pool-select-input`}
+      id={`${idPrefix}-storage-flavor-select`}
+      inputId={`${idPrefix}-storage-flavor-select-input`}
       name={name}
       isClearable={false}
       isSearchable={false}
