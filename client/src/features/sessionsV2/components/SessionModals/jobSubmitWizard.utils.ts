@@ -16,7 +16,6 @@
  * limitations under the License.
  */
 
-import { getRepositoryName } from "../../../ProjectPageV2/ProjectPageContent/CodeRepositories/repositories.utils";
 import type { SessionSecretSlotWithSecret } from "../../../ProjectPageV2/ProjectPageContent/SessionSecrets/sessionSecrets.types";
 import type { GetRepositoriesApiResponse } from "../../../repositories/api/repositories.api";
 import {
@@ -24,12 +23,12 @@ import {
   dataConnectorsShouldSaveCredentials,
   doesCloudStorageNeedCredentials,
   isDataConnectorExpired,
-  repositoriesNeedAttention,
 } from "../../sessionLaunchValidation.utils";
 import {
-  applyLaunchSkips,
+  connectorItems,
+  repositoryItems,
+  secretItems,
   type SessionLaunchSnapshotItem,
-  type SessionLaunchStepId,
 } from "../../sessionLaunchWizard.utils";
 import type { SessionStartDataConnectorConfiguration } from "../../startSessionOptionsV2.types";
 
@@ -118,13 +117,6 @@ export function jobSubmitSnapshotInput(
   };
 }
 
-export function applyJobSubmitSkips(
-  configs: SessionStartDataConnectorConfiguration[],
-  stepIds: JobSubmitStepId[],
-): SessionStartDataConnectorConfiguration[] {
-  return applyLaunchSkips(configs, stepIds as SessionLaunchStepId[]);
-}
-
 /** True once credentials are filled and at least one connector asked to save them. */
 export function jobCredentialsReadyToSave(
   configs: SessionStartDataConnectorConfiguration[] | undefined,
@@ -134,39 +126,4 @@ export function jobCredentialsReadyToSave(
     !dataConnectorsNeedCredentials(configs) &&
     dataConnectorsShouldSaveCredentials(configs)
   );
-}
-
-function repositoryItems(
-  repositories: GetRepositoriesApiResponse[] | undefined,
-  hasWritePermission: boolean,
-): SessionLaunchSnapshotItem[] {
-  return (repositories ?? [])
-    .filter((repository) =>
-      repositoriesNeedAttention([repository], hasWritePermission),
-    )
-    .map((repository) => ({
-      id: repository.url,
-      label: getRepositoryName(repository.url),
-    }));
-}
-
-function connectorItems(
-  configs: SessionStartDataConnectorConfiguration[],
-  needsAttention: (config: SessionStartDataConnectorConfiguration) => boolean,
-): SessionLaunchSnapshotItem[] {
-  return configs.filter(needsAttention).map((config) => ({
-    id: config.dataConnector.id,
-    label: config.dataConnector.name,
-  }));
-}
-
-function secretItems(
-  slots: SessionSecretSlotWithSecret[] | null | undefined,
-): SessionLaunchSnapshotItem[] {
-  return (slots ?? [])
-    .filter((slot) => slot.secretId == null)
-    .map((slot) => ({
-      id: slot.secretSlot.id,
-      label: slot.secretSlot.name,
-    }));
 }

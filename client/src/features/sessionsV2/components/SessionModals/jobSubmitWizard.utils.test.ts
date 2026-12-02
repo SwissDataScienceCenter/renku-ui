@@ -22,7 +22,6 @@ import type { SessionSecretSlotWithSecret } from "../../../ProjectPageV2/Project
 import type { GetRepositoriesApiResponse } from "../../../repositories/api/repositories.api";
 import type { SessionStartDataConnectorConfiguration } from "../../startSessionOptionsV2.types";
 import {
-  applyJobSubmitSkips,
   buildJobSubmitSnapshot,
   jobCredentialsReadyToSave,
   jobSubmitSnapshotInput,
@@ -100,42 +99,6 @@ describe("jobSubmitSnapshotInput", () => {
     ]);
     expect(input?.secrets.map((item) => item.id)).toEqual(["slot-1"]);
     expect(input?.credentials.map((item) => item.id)).toEqual(["missing"]);
-  });
-});
-
-describe("applyJobSubmitSkips", () => {
-  it("skips expired connectors and unfinished credentials", () => {
-    const expired = connector({
-      id: "expired",
-      expires_at: "2020-01-01T00:00:00Z",
-    });
-    const missing = connector({
-      id: "missing",
-      sensitiveFieldValues: { token: "" },
-      saveCredentials: true,
-    });
-    const provided = connector({
-      id: "provided",
-      sensitiveFieldValues: { token: "saved-secret" },
-      saveCredentials: true,
-    });
-
-    const next = applyJobSubmitSkips(
-      [expired, missing, provided],
-      ["expiredDataConnectors", "storageCredentials"],
-    );
-
-    expect(next[0]).toMatchObject({ active: false, skip: true });
-    expect(next[1]).toMatchObject({
-      active: false,
-      saveCredentials: false,
-      skip: true,
-    });
-    expect(next[2]).toMatchObject({
-      active: true,
-      saveCredentials: true,
-      skip: false,
-    });
   });
 });
 

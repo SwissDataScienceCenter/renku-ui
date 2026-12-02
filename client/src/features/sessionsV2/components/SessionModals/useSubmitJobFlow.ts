@@ -60,10 +60,7 @@ export default function useSubmitJobFlow({
     null,
   );
 
-  const settled =
-    !prerequisites.isInitialLoading ||
-    prerequisites.isPermissionsError ||
-    prerequisites.isLauncherResourcesError;
+  const settled = !prerequisites.isInitialLoading;
 
   if (
     dataConnectorConfigs == null &&

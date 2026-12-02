@@ -31,15 +31,15 @@ import {
   isDataConnectorExpired,
   repositoriesNeedAttention,
 } from "../../sessionLaunchValidation.utils";
+import { applyLaunchSkips } from "../../sessionLaunchWizard.utils";
 import SessionRepositoriesModal from "../../SessionRepositoriesModal";
 import SessionSecretsModal from "../../SessionSecretsModal";
 import SessionStorageCredentials from "../../SessionStorageCredentials";
 import type { SessionStartDataConnectorConfiguration } from "../../startSessionOptionsV2.types";
-import {
-  applyJobSubmitSkips,
-  type JobSubmitSnapshot,
-  type JobSubmitSnapshotStep,
-  type JobSubmitStepId,
+import type {
+  JobSubmitSnapshot,
+  JobSubmitSnapshotStep,
+  JobSubmitStepId,
 } from "./jobSubmitWizard.utils";
 import { SubmitJobEnvironmentMeta } from "./SubmitJobEnvironmentSummary";
 import {
@@ -101,25 +101,31 @@ export default function JobSubmitWizard({
       setSkippedStepIds((current) =>
         current.includes(stepId) ? current : [...current, stepId],
       );
-      onDataConnectorsChange(
-        applyJobSubmitSkips(dataConnectorConfigs, [stepId]),
-      );
+      onDataConnectorsChange(applyLaunchSkips(dataConnectorConfigs, [stepId]));
     },
     [dataConnectorConfigs, onDataConnectorsChange],
   );
 
+  const { canSubmitReview, handleSubmit } = review;
   const submitJob = useCallback(() => {
-    if (storageTesting || !review.canSubmitReview) {
+    if (storageTesting || !canSubmitReview) {
       return;
     }
-    void review.handleSubmit((data) => {
+    void handleSubmit((data) => {
       if (data.resourceClass == null) {
         return;
       }
       const stepIds = snapshot.steps.map((step) => step.id);
-      onSubmit(data, applyJobSubmitSkips(dataConnectorConfigs, stepIds));
+      onSubmit(data, applyLaunchSkips(dataConnectorConfigs, stepIds));
     })();
-  }, [dataConnectorConfigs, onSubmit, review, snapshot.steps, storageTesting]);
+  }, [
+    canSubmitReview,
+    dataConnectorConfigs,
+    handleSubmit,
+    onSubmit,
+    snapshot.steps,
+    storageTesting,
+  ]);
 
   const progress = {
     dataConnectorConfigs,

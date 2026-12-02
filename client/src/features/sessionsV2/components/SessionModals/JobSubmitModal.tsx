@@ -107,7 +107,10 @@ function JobSubmitModalOpen({
           Review and submit job
         </ModalHeader>
         <ModalBody>
-          <Loader inline size={16} />
+          <p className="mb-0">
+            <Loader inline size={16} className="me-1" />
+            Checking prerequisites...
+          </p>
         </ModalBody>
         <ModalFooter>
           <Button color="outline-primary" onClick={toggle}>
