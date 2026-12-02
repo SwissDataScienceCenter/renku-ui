@@ -82,7 +82,7 @@ function AddStorageQuotaModal({ isOpen, toggle }: AddStorageQuotaModalProps) {
     if (result.isSuccess) {
       toggle();
     }
-  }, [reset, result.isSuccess, toggle]);
+  }, [result.isSuccess, toggle]);
 
   useEffect(() => {
     if (!isOpen) {
