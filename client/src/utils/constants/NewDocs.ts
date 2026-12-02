@@ -134,3 +134,7 @@ export const NEW_DOCS_USER_PROJECT_STORAGE = newDocsLinkPage(
 export const NEW_DOCS_CSCS_INTEGRATION = newDocsLinkPage(
   "docs/users/compute/session/guides/cscs-integration",
 )(DEFAULT_NEW_DOC_LINK_ARGS);
+
+export const NEW_DOCS_CONFIG_AI_AGENTS = newDocsLinkPage(
+  "docs/users/compute/environment/guides/configure-ai-agents-for-a-session-environment",
+)(DEFAULT_NEW_DOC_LINK_ARGS);
