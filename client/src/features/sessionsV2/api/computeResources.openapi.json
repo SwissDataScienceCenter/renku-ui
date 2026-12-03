@@ -4481,6 +4481,7 @@
         "format": "int64",
         "minimum": 0,
         "exclusiveMinimum": true,
+        "maximum": 8589934591,
         "description": "Minimum size in GB"
       },
       "MaxStorageSize": {
@@ -4488,6 +4489,7 @@
         "format": "int64",
         "minimum": 0,
         "exclusiveMinimum": true,
+        "maximum": 8589934591,
         "description": "Maximum size in GB"
       },
       "FreeStorageSize": {
