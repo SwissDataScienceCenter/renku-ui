@@ -226,7 +226,6 @@ function ProjectCreateDataConnectorBodyAndFooter({
 
 export interface switchModeProps {
   callback: (mode: ProjectConnectDataConnectorMode) => void;
-  canAddProjectStorage?: boolean;
   canAddProjectStorageV2: boolean;
 }
 
