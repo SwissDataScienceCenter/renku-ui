@@ -23,7 +23,7 @@ import { useParams } from "react-router";
 import { Card, CardBody, CardHeader } from "reactstrap";
 
 import { Loader } from "../../../components/Loader";
-import LazyNotFound from "../../../not-found/LazyNotFound";
+import NotFound from "../../../not-found/NotFound";
 import { useGetGroupsByGroupSlugQuery } from "../../projectsV2/api/projectV2.enhanced-api";
 import GroupNotFound from "../../projectsV2/notFound/GroupNotFound";
 import GroupSettingsMembers from "./GroupSettingsMembers";
@@ -39,7 +39,7 @@ export default function GroupV2Settings() {
   } = useGetGroupsByGroupSlugQuery(slug ? { groupSlug: slug } : skipToken);
 
   if (!slug) {
-    return <LazyNotFound />;
+    return <NotFound />;
   }
 
   if (isLoading) {
