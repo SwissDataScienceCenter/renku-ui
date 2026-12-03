@@ -60,17 +60,20 @@ export default function useSubmitJobFlow({
     null,
   );
 
-  const settled = !prerequisites.isInitialLoading;
+  const settled =
+    !prerequisites.isInitialLoading &&
+    (prerequisites.isLauncherResourcesError ||
+      prerequisites.isReadyDataConnectorConfigs);
 
-  if (
-    dataConnectorConfigs == null &&
-    prerequisites.dataConnectorConfigs != null
-  ) {
-    setDataConnectorConfigs(prerequisites.dataConnectorConfigs);
+  const settledConfigs = settled
+    ? prerequisites.dataConnectorConfigs
+    : undefined;
+  if (dataConnectorConfigs == null && settledConfigs != null) {
+    setDataConnectorConfigs(settledConfigs);
   }
 
   const snapshotInput = jobSubmitSnapshotInput({
-    dataConnectors: dataConnectorConfigs ?? prerequisites.dataConnectorConfigs,
+    dataConnectors: dataConnectorConfigs ?? settledConfigs,
     hasWritePermission: prerequisites.hasWritePermission,
     launcherResourcesError: prerequisites.launcherResourcesError,
     repositories: prerequisites.repositories,
