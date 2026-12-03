@@ -28,10 +28,6 @@ import RtkOrDataServicesError from "~/components/errors/RtkOrDataServicesError";
 import ChevronFlippedIcon from "~/components/icons/ChevronFlippedIcon";
 import { Loader } from "~/components/Loader";
 import LazyMarkdown from "~/components/markdown/LazyMarkdown";
-// import {
-//   useGetStorageConfigQuery,
-//   type ProjectStorageAllow,
-// } from "~/features/cloudStorage/api/projectCloudStorage.generated-api";
 import { ABSOLUTE_ROUTES } from "~/routing/routes.constants";
 import StorageQuotaResources from "../ProjectPageV2/ProjectPageContent/ProjectStorage/StorageQuotaResources";
 import {

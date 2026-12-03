@@ -117,9 +117,6 @@ export default function ProjectConnectDataConnectorsModal({
   const permissions = useProjectPermissions({ projectId: project?.id ?? "" });
   const canManageProjectStorage = permissions.delete; // User needs to be project owner
 
-  // const canAddProjectStorage =
-  //   canManageProjectStorage && storageAllowData && projectStorage?.length === 0;
-
   const { data: projectStoragesV2 } = useGetStoragesQuery(
     canManageProjectStorage
       ? { params: { project_id: project.id } }
@@ -132,7 +129,6 @@ export default function ProjectConnectDataConnectorsModal({
     callback: useCallback((mode: ProjectConnectDataConnectorMode) => {
       setMode(mode);
     }, []),
-    // canAddProjectStorage,
     canAddProjectStorageV2,
   };
 
