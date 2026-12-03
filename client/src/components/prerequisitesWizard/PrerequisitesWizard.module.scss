@@ -5,7 +5,8 @@
 @import "~bootstrap/scss/mixins";
 
 $circle-size: 1.2rem;
-$connector-width: 2px;
+$connector-width: 1px;
+$connector-width-done: 2px;
 $row-padding-y: $spacer * 0.5;
 // Centers the circle on the first line of the step label.
 $circle-top: calc(
@@ -103,7 +104,7 @@ $status-primary: var(--#{$prefix}primary);
 .connectorDone {
   background-color: $status-primary;
   color: $status-primary;
-  width: 3px;
+  width: $connector-width-done;
 }
 
 .connectorDashed {
@@ -120,7 +121,7 @@ $status-primary: var(--#{$prefix}primary);
 .current,
 .done {
   background-color: var(--#{$prefix}body-bg);
-  border: $connector-width solid $status-grey;
+  border: 1px solid $status-grey;
 }
 
 .notVisited {
