@@ -16,27 +16,20 @@
  * limitations under the License.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Project } from "~/features/projectsV2/api/projectV2.api";
-import type { DataConnectorConfiguration } from "../../../dataConnectorsV2/components/useDataConnectorConfiguration.hook";
 import type { SessionLauncher } from "../../api/sessionLaunchersV2.api";
 import { usePostSessionsMutation } from "../../api/sessionsV2.api";
 import { buildJobSessionPostRequest } from "../../session.utils";
-import {
-  dataConnectorsNeedCredentials,
-  dataConnectorsShouldSaveCredentials,
-  doesCloudStorageNeedCredentials,
-  isDataConnectorExpired,
-} from "../../sessionLaunchValidation.utils";
 import type { SessionStartDataConnectorConfiguration } from "../../startSessionOptionsV2.types";
 import useSessionLaunchPrerequisites from "../../useSessionLaunchPrerequisites.hook";
 import {
-  getSubmitJobValidationStep,
-  INITIAL_SUBMIT_JOB_GATES,
-  type SubmitJobGates,
-  type SubmitJobValidationStep,
-} from "./submitJobValidation.utils";
+  buildJobSubmitSnapshot,
+  jobCredentialsReadyToSave,
+  jobSubmitSnapshotInput,
+  type JobSubmitSnapshot,
+} from "./jobSubmitWizard.utils";
 import type { SubmitJobForm } from "./useSubmitJobForm";
 
 interface UseSubmitJobFlowArgs {
@@ -52,287 +45,168 @@ export default function useSubmitJobFlow({
     launcherId: launcher.id,
     project,
   });
-
   const [postSession, postSessionResult] = usePostSessionsMutation();
   const { reset: resetPostSession } = postSessionResult;
   const hasSubmittedRef = useRef(false);
-  const [gates, setGates] = useState<SubmitJobGates>(INITIAL_SUBMIT_JOB_GATES);
   const [dataConnectorConfigs, setDataConnectorConfigs] = useState<
     SessionStartDataConnectorConfiguration[] | undefined
   >();
-  const [expiredDataConnectorIdsToSkip, setExpiredDataConnectorIdsToSkip] =
-    useState<Set<string>>(new Set());
+  const [snapshot, setSnapshot] = useState<JobSubmitSnapshot | null>(null);
   const [pendingSubmit, setPendingSubmit] = useState<SubmitJobForm | null>(
     null,
   );
-  const [isValidating, setIsValidating] = useState(false);
-  const [hasPrerequisitesLoaded, setHasPrerequisitesLoaded] = useState(false);
+  const [submitRequested, setSubmitRequested] = useState(false);
   const [buildRequestError, setBuildRequestError] = useState<string | null>(
     null,
   );
 
-  if (!prerequisites.isInitialLoading && !hasPrerequisitesLoaded) {
-    setHasPrerequisitesLoaded(true);
+  const settled =
+    !prerequisites.isInitialLoading &&
+    (prerequisites.isLauncherResourcesError ||
+      prerequisites.isReadyDataConnectorConfigs);
+
+  const settledConfigs = settled
+    ? prerequisites.dataConnectorConfigs
+    : undefined;
+  if (dataConnectorConfigs == null && settledConfigs != null) {
+    setDataConnectorConfigs(settledConfigs);
   }
+
+  const snapshotInput = jobSubmitSnapshotInput({
+    dataConnectors: dataConnectorConfigs ?? settledConfigs,
+    hasWritePermission: prerequisites.hasWritePermission,
+    launcherResourcesError: prerequisites.launcherResourcesError,
+    repositories: prerequisites.repositories,
+    sessionSecretSlotsWithSecrets: prerequisites.sessionSecretSlotsWithSecrets,
+    settled,
+  });
+  let activeSnapshot = snapshot;
+  if (activeSnapshot == null && snapshotInput != null) {
+    activeSnapshot = buildJobSubmitSnapshot(snapshotInput);
+    setSnapshot(activeSnapshot);
+  }
+
+  const configs = dataConnectorConfigs ?? prerequisites.dataConnectorConfigs;
+  const saveCredentials = jobCredentialsReadyToSave(configs);
+  const showSaveCredentials = submitRequested && saveCredentials;
 
   useEffect(() => {
     resetPostSession();
-    // Clear stale mutation state when the submit modal opens.
+    // Clear stale mutation state when the submit dialog opens.
     // resetPostSession is intentionally omitted from deps: RTK Query recreates
     // reset when requestId/promise change, which would wipe success right after submit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const isLoadingPrerequisitesForValidation =
-    prerequisites.isInitialLoading && !hasPrerequisitesLoaded;
-
-  // Handle expiring data connectors
-  const resolvedDataConnectorConfigs = useMemo(
-    () =>
-      prerequisites.dataConnectorConfigs?.map((config) =>
-        expiredDataConnectorIdsToSkip.has(config.dataConnector.id)
-          ? { ...config, active: false, skip: true }
-          : config,
-      ),
-    [expiredDataConnectorIdsToSkip, prerequisites.dataConnectorConfigs],
-  );
-
-  const configsWithCredentials = useMemo(
-    () =>
-      (resolvedDataConnectorConfigs ?? []).filter(
-        (config) => !doesCloudStorageNeedCredentials(config),
-      ),
-    [resolvedDataConnectorConfigs],
-  );
-
-  const configsNeedingCredentials = useMemo(
-    () =>
-      (resolvedDataConnectorConfigs ?? []).filter(
-        doesCloudStorageNeedCredentials,
-      ),
-    [resolvedDataConnectorConfigs],
-  );
-
-  const needsCredentials = dataConnectorsNeedCredentials(
-    resolvedDataConnectorConfigs,
-  );
-
-  const shouldSaveCredentials =
-    dataConnectorConfigs != null &&
-    dataConnectorsShouldSaveCredentials(dataConnectorConfigs);
-
-  const validationStep = useMemo(
-    (): SubmitJobValidationStep | null =>
-      getSubmitJobValidationStep({
-        isValidating,
-        isLoadingPrerequisites: isLoadingPrerequisitesForValidation,
-        gates,
-        repositoriesNeedAttention: prerequisites.repositoriesNeedAttention,
-        hasExpiredDataConnectors: prerequisites.hasExpiredDataConnectors,
-        secretsNeedAttention: prerequisites.secretsNeedAttention,
-        sessionSecretSlotsWithSecrets:
-          prerequisites.sessionSecretSlotsWithSecrets,
-        needsCredentials,
-        shouldSaveCredentials,
-      }),
-    [
-      gates,
-      isValidating,
-      isLoadingPrerequisitesForValidation,
-      needsCredentials,
-      prerequisites.hasExpiredDataConnectors,
-      prerequisites.repositoriesNeedAttention,
-      prerequisites.secretsNeedAttention,
-      prerequisites.sessionSecretSlotsWithSecrets,
-      shouldSaveCredentials,
-    ],
-  );
-
-  const sessionPostRequestResult = useMemo(() => {
+  useEffect(() => {
     if (
-      validationStep !== "complete" ||
-      !pendingSubmit?.resourceClass ||
+      !submitRequested ||
+      saveCredentials ||
+      pendingSubmit?.resourceClass == null
+    ) {
+      return;
+    }
+    if (
+      hasSubmittedRef.current ||
       postSessionResult.isLoading ||
       postSessionResult.isSuccess ||
       postSessionResult.isError
     ) {
-      return { request: null, error: null };
+      return;
     }
 
+    let request;
     try {
-      return {
-        request: buildJobSessionPostRequest({
-          launcher,
-          submissionId: pendingSubmit.submissionId,
-          resourceClass: pendingSubmit.resourceClass,
-          diskStorage: pendingSubmit.diskStorage,
-          command: pendingSubmit.command,
-          args: pendingSubmit.args,
-          dataConnectors: dataConnectorConfigs,
-        }),
-        error: null,
-      };
+      request = buildJobSessionPostRequest({
+        launcher,
+        submissionId: pendingSubmit.submissionId,
+        resourceClass: pendingSubmit.resourceClass,
+        diskStorage: pendingSubmit.diskStorage,
+        command: pendingSubmit.command,
+        args: pendingSubmit.args,
+        dataConnectors: configs,
+      });
     } catch (error) {
-      return {
-        request: null,
-        error: error instanceof Error ? error.message : "Unable to submit job",
-      };
+      hasSubmittedRef.current = false;
+      setBuildRequestError(
+        error instanceof Error ? error.message : "Unable to submit job",
+      );
+      setSubmitRequested(false);
+      return;
     }
+
+    hasSubmittedRef.current = true;
+    setBuildRequestError(null);
+    postSession({ sessionPostRequest: request });
   }, [
-    dataConnectorConfigs,
+    configs,
     launcher,
     pendingSubmit,
+    postSession,
     postSessionResult.isError,
     postSessionResult.isLoading,
     postSessionResult.isSuccess,
-    validationStep,
+    saveCredentials,
+    submitRequested,
   ]);
 
-  if (postSessionResult.isSuccess && isValidating) {
-    setIsValidating(false);
-  }
-
-  if (sessionPostRequestResult.error && isValidating) {
-    setBuildRequestError(sessionPostRequestResult.error);
-    setIsValidating(false);
-  }
-
-  if (sessionPostRequestResult.request && buildRequestError != null) {
-    setBuildRequestError(null);
-  }
-
   useEffect(() => {
-    if (validationStep !== "complete") {
+    if (postSessionResult.isError && submitRequested) {
       hasSubmittedRef.current = false;
-      return;
+      setSubmitRequested(false);
     }
-    const { request } = sessionPostRequestResult;
-    if (!request || hasSubmittedRef.current) {
-      return;
-    }
-    hasSubmittedRef.current = true;
-    postSession({ sessionPostRequest: request });
-  }, [postSession, sessionPostRequestResult, validationStep]);
+  }, [postSessionResult.isError, submitRequested]);
 
-  const cancelValidation = useCallback(() => {
-    setIsValidating(false);
-  }, []);
-
-  const handleSubmitAttempt = useCallback(
-    (data: SubmitJobForm) => {
-      if (
-        isLoadingPrerequisitesForValidation ||
-        prerequisites.isPermissionsError ||
-        prerequisites.isLauncherResourcesError
-      ) {
-        return;
-      }
-      hasSubmittedRef.current = false;
+  const requestSubmit = useCallback(
+    (
+      data: SubmitJobForm,
+      nextConfigs: SessionStartDataConnectorConfiguration[],
+    ) => {
       if (postSessionResult.isError) {
-        postSessionResult.reset();
+        resetPostSession();
       }
+      hasSubmittedRef.current = false;
       setBuildRequestError(null);
       setPendingSubmit(data);
-      setIsValidating(true);
-      setExpiredDataConnectorIdsToSkip(new Set());
-      setGates({
-        repositoriesReady: !prerequisites.repositoriesNeedAttention,
-        dataConnectorsExpirationReady: !prerequisites.hasExpiredDataConnectors,
-        userSecretsReady: !prerequisites.secretsNeedAttention,
-        dataConnectorsResolved: !needsCredentials,
-        credentialsSaved: false,
-      });
-      if (!needsCredentials && resolvedDataConnectorConfigs) {
-        setDataConnectorConfigs(resolvedDataConnectorConfigs);
-      } else {
-        setDataConnectorConfigs(undefined);
-      }
+      setDataConnectorConfigs(nextConfigs);
+      setSubmitRequested(true);
     },
-    [
-      postSessionResult,
-      isLoadingPrerequisitesForValidation,
-      needsCredentials,
-      prerequisites.hasExpiredDataConnectors,
-      prerequisites.isLauncherResourcesError,
-      prerequisites.isPermissionsError,
-      prerequisites.repositoriesNeedAttention,
-      prerequisites.secretsNeedAttention,
-      resolvedDataConnectorConfigs,
-    ],
-  );
-
-  const onDataConnectorsExpiredContinue = useCallback(() => {
-    const expiredIds = new Set(
-      (prerequisites.dataConnectorConfigs ?? [])
-        .filter(isDataConnectorExpired)
-        .map((config) => config.dataConnector.id),
-    );
-    setExpiredDataConnectorIdsToSkip(expiredIds);
-    setGates((prev) => ({ ...prev, dataConnectorsExpirationReady: true }));
-  }, [prerequisites.dataConnectorConfigs]);
-
-  const onDataConnectorsComplete = useCallback(
-    (configs: DataConnectorConfiguration[]) => {
-      const cloudStorageConfigs = [
-        ...configsWithCredentials,
-        ...configs,
-      ] as SessionStartDataConnectorConfiguration[];
-      setDataConnectorConfigs(cloudStorageConfigs);
-      setGates((prev) => ({
-        ...prev,
-        dataConnectorsResolved: true,
-        credentialsSaved:
-          !dataConnectorsShouldSaveCredentials(cloudStorageConfigs),
-      }));
-    },
-    [configsWithCredentials],
+    [postSessionResult.isError, resetPostSession],
   );
 
   const onSaveCredentialsComplete = useCallback(
-    (configs: SessionStartDataConnectorConfiguration[]) => {
-      setDataConnectorConfigs(configs);
-      setGates((prev) => ({ ...prev, credentialsSaved: true }));
+    (nextConfigs: SessionStartDataConnectorConfiguration[]) => {
+      setDataConnectorConfigs(nextConfigs);
     },
     [],
   );
 
-  const onRepositoriesSkip = useCallback(() => {
-    setGates((prev) => ({ ...prev, repositoriesReady: true }));
-  }, []);
-
-  const onSecretsSkip = useCallback(() => {
-    setGates((prev) => ({ ...prev, userSecretsReady: true }));
-  }, []);
-
   const isSubmitting =
+    submitRequested &&
+    !saveCredentials &&
     buildRequestError == null &&
+    !postSessionResult.isError &&
     (postSessionResult.isLoading ||
-      (validationStep === "complete" &&
-        pendingSubmit != null &&
-        !postSessionResult.isSuccess &&
-        !postSessionResult.isError));
+      (pendingSubmit != null && !postSessionResult.isSuccess));
 
   return {
     buildRequestError,
-    cancelValidation,
-    configsNeedingCredentials,
-    dataConnectorConfigs,
-    expiredDataConnectorConfigs: prerequisites.expiredDataConnectorConfigs,
-    handleSubmitAttempt,
-    isCheckingLaunchPrerequisites: isLoadingPrerequisitesForValidation,
+    dataConnectorConfigs: configs,
+    isCheckingLaunchPrerequisites: !settled,
     isLauncherResourcesError: prerequisites.isLauncherResourcesError,
     isPermissionsError: prerequisites.isPermissionsError,
-    launcherResourcesError: prerequisites.launcherResourcesError,
     isSubmitting,
-    onDataConnectorsComplete,
-    onDataConnectorsExpiredContinue,
-    onRepositoriesSkip,
+    launcherResourcesError: prerequisites.launcherResourcesError,
     onSaveCredentialsComplete,
-    onSecretsSkip,
     permissionsError: prerequisites.permissionsError,
     postSessionResult,
+    repositories: prerequisites.repositories,
+    requestSubmit,
     sessionSecretSlotsWithSecrets: prerequisites.sessionSecretSlotsWithSecrets,
-    validationStep,
+    setDataConnectorConfigs,
+    showSaveCredentials,
+    hasWritePermission: prerequisites.hasWritePermission,
+    snapshot: activeSnapshot,
   };
 }
 

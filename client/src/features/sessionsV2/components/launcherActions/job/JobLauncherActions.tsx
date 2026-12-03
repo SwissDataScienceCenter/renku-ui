@@ -59,6 +59,7 @@ export default function JobLauncherActions({
   });
 
   const {
+    forceLaunch,
     isCodeEnvironment,
     isLoadingContainerImage,
     useOldImage: shouldUseOldImage,
@@ -94,6 +95,7 @@ export default function JobLauncherActions({
     applyDefaultBuildActions,
     hasMenuItems,
   });
+  const canSubmitJob = hasValidImage || forceLaunch;
 
   const defaultAction = useMemo(() => {
     if (isLoadingContainerImage) {
@@ -104,7 +106,7 @@ export default function JobLauncherActions({
       <JobSubmitButton
         canWriteProject={write}
         className={submitButtonClassName}
-        disabled={!hasValidImage}
+        disabled={!canSubmitJob}
         imageStatus={imageStatus}
         launcher={launcher}
         project={project}
@@ -119,7 +121,7 @@ export default function JobLauncherActions({
       return (
         <ButtonGroup onClick={(e) => e.stopPropagation()}>
           <BuildLauncherButtons launcher={launcher} isMainButton={true} />
-          {hasValidImage && submitAction}
+          {canSubmitJob && submitAction}
         </ButtonGroup>
       );
     }
@@ -127,7 +129,7 @@ export default function JobLauncherActions({
     return submitAction;
   }, [
     applyDefaultBuildActions,
-    hasValidImage,
+    canSubmitJob,
     imageStatus,
     isLoadingContainerImage,
     launcher,

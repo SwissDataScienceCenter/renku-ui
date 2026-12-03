@@ -60,7 +60,7 @@ const STEP_DEFINITIONS: Record<StepId, StepDefinition> = {
     isRequired: false,
     pendingText: "To review",
     description:
-      "Check how this job will run. Submission ID and job command are required.",
+      "Check how this job will run. You can customize it before submitting.",
   },
   resourceClass: {
     label: "Resource class",

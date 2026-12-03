@@ -110,7 +110,7 @@ export function withCredentialsSkipped(
 
 export function applyLaunchSkips(
   configs: SessionStartDataConnectorConfiguration[],
-  stepIds: SessionLaunchStepId[],
+  stepIds: readonly SessionLaunchStepId[],
 ): SessionStartDataConnectorConfiguration[] {
   const withExpired = stepIds.includes("expiredDataConnectors")
     ? withExpiredConnectorsSkipped(configs)
@@ -171,7 +171,7 @@ export function sessionLaunchSnapshotInput(
   };
 }
 
-function repositoryItems(
+export function repositoryItems(
   repositories: GetRepositoriesApiResponse[] | undefined,
   hasWritePermission: boolean,
 ): SessionLaunchSnapshotItem[] {
@@ -185,7 +185,7 @@ function repositoryItems(
     }));
 }
 
-function connectorItems(
+export function connectorItems(
   configs: SessionStartDataConnectorConfiguration[],
   needsAttention: (config: SessionStartDataConnectorConfiguration) => boolean,
 ): SessionLaunchSnapshotItem[] {
@@ -195,7 +195,7 @@ function connectorItems(
   }));
 }
 
-function secretItems(
+export function secretItems(
   slots: SessionSecretSlotWithSecret[] | null | undefined,
 ): SessionLaunchSnapshotItem[] {
   return (slots ?? [])
