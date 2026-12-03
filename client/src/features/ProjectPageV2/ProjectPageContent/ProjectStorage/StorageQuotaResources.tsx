@@ -16,6 +16,8 @@
  * limitations under the License.
  */
 
+import cx from "classnames";
+
 import RtkOrDataServicesError from "~/components/errors/RtkOrDataServicesError";
 import { Loader } from "~/components/Loader";
 import {
@@ -27,12 +29,16 @@ interface StorageQuotaResourcesProps {
   className?: string;
   detailed?: boolean;
   storageQuota: StorageQuota;
+
+  /** Size being requested (either as new storage or as extension). */
+  incrementSize?: number;
 }
 
 export default function StorageQuotaResources({
   className,
   detailed,
   storageQuota,
+  incrementSize,
 }: StorageQuotaResourcesProps) {
   const {
     data: resources,
@@ -61,12 +67,18 @@ export default function StorageQuotaResources({
   }
 
   if (detailed) {
-    const percentAllocated = Math.ceil(
-      (resources.allocated_size / storageQuota.total_size) * 100,
+    const total = Math.max(
+      storageQuota.total_size,
+      resources.allocated_size + resources.requested_size,
     );
-    const percentRequested = Math.ceil(
-      (resources.requested_size / storageQuota.total_size) * 100,
-    );
+    const percentAllocated = (resources.allocated_size / total) * 100;
+    const percentRequested = (resources.requested_size / total) * 100;
+
+    const percentIncrement = incrementSize && (incrementSize / total) * 100;
+    const incrementColor =
+      incrementSize && incrementSize > resources.free_size
+        ? "bg-danger"
+        : "bg-info";
 
     return (
       <div className={className}>
@@ -96,31 +108,84 @@ export default function StorageQuotaResources({
             aria-valuemax={100}
             style={{ width: `${percentRequested}%` }}
           >
-            <div className="progress-bar progress-bar-striped bg-info"></div>
+            <div
+              className={cx("progress-bar", "progress-bar-striped", "bg-info")}
+            ></div>
           </div>
+          {percentIncrement && (
+            <div
+              className="progress"
+              role="progressbar"
+              aria-label="Requested storage"
+              aria-valuenow={percentIncrement}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              style={{ width: `${percentIncrement}%` }}
+            >
+              <div className={cx("progress-bar", incrementColor)}></div>
+            </div>
+          )}
         </div>
       </div>
     );
   }
 
+  const total = Math.max(
+    storageQuota.total_size,
+    resources.allocated_size + resources.requested_size,
+  );
+
   const used = resources.allocated_size + resources.requested_size;
-  const percent = Math.ceil((used / storageQuota.total_size) * 100);
+  const percent = (used / total) * 100;
+
+  const percentIncrement = incrementSize && (incrementSize / total) * 100;
+  const incrementColor =
+    incrementSize && incrementSize > resources.free_size
+      ? "bg-danger"
+      : "bg-info";
 
   return (
     <div className={className}>
       <div>
         Free space: {resources.free_size}&nbsp;GB, used space: {used}&nbsp;GB
       </div>
-      <div
-        className="progress"
-        role="progressbar"
-        aria-label="Storage quota usage"
-        aria-valuenow={percent}
-        aria-valuemin={0}
-        aria-valuemax={100}
-      >
-        <div className="progress-bar" style={{ width: `${percent}%` }}></div>
-      </div>
+      {percentIncrement ? (
+        <div className="progress-stacked">
+          <div
+            className="progress"
+            role="progressbar"
+            aria-label="Allocated storage"
+            aria-valuenow={percent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            style={{ width: `${percent}%` }}
+          >
+            <div className="progress-bar"></div>
+          </div>
+          <div
+            className="progress"
+            role="progressbar"
+            aria-label="Requested storage"
+            aria-valuenow={percentIncrement}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            style={{ width: `${percentIncrement}%` }}
+          >
+            <div className={cx("progress-bar", incrementColor)}></div>
+          </div>
+        </div>
+      ) : (
+        <div
+          className="progress"
+          role="progressbar"
+          aria-label="Storage quota usage"
+          aria-valuenow={percent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <div className="progress-bar" style={{ width: `${percent}%` }}></div>
+        </div>
+      )}
     </div>
   );
 }
