@@ -34,7 +34,6 @@ import AppContext from "../../../utils/context/appContext";
 import { DEFAULT_APP_PARAMS } from "../../../utils/context/appParams.constants";
 import useAppDispatch from "../../../utils/customHooks/useAppDispatch.hook";
 import { toHumanDateTime } from "../../../utils/helpers/DateTimeUtils";
-import { computeResourcesApi } from "../api/computeResources.api";
 import type { SessionLauncher } from "../api/sessionLaunchersV2.api";
 import {
   sessionLaunchersV2Api,
@@ -50,8 +49,12 @@ import {
 import { EnvironmentIcon } from "../components/SessionForm/LauncherEnvironmentIcon";
 import SessionImageBadge from "../components/SessionStatus/SessionImageBadge";
 import { getEnvironmentKindLabel } from "../launcherEnvironment.utils";
-import { BUILDER_IMAGE_NOT_READY_VALUE } from "../session.constants";
+import {
+  BUILDER_IMAGE_NOT_READY_VALUE,
+  formatCodingAgents,
+} from "../session.constants";
 import { getLauncherCategory, safeStringify } from "../session.utils";
+import useResourcePoolByClassId from "../useResourcePoolByClassId.hook";
 
 export default function EnvironmentItem({
   launcher,
@@ -166,16 +169,8 @@ function GlobalEnvironmentSessionImageBadge({
       ? { imageUrl: environment.container_image }
       : skipToken,
   );
-  const { data: resourcePools, isLoading: isLoadingResourcePools } =
-    computeResourcesApi.endpoints.getResourcePools.useQueryState({});
-  const resourcePool = useMemo(() => {
-    if (launcher.resource_class_id == null || resourcePools == null) {
-      return undefined;
-    }
-    return resourcePools.find(({ classes }) =>
-      classes.some(({ id }) => id === launcher.resource_class_id),
-    );
-  }, [launcher.resource_class_id, resourcePools]);
+  const { resourcePool, isLoading: isLoadingResourcePools } =
+    useResourcePoolByClassId(launcher.resource_class_id);
 
   return (
     <div className="mb-2">
@@ -229,16 +224,8 @@ function CustomImageEnvironmentValues({
       ? { url: environment.build_parameters.repository }
       : skipToken,
   );
-  const { data: resourcePools, isLoading: isLoadingResourcePools } =
-    computeResourcesApi.endpoints.getResourcePools.useQueryState({});
-  const resourcePool = useMemo(() => {
-    if (launcher.resource_class_id == null || resourcePools == null) {
-      return undefined;
-    }
-    return resourcePools.find(({ classes }) =>
-      classes.some(({ id }) => id === launcher.resource_class_id),
-    );
-  }, [launcher.resource_class_id, resourcePools]);
+  const { resourcePool, isLoading: isLoadingResourcePools } =
+    useResourcePoolByClassId(launcher.resource_class_id);
   const search = useMemo(() => {
     return `?${new URLSearchParams({
       targetProvider: data?.provider?.id ?? "",
@@ -446,16 +433,8 @@ function CustomBuildEnvironmentValues({
         ? { imageUrl: environment.container_image }
         : skipToken,
     );
-  const { data: resourcePools, isLoading: isLoadingResourcePools } =
-    computeResourcesApi.endpoints.getResourcePools.useQueryState({});
-  const resourcePool = useMemo(() => {
-    if (launcher.resource_class_id == null || resourcePools == null) {
-      return undefined;
-    }
-    return resourcePools.find(({ classes }) =>
-      classes.some(({ id }) => id === launcher.resource_class_id),
-    );
-  }, [launcher.resource_class_id, resourcePools]);
+  const { resourcePool, isLoading: isLoadingResourcePools } =
+    useResourcePoolByClassId(launcher.resource_class_id);
 
   // Invalidate launchers if the container image is not the same as the
   // image from the last successful build
@@ -476,6 +455,7 @@ function CustomBuildEnvironmentValues({
   const launcherCategory = getLauncherCategory(launcher);
   const { build_parameters, command, args } = environment;
   const {
+    ai_agents,
     builder_variant,
     context_dir,
     frontend_variant,
@@ -573,6 +553,13 @@ function CustomBuildEnvironmentValues({
         label="Environment type"
         value={builder_variant || ""}
       />
+      {(launcherCategory === "session" || launcherCategory === "job") && (
+        <EnvironmentRowWithLabel
+          label="Coding agents"
+          value={formatCodingAgents(ai_agents)}
+          dataCy="coding-agents"
+        />
+      )}
       {launcherCategory === "session" && (
         <EnvironmentRowWithLabel
           label="User interface"

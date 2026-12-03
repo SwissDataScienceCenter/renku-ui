@@ -2,7 +2,7 @@
   "include": ["node_modules/cypress", "cypress/**/*.ts", "cypress*.config.ts"],
   "compilerOptions": {
     "target": "es5",
-    "types": ["cypress", "node", "cypress-file-upload"],
+    "types": ["cypress", "node"],
     "lib": ["es2015", "dom"],
     "skipLibCheck": true,
     "noEmit": true

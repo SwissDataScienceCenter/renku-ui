@@ -18,7 +18,7 @@
 
 import { skipToken } from "@reduxjs/toolkit/query";
 import cx from "classnames";
-import { useMemo } from "react";
+import { useRef } from "react";
 import {
   Braces,
   ClockHistory,
@@ -26,16 +26,18 @@ import {
   Pencil,
   PlayCircle,
   Trash,
+  UiChecksGrid,
 } from "react-bootstrap-icons";
-import { Card, CardBody, Col, DropdownItem, Row } from "reactstrap";
+import { Card, CardBody, Col, Row, UncontrolledTooltip } from "reactstrap";
 
+import { MenuButtonItem } from "~/components/buttons/MenuButton";
+import useClickableHostHandlers from "~/components/buttons/useClickableHostHandlers.hook";
 import RenkuBadge from "~/components/renkuBadge/RenkuBadge";
 import JobCard from "~/features/sessionsV2/SessionList/JobCard";
 import { Loader } from "../../../components/Loader";
 import PermissionsGuard from "../../permissionsV2/PermissionsGuard";
 import useProjectPermissions from "../../ProjectPageV2/utils/useProjectPermissions.hook";
 import { Project } from "../../projectsV2/api/projectV2.api";
-import { computeResourcesApi } from "../api/computeResources.api";
 import type { SessionLauncher } from "../api/sessionLaunchersV2.api";
 import { sessionLaunchersV2Api } from "../api/sessionLaunchersV2.api";
 import {
@@ -43,6 +45,7 @@ import {
   BuildStatusDescription,
 } from "../components/BuildStatusComponents";
 import { LauncherActions } from "../components/launcherActions/LauncherActions";
+import { RemotePoolEnvVariablesBadge } from "../components/RemotePoolEnvVariables";
 import { LauncherEnvironmentIcon } from "../components/SessionForm/LauncherEnvironmentIcon";
 import SessionImageBadge from "../components/SessionStatus/SessionImageBadge";
 import { getEnvironmentKindLabel } from "../launcherEnvironment.utils";
@@ -53,9 +56,31 @@ import {
 } from "../session.utils";
 import { SESSION_LAUNCHER_KIND, SessionV2 } from "../sessionsV2.types";
 import useLauncherEnvironmentReadiness from "../useLauncherEnvironmentReadiness.hook";
+import useResourcePoolByClassId from "../useResourcePoolByClassId.hook";
 import SessionCard from "./SessionCard";
 
 import styles from "./Session.module.scss";
+
+function RestrictedBadge() {
+  const ref = useRef<HTMLDivElement>(null);
+  return (
+    <>
+      <RenkuBadge
+        ref={ref}
+        color="secondary"
+        className={cx("fw-normal", "d-inline-flex", "align-items-center")}
+        pill
+        tabIndex={0}
+      >
+        <UiChecksGrid className={cx("bi", "me-1")} />
+        Restricted
+      </RenkuBadge>
+      <UncontrolledTooltip target={ref}>
+        This launcher restricts data connectors or session secrets.
+      </UncontrolledTooltip>
+    </>
+  );
+}
 
 interface SessionLauncherCardProps {
   launcher?: SessionLauncher;
@@ -144,18 +169,10 @@ export default function SessionLauncherCard({
     "text-muted",
   ];
 
-  const { data: resourcePools, isLoading: isLoadingResourcePools } =
-    computeResourcesApi.endpoints.getResourcePools.useQueryState({});
-  // Ref: https://github.com/facebook/react/issues/35577
-  // eslint-disable-next-line react-hooks/preserve-manual-memoization
-  const resourcePool = useMemo(() => {
-    if (launcher?.resource_class_id == null || resourcePools == null) {
-      return undefined;
-    }
-    return resourcePools.find(({ classes }) =>
-      classes.some(({ id }) => id === launcher.resource_class_id),
-    );
-  }, [launcher?.resource_class_id, resourcePools]);
+  const { resourcePool, isLoading: isLoadingResourcePools } =
+    useResourcePoolByClassId(launcher?.resource_class_id);
+
+  const hostHandlers = useClickableHostHandlers(toggleSessionView);
 
   return (
     <Card
@@ -171,7 +188,7 @@ export default function SessionLauncherCard({
       <CardBody className={cx("p-0")}>
         <div
           className={cx(hasSession && "border-bottom", "p-3")}
-          onClick={toggleSessionView}
+          onClick={hostHandlers.onClick}
           aria-label={
             toggleSessionView
               ? "View session details for this launcher"
@@ -240,7 +257,16 @@ export default function SessionLauncherCard({
               </Row>
               {isCodeEnvironment ? (
                 <Row className="g-2">
-                  <Col xs={12} xl={5}>
+                  <Col
+                    xs={12}
+                    xl={5}
+                    className={cx(
+                      "d-flex",
+                      "flex-wrap",
+                      "align-items-center",
+                      "gap-2",
+                    )}
+                  >
                     {isCodeEnvironment &&
                     (isLoadingBuilds ||
                       isLoadingContainerImage ||
@@ -263,6 +289,12 @@ export default function SessionLauncherCard({
                         isLoadingResourcePools={isLoadingResourcePools}
                       />
                     )}
+                    {launcher != null && (
+                      <RemotePoolEnvVariablesBadge
+                        launcher={launcher}
+                        resourcePool={resourcePool}
+                      />
+                    )}
                   </Col>
                   <Col xs={12} xl="auto" className="d-flex">
                     <BuildStatusDescription
@@ -283,12 +315,28 @@ export default function SessionLauncherCard({
               ) : (
                 <Row>
                   <Col>
-                    <SessionImageBadge
-                      data={containerImage}
-                      isLoading={isLoadingContainerImage}
-                      resourcePool={resourcePool}
-                      isLoadingResourcePools={isLoadingResourcePools}
-                    />
+                    <div
+                      className={cx(
+                        "d-flex",
+                        "flex-wrap",
+                        "align-items-center",
+                        "gap-2",
+                      )}
+                    >
+                      {launcher?.is_restricted && <RestrictedBadge />}
+                      <SessionImageBadge
+                        data={containerImage}
+                        isLoading={isLoadingContainerImage}
+                        resourcePool={resourcePool}
+                        isLoadingResourcePools={isLoadingResourcePools}
+                      />
+                      {launcher != null && (
+                        <RemotePoolEnvVariablesBadge
+                          launcher={launcher}
+                          resourcePool={resourcePool}
+                        />
+                      )}
+                    </div>
                   </Col>
                 </Row>
               )}
@@ -388,7 +436,7 @@ function LauncherDropdownActions({
         enabled={
           <>
             {toggleUpdateEnvironment && (
-              <DropdownItem
+              <MenuButtonItem
                 data-cy="session-launcher-menu-edit-env"
                 onClick={toggleUpdateEnvironment}
               >
@@ -397,54 +445,54 @@ function LauncherDropdownActions({
                   launcher={launcher}
                 />
                 Edit environment
-              </DropdownItem>
+              </MenuButtonItem>
             )}
             {toggleUpdate && (
-              <DropdownItem
+              <MenuButtonItem
                 data-cy="session-launcher-menu-edit"
                 onClick={toggleUpdate}
               >
                 <Pencil className={cx("bi", "me-1")} />
                 Edit launcher
-              </DropdownItem>
+              </MenuButtonItem>
             )}
             {toggleEnvVariables && (
-              <DropdownItem
+              <MenuButtonItem
                 data-cy="session-launcher-menu-edit-env"
                 onClick={toggleEnvVariables}
               >
                 <Braces className={cx("bi", "me-1")} />
                 Edit environment variables
-              </DropdownItem>
+              </MenuButtonItem>
             )}
             {toggleShareLink && launcherCategory === "session" && (
-              <DropdownItem
+              <MenuButtonItem
                 data-cy="session-launcher-menu-share-link"
                 onClick={toggleShareLink}
               >
                 <Link45deg className={cx("bi", "me-1")} />
                 Share session launch link
-              </DropdownItem>
+              </MenuButtonItem>
             )}
             {toggleLogsHistory && (
-              <DropdownItem
+              <MenuButtonItem
                 data-cy="session-launcher-menu-logs-history"
                 onClick={toggleLogsHistory}
               >
                 <ClockHistory className={cx("bi", "me-1")} />
                 View logs history
-              </DropdownItem>
+              </MenuButtonItem>
             )}
             {toggleDelete && (
               <>
-                <DropdownItem divider />
-                <DropdownItem
+                <MenuButtonItem divider />
+                <MenuButtonItem
                   data-cy="session-launcher-menu-delete"
                   onClick={toggleDelete}
                 >
                   <Trash className={cx("bi", "me-1")} />
                   Delete launcher
-                </DropdownItem>
+                </MenuButtonItem>
               </>
             )}
           </>
