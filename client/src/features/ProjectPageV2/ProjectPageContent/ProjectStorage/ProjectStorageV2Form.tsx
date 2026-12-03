@@ -197,6 +197,16 @@ function ProjectStorageV2FormInner({
 
   const selectedSize = useWatch({ control, name: "size" }) as number;
 
+  const existingSize = useMemo(
+    () => storage?.actual_size ?? storage?.requested_size,
+    [storage?.actual_size, storage?.requested_size],
+  );
+  const incrementSize = useMemo(
+    () =>
+      selectedSize && existingSize ? selectedSize - existingSize : selectedSize,
+    [existingSize, selectedSize],
+  );
+
   const [postStorage, postStorageStatus] = usePostStoragesMutation();
   const [patchStorage, patchStorageStatus] =
     usePatchStoragesByStorageIdMutation();
@@ -273,6 +283,7 @@ function ProjectStorageV2FormInner({
               <StorageQuotaResources
                 className="ps-1"
                 storageQuota={selectedStorageQuota}
+                incrementSize={incrementSize}
               />
             )}
           </div>
