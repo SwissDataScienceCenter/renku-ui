@@ -1,0 +1,393 @@
+/*!
+ * Copyright 2026 - Swiss Data Science Center (SDSC)
+ * A partnership between École Polytechnique Fédérale de Lausanne (EPFL) and
+ * Eidgenössische Technische Hochschule Zürich (ETHZ).
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import fixtures from "../support/renkulab-fixtures";
+
+const PROJECT_PATH = "/p/user1-uuid/test-2-v2-project";
+const CSCS_LAUNCHER_ID = "01HYJE99XEKWNKPYN8WRB6QA8Z";
+const CLUSTER_LAUNCHER_ID = "01HYJE99XEKWNKPYN8WRB6QA9A";
+
+const CSCS_CONFIGURED_LAUNCHERS_FIXTURE =
+  "projectV2/session-launchers-remote-cscs-slurm-account.json";
+const CLUSTER_LAUNCHERS_FIXTURE =
+  "projectV2/session-launchers-remote-cluster.json";
+
+function remotePoolFixtures() {
+  fixtures
+    .config()
+    .versions()
+    .userTest()
+    .dataServicesUser({
+      response: {
+        id: "user1-uuid",
+        username: "user-1",
+        email: "user1@email.com",
+      },
+    })
+    .projects()
+    .readGroupV2Namespace({ groupSlug: "user1-uuid" })
+    .landingUserProjects()
+    .readProjectV2()
+    .readProjectV2WithoutDocumentation({
+      fixture: "projectV2/read-projectV2-empty.json",
+    })
+    .getStorageSchema({ fixture: "cloudStorage/storage-schema-s3.json" })
+    .listProjectV2Members()
+    .getProjectV2Permissions()
+    .sessionLaunchers({ fixture: "projectV2/session-launchers.json" })
+    .sessionLauncherDataConnectors()
+    .sessionLauncherSecrets()
+    .sessionServersEmptyV2()
+    .resourcePoolsTest({ fixture: "dataServices/resource-pools-remote.json" })
+    .getResourceClassFromPools({
+      fixture: "dataServices/resource-pools-remote.json",
+    })
+    .environments()
+    .sessionSecretSlots({
+      fixture: "projectV2SessionSecrets/empty_list.json",
+    })
+    .sessionSecrets({
+      fixture: "projectV2SessionSecrets/empty_list.json",
+    })
+    .listProjectDataConnectors({ fixture: "dataConnector/empty-list.json" })
+    .sessionImage({ platforms: ["linux/amd64"] })
+    .listConnectedServicesProviders({
+      fixture: "connectedServicesV2/providers-cscs.json",
+    })
+    .listConnectedServicesConnections({
+      fixture: "connectedServicesV2/connections-cscs.json",
+    });
+}
+
+function visitProjectPage() {
+  cy.visit(PROJECT_PATH);
+  cy.wait("@readProjectV2WithoutDocumentation");
+  cy.wait("@sessionLaunchers");
+  cy.wait("@getResourcePools");
+}
+
+function interceptCreateSession() {
+  fixtures
+    .createSessionV2()
+    .getSessionsV2({ fixture: "sessions/sessionsV2.json" });
+}
+
+function selectResourceClass(name: string) {
+  cy.getDataCy("session-class-select").children().first().click();
+  cy.contains(name).click();
+}
+
+function visitStartPage(launcherId: string, search = "") {
+  cy.visit(`${PROJECT_PATH}/sessions/${launcherId}/start${search}`);
+}
+
+describe("remote resource pools - launcher card", () => {
+  beforeEach(() => {
+    remotePoolFixtures();
+  });
+
+  it("warns about the variables required by the pool", () => {
+    visitProjectPage();
+
+    cy.getDataCy("session-launcher-item")
+      .first()
+      .within(() => {
+        cy.getDataCy("remote-pool-env-variables-badge").should(
+          "contain.text",
+          "Metadata missing",
+        );
+      });
+
+    cy.getDataCy("remote-pool-env-variables-badge").focus();
+    cy.getDataCy("remote-pool-env-variables-details")
+      .should("be.visible")
+      .and("contain.text", "CSCS Eiger")
+      .and("contain.text", "SLURM_ACCOUNT")
+      .and("contain.text", "your CSCS project")
+      .and("contain.text", "g159");
+    cy.getDataCy("remote-pool-env-variables-details")
+      .contains("a", "CSCS guide")
+      .should("have.attr", "href");
+  });
+
+  it("does not warn when the launcher sets the required variables", () => {
+    fixtures.sessionLaunchers({ fixture: CSCS_CONFIGURED_LAUNCHERS_FIXTURE });
+    visitProjectPage();
+
+    cy.getDataCy("session-launcher-item")
+      .first()
+      .within(() => {
+        cy.getDataCy("session-name").should("contain.text", "Session-custom");
+        cy.getDataCy("remote-pool-env-variables-badge").should("not.exist");
+      });
+  });
+
+  it("does not require variables on remote clusters", () => {
+    fixtures.sessionLaunchers({ fixture: CLUSTER_LAUNCHERS_FIXTURE });
+    visitProjectPage();
+
+    cy.getDataCy("session-launcher-item")
+      .first()
+      .within(() => {
+        cy.getDataCy("session-name").should("contain.text", "Session-cluster");
+        cy.getDataCy("remote-pool-env-variables-badge").should("not.exist");
+      });
+  });
+
+  it("shows the remote pool on running sessions", () => {
+    fixtures.sessionLaunchers({ fixture: CSCS_CONFIGURED_LAUNCHERS_FIXTURE });
+    fixtures.getSessionsV2({
+      fixture: "sessions/sessionsV2-remote-cscs.json",
+    });
+    visitProjectPage();
+    cy.wait("@getSessionsV2");
+
+    cy.getDataCy("session-item")
+      .first()
+      .within(() => {
+        cy.getDataCy("session-remote-pool").should(
+          "contain.text",
+          "Remote pool",
+        );
+      });
+  });
+});
+
+describe("remote resource pools - launcher side panel", () => {
+  beforeEach(() => {
+    remotePoolFixtures();
+  });
+
+  function openLauncherPanel() {
+    cy.getDataCy("session-launcher-item").first().click();
+    cy.getDataCy("session-view-resource-class-heading").should("be.visible");
+  }
+
+  function focusResourceClassRemotePoolBadge() {
+    cy.getDataCy("session-view-resource-class-heading")
+      .closest(".card")
+      .find("[data-cy='session-remote-pool']")
+      .should("contain.text", "Remote pool")
+      .focus();
+  }
+
+  it("describes the remote pool and its warnings", () => {
+    fixtures.listConnectedServicesConnections({ empty: true });
+    visitProjectPage();
+    openLauncherPanel();
+    cy.wait("@listConnections");
+
+    focusResourceClassRemotePoolBadge();
+    cy.get(".popover")
+      .should("contain.text", "HPC resource pool")
+      .and("contain.text", "CSCS Eiger");
+    cy.getDataCy("session-remote-pool-details")
+      .should("contain.text", "linux/amd64")
+      .and("contain.text", "can be preempted");
+    cy.getDataCy("session-remote-pool-connect")
+      .should("contain.text", "CSCS account is not connected")
+      .find("a")
+      .should("have.attr", "href")
+      .and("include", "/integrations");
+    cy.getDataCy("image-platform-mismatch").should("not.exist");
+  });
+
+  it("does not warn when the pool requirements are met", () => {
+    fixtures.sessionLaunchers({ fixture: CSCS_CONFIGURED_LAUNCHERS_FIXTURE });
+    visitProjectPage();
+    openLauncherPanel();
+    cy.wait("@listConnections");
+    cy.wait("@getSessionImage");
+
+    cy.getDataCy("remote-pool-env-variables-alert").should("not.exist");
+    focusResourceClassRemotePoolBadge();
+    cy.getDataCy("session-remote-pool-details").should("be.visible");
+    cy.getDataCy("session-remote-pool-connect").should("not.exist");
+    cy.getDataCy("image-platform-mismatch").should("not.exist");
+  });
+
+  it("warns when the image does not support the pool platform", () => {
+    fixtures.sessionLaunchers({ fixture: CSCS_CONFIGURED_LAUNCHERS_FIXTURE });
+    fixtures.sessionImage({ platforms: ["linux/arm64"] });
+    visitProjectPage();
+    openLauncherPanel();
+    cy.wait("@getSessionImage");
+
+    focusResourceClassRemotePoolBadge();
+    cy.getDataCy("session-remote-pool-details")
+      .find("[data-cy='image-platform-mismatch']")
+      .should("be.visible")
+      .and("contain.text", "linux/arm64");
+  });
+
+  it("describes remote clusters without HPC requirements", () => {
+    fixtures.sessionLaunchers({ fixture: CLUSTER_LAUNCHERS_FIXTURE });
+    visitProjectPage();
+    openLauncherPanel();
+
+    cy.getDataCy("remote-pool-env-variables-alert").should("not.exist");
+    focusResourceClassRemotePoolBadge();
+    cy.get(".popover")
+      .should("contain.text", "Remote resource pool")
+      .and("contain.text", "Remote cluster");
+    cy.getDataCy("session-remote-pool-connect").should("not.exist");
+  });
+
+  it("shows the missing variables and lets users add them", () => {
+    fixtures.editLauncher();
+    visitProjectPage();
+    openLauncherPanel();
+
+    cy.getDataCy("remote-pool-env-variables-alert")
+      .should("contain.text", "SLURM_ACCOUNT")
+      .and("contain.text", "CSCS Eiger");
+
+    // The edit button opens the variables modal with the requirements
+    cy.getDataCy("remote-pool-env-variables-edit").click();
+    cy.getDataCy("remote-pool-env-variables-info")
+      .should("be.visible")
+      .and("contain.text", "CSCS Eiger");
+    cy.getDataCy("remote-pool-env-variables-info-SLURM_ACCOUNT").should(
+      "contain.text",
+      "your CSCS project",
+    );
+
+    // Add the variable from the requirements and fill its value
+    cy.getDataCy("remote-pool-env-variables-add-SLURM_ACCOUNT").click();
+    cy.getDataCy("remote-pool-env-variables-add-SLURM_ACCOUNT").should(
+      "not.exist",
+    );
+    cy.getDataCy("env-variables-input_2-name").should(
+      "have.value",
+      "SLURM_ACCOUNT",
+    );
+    cy.getDataCy("env-variables-input_2-value").should("be.focused");
+    cy.getDataCy("env-variables-input_2-value").type("g159");
+
+    cy.getDataCy("edit-session-button").click();
+    cy.wait("@editLauncher")
+      .its("request.body.env_variables")
+      .should("deep.include", { name: "SLURM_ACCOUNT", value: "g159" });
+  });
+
+  it("informs about remote pools when changing the resource class", () => {
+    fixtures.sessionLaunchers({ fixture: CLUSTER_LAUNCHERS_FIXTURE });
+    visitProjectPage();
+    openLauncherPanel();
+
+    cy.getDataCy("session-view-resource-class-edit-button").click();
+    cy.getDataCy("set-resource-class-header").should("be.visible");
+
+    // The current class is on the remote cluster
+    cy.getDataCy("session-class-remote-alert")
+      .should("contain.text", "on a remote cluster")
+      .and("contain.text", "Remote cluster");
+
+    // Switching to the CSCS pool updates the alert
+    selectResourceClass("eiger small");
+    cy.getDataCy("session-class-remote-alert")
+      .should("contain.text", "through FirecREST")
+      .and("contain.text", "CSCS Eiger")
+      .and("contain.text", "linux/amd64");
+
+    // Local pools do not show the alert
+    selectResourceClass("public class 1");
+    cy.getDataCy("session-class-remote-alert").should("not.exist");
+  });
+});
+
+describe("remote resource pools - session launch", () => {
+  beforeEach(() => {
+    remotePoolFixtures();
+  });
+
+  it("asks to fix the missing variable before launching", () => {
+    interceptCreateSession();
+    visitStartPage(CSCS_LAUNCHER_ID);
+
+    cy.getDataCy("session-remote-pool-modal").should("be.visible");
+    cy.getDataCy("session-remote-pool-warning").should(
+      "contain.text",
+      "CSCS Eiger",
+    );
+    cy.getDataCy("session-remote-pool-env-variables").should(
+      "contain.text",
+      "SLURM_ACCOUNT",
+    );
+    cy.getDataCy("session-remote-pool-image").should("not.exist");
+
+    // Launching anyway starts the session
+    cy.getDataCy("session-remote-pool-modal-continue").click();
+    cy.wait("@createSession");
+    cy.url().should("match", /\/p\/.*\/sessions\/show\/.*/);
+  });
+
+  it("goes back to the project when cancelling", () => {
+    visitStartPage(CSCS_LAUNCHER_ID);
+
+    cy.getDataCy("session-remote-pool-modal-cancel").click();
+    cy.location("pathname").should("eq", PROJECT_PATH);
+  });
+
+  it("lets users edit the variables from the requirements modal", () => {
+    visitStartPage(CSCS_LAUNCHER_ID);
+
+    cy.getDataCy("session-remote-pool-edit-env-variables").click();
+    cy.getDataCy("session-remote-pool-modal").should("not.exist");
+    cy.getDataCy("remote-pool-env-variables-info-SLURM_ACCOUNT").should(
+      "be.visible",
+    );
+
+    // Closing the variables modal shows the requirements again
+    cy.getDataCy("close-cancel-button").click();
+    cy.getDataCy("session-remote-pool-modal").should("be.visible");
+  });
+
+  it("launches directly when the launch link sets the variable", () => {
+    interceptCreateSession();
+    visitStartPage(CSCS_LAUNCHER_ID, "?SLURM_ACCOUNT=g159");
+
+    cy.wait("@createSession")
+      .its("request.body.env_variable_overrides")
+      .should("deep.include", { name: "SLURM_ACCOUNT", value: "g159" });
+    cy.getDataCy("session-remote-pool-modal").should("not.exist");
+  });
+
+  it("warns about an incompatible image before launching", () => {
+    fixtures.sessionLaunchers({ fixture: CSCS_CONFIGURED_LAUNCHERS_FIXTURE });
+    fixtures.sessionImage({ platforms: ["linux/arm64"] });
+    visitStartPage(CSCS_LAUNCHER_ID);
+
+    cy.getDataCy("session-remote-pool-modal").should("be.visible");
+    cy.getDataCy("session-remote-pool-image")
+      .should("contain.text", "linux/amd64")
+      .find("[data-cy='image-platform-mismatch']")
+      .should("contain.text", "linux/arm64");
+    cy.getDataCy("session-remote-pool-env-variables").should("not.exist");
+  });
+
+  it("launches remote cluster sessions without requirements", () => {
+    fixtures.sessionLaunchers({ fixture: CLUSTER_LAUNCHERS_FIXTURE });
+    interceptCreateSession();
+    visitStartPage(CLUSTER_LAUNCHER_ID);
+
+    cy.wait("@createSession");
+    cy.getDataCy("session-remote-pool-modal").should("not.exist");
+    cy.url().should("match", /\/p\/.*\/sessions\/show\/.*/);
+  });
+});
