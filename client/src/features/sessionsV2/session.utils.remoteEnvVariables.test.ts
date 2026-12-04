@@ -24,6 +24,7 @@ import {
   applyEnvVariableOverrides,
   getEnvVariableOverridesFromSearchParams,
   getMissingRequiredEnvVariables,
+  getRemotePoolIntegrationId,
   getRequiredEnvVariables,
   getResourcePoolRemoteKind,
   isEnvVariableSet,
@@ -219,5 +220,36 @@ describe("remotePoolNeedsAttention", () => {
   it("does not block when everything matches or the image is unknown", () => {
     expect(remotePoolNeedsAttention([], true)).toBe(false);
     expect(remotePoolNeedsAttention([], undefined)).toBe(false);
+  });
+});
+
+describe("getRemotePoolIntegrationId", () => {
+  it("is the provider of firecrest pools only", () => {
+    expect(
+      getRemotePoolIntegrationId({
+        remote: {
+          kind: "firecrest",
+          api_url: "https://a.b",
+          system_name: "system",
+          provider_id: "cscs.ch",
+        },
+      }),
+    ).toBe("cscs.ch");
+    expect(
+      getRemotePoolIntegrationId({
+        remote: { kind: "runai", base_url: "https://a.b", provider_id: "x" },
+      }),
+    ).toBeUndefined();
+    expect(
+      getRemotePoolIntegrationId(firecrestPool("https://a.b")),
+    ).toBeUndefined();
+    expect(getRemotePoolIntegrationId(undefined)).toBeUndefined();
+  });
+});
+
+describe("remotePoolNeedsAttention with integrations", () => {
+  it("needs attention when the integration is not connected", () => {
+    expect(remotePoolNeedsAttention([], true, true)).toBe(true);
+    expect(remotePoolNeedsAttention([], true, false)).toBe(false);
   });
 });
