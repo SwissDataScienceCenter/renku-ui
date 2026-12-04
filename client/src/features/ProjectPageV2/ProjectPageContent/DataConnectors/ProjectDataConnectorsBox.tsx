@@ -17,7 +17,7 @@
  */
 
 import cx from "classnames";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type RefObject } from "react";
 import { Database, PlusLg } from "react-bootstrap-icons";
 import {
   Badge,
@@ -318,7 +318,7 @@ function MissingDataConnectorsBadge({
       >
         +{inaccessibleConnectors} hidden
       </Badge>
-      <UncontrolledTooltip target={ref}>
+      <UncontrolledTooltip target={ref as RefObject<HTMLElement>}>
         There {singular ? "is" : "are"} {inaccessibleConnectors} data connector
         {singular ? "" : "s"} linked to this project but not visible to you.
       </UncontrolledTooltip>

@@ -18,7 +18,7 @@
 
 import cx from "classnames";
 import { DateTime, Duration } from "luxon";
-import { ReactNode, useEffect, useRef, useState } from "react";
+import { ReactNode, useEffect, useRef, useState, type RefObject } from "react";
 import { UncontrolledTooltip } from "reactstrap";
 
 import {
@@ -108,7 +108,7 @@ export function TimeCaption({
         {suffix}
       </span>
       {enableTooltip && datetime?.isValid && (
-        <UncontrolledTooltip target={ref}>
+        <UncontrolledTooltip target={ref as RefObject<HTMLElement>}>
           {toHumanDateTime({ datetime })}
         </UncontrolledTooltip>
       )}

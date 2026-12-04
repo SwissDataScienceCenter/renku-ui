@@ -18,7 +18,7 @@
 
 import cx from "classnames";
 import { capitalize } from "lodash-es";
-import { useRef } from "react";
+import { useRef, type RefObject } from "react";
 import { Globe, Lock } from "react-bootstrap-icons";
 import { UncontrolledTooltip } from "reactstrap";
 
@@ -31,7 +31,7 @@ export default function VisibilityIconV2({
   visibility,
   className,
 }: VisibilityIconV2Props) {
-  const ref = useRef(null);
+  const ref = useRef<HTMLDivElement>(null);
 
   if (visibility !== "public" && visibility !== "private") {
     return null;
@@ -64,7 +64,9 @@ export default function VisibilityIconV2({
         {icon}
         {capitalize(visibility)}
       </div>
-      <UncontrolledTooltip target={ref}>{tooltip}</UncontrolledTooltip>
+      <UncontrolledTooltip target={ref as RefObject<HTMLElement>}>
+        {tooltip}
+      </UncontrolledTooltip>
     </>
   );
 }

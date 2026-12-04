@@ -17,7 +17,13 @@
  */
 
 import cx from "classnames";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { InfoCircle } from "react-bootstrap-icons";
 import {
   Card,
@@ -158,14 +164,17 @@ function ProjectStorageInfoBox({
 }
 
 function MountPointHead() {
-  const ref = useRef(null);
+  const ref = useRef<HTMLSpanElement>(null);
   return (
     <>
       <span>Mount Point</span>
       <span ref={ref}>
         <InfoCircle className="ms-1" />
       </span>
-      <UncontrolledTooltip target={ref} placement="bottom">
+      <UncontrolledTooltip
+        target={ref as RefObject<HTMLElement>}
+        placement="bottom"
+      >
         This is where the project storage will be mounted.
       </UncontrolledTooltip>
     </>
