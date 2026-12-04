@@ -123,6 +123,7 @@ export interface SessionLauncherForm
 
   // For "custom + build" environments
   platform: string;
+  ai_agents?: string[];
 }
 
 export interface SessionResources {
@@ -202,3 +203,6 @@ export type ImageStatus =
   | "only-old-image-available"
   | "no-available"
   | "available";
+
+// Either existing image (API inspected) or target build
+export type ImageToCheck = { containerImage: string } | { platforms: string[] };
