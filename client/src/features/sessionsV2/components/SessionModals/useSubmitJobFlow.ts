@@ -202,6 +202,7 @@ export default function useSubmitJobFlow({
     postSessionResult,
     repositories: prerequisites.repositories,
     requestSubmit,
+    submissionId: pendingSubmit?.submissionId,
     sessionSecretSlotsWithSecrets: prerequisites.sessionSecretSlotsWithSecrets,
     setDataConnectorConfigs,
     showSaveCredentials,

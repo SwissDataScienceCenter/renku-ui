@@ -16,13 +16,17 @@
  * limitations under the License.
  */
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Button, Modal, ModalBody, ModalFooter, ModalHeader } from "reactstrap";
 
 import { Loader } from "~/components/Loader";
+import useRenkuToast from "~/components/toast/useRenkuToast";
 import type { Project } from "~/features/projectsV2/api/projectV2.api";
 import type { SessionLauncher } from "../../api/sessionLaunchersV2.api";
-import SaveCloudStorageCredentials from "../../SaveCloudStorageCredentials";
+import SaveCloudStorageCredentials, {
+  type CredentialSaveResult,
+} from "../../SaveCloudStorageCredentials";
+import type { SessionStartDataConnectorConfiguration } from "../../startSessionOptionsV2.types";
 import JobSubmitWizard from "./JobSubmitWizard";
 import SubmitJobFormModal, {
   useSubmitJobReviewForm,
@@ -43,7 +47,28 @@ function JobSubmitModalOpen({
   project,
   toggle,
 }: Omit<JobSubmitModalProps, "isOpen">) {
+  const { renkuToastDanger, renkuToastSuccess } = useRenkuToast();
+  const hasConfirmedSubmit = useRef(false);
   const submitJobFlow = useSubmitJobFlow({ launcher, project });
+  const onSaveCredentialsComplete = (
+    configs: SessionStartDataConnectorConfiguration[],
+    result: CredentialSaveResult,
+  ) => {
+    submitJobFlow.onSaveCredentialsComplete(configs);
+    if (result.failedIds.length === 0) {
+      return;
+    }
+    const names = configs
+      .filter((config) => result.failedIds.includes(config.dataConnector.id))
+      .map((config) => config.dataConnector.name);
+    renkuToastDanger(
+      {
+        textHeader: "Could not save credentials",
+        textBody: credentialSaveFailureMessage(names),
+      },
+      { toastId: "submit-job-save-credentials-error" },
+    );
+  };
   const review = useSubmitJobReviewForm({
     isLauncherResourcesError: submitJobFlow.isLauncherResourcesError,
     isPermissionsError: submitJobFlow.isPermissionsError,
@@ -52,10 +77,34 @@ function JobSubmitModalOpen({
   });
 
   useEffect(() => {
-    if (submitJobFlow.postSessionResult.isSuccess) {
-      toggle();
+    if (
+      !submitJobFlow.postSessionResult.isSuccess ||
+      hasConfirmedSubmit.current
+    ) {
+      return;
     }
-  }, [submitJobFlow.postSessionResult.isSuccess, toggle]);
+    hasConfirmedSubmit.current = true;
+    const jobId =
+      submitJobFlow.postSessionResult.data?.submission_id ??
+      submitJobFlow.submissionId;
+    renkuToastSuccess(
+      {
+        textHeader: "Job submitted",
+        textBody: jobId
+          ? `Job ${jobId} was submitted from launcher ${launcher.name}.`
+          : `The job was submitted from launcher ${launcher.name}.`,
+      },
+      { toastId: "submit-job-success" },
+    );
+    toggle();
+  }, [
+    launcher.name,
+    renkuToastSuccess,
+    submitJobFlow.postSessionResult.data?.submission_id,
+    submitJobFlow.postSessionResult.isSuccess,
+    submitJobFlow.submissionId,
+    toggle,
+  ]);
 
   if (submitJobFlow.postSessionResult.isSuccess) {
     return null;
@@ -72,23 +121,9 @@ function JobSubmitModalOpen({
         <ModalBody>
           <SaveCloudStorageCredentials
             dataConnectors={submitJobFlow.dataConnectorConfigs}
-            onComplete={submitJobFlow.onSaveCredentialsComplete}
+            onComplete={onSaveCredentialsComplete}
             title={`Submitting job ${launcher.name}`}
           />
-        </ModalBody>
-      </Modal>
-    );
-  }
-
-  if (submitJobFlow.isSubmitting) {
-    return (
-      <Modal backdrop="static" centered data-cy="submit-job-submitting" isOpen>
-        <ModalHeader tag="h2">Submitting job</ModalHeader>
-        <ModalBody>
-          <p className="mb-0">
-            <Loader inline size={16} className="me-1" />
-            Submitting job...
-          </p>
         </ModalBody>
       </Modal>
     );
@@ -169,6 +204,13 @@ function JobSubmitModalOpen({
       toggle={toggle}
     />
   );
+}
+
+function credentialSaveFailureMessage(names: string[]): string {
+  if (names.length === 1) {
+    return `Credentials for ${names[0]} could not be saved.`;
+  }
+  return "Credentials could not be saved.";
 }
 
 export default function JobSubmitModal({

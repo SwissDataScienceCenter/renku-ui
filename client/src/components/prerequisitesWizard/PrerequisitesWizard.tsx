@@ -44,11 +44,15 @@ export interface PrerequisitesWizardProps {
   onContinue?: (currentStepId: string) => void;
   onStepChange?: (stepId: string, previousStepId: string) => void;
   onSubmit: () => void;
+  /** Shown under the title on every step. */
+  notice?: ReactNode;
   /** Label of the button that submits from any step. Omit to hide the button. */
   skipAllLabel?: string;
   steps: WizardStep[];
   submitDisabledReason?: string;
   submitLabel: string;
+  /** Replaces the submit and skip-all labels while `isSubmitting` is true. */
+  submittingLabel?: string;
   /** Completes the skip-all note: "Skips the 3 remaining items and {submitOutcome}." */
   submitOutcome?: string;
   /** Secondary content under `summaryTitle`, e.g. metadata of what is being configured. */
@@ -90,6 +94,7 @@ function PrerequisitesWizardContent({
   initialVisitedStepIds,
   isSubmitDisabled = false,
   isSubmitting = false,
+  notice,
   onCancel,
   onContinue,
   onStepChange,
@@ -98,6 +103,7 @@ function PrerequisitesWizardContent({
   steps,
   submitDisabledReason,
   submitLabel,
+  submittingLabel,
   submitOutcome,
   summaryDetails,
   summaryTitle,
@@ -134,9 +140,13 @@ function PrerequisitesWizardContent({
     skipAll:
       skipAllButtonLabel || disabledReason
         ? {
-            buttonLabel: skipAllButtonLabel,
+            buttonLabel:
+              isSubmitting && submittingLabel
+                ? submittingLabel
+                : skipAllButtonLabel,
             color: submitColor,
             isDisabled: submitBlock.blocked || isSubmitting,
+            isSubmitting,
             note:
               disabledReason ??
               getSkipAllNote(getRemainingItemCount(steps), submitOutcome),
@@ -157,6 +167,11 @@ function PrerequisitesWizardContent({
         title={title}
         titleId={titleId}
       />
+      {notice != null && (
+        <div className="px-3 py-3" data-cy="prerequisites-wizard-notice">
+          {notice}
+        </div>
+      )}
       <ModalBody
         className={cx(
           "bg-body-tertiary",
@@ -201,6 +216,7 @@ function PrerequisitesWizardContent({
         steps={steps}
         submitDisabledReasonId={disabledReason ? reasonId : undefined}
         submitLabel={submitLabel}
+        submittingLabel={submittingLabel}
       />
     </>
   );
@@ -276,6 +292,7 @@ interface WizardSkipAllConfig {
   buttonLabel?: string;
   color: "outline-primary" | "primary";
   isDisabled: boolean;
+  isSubmitting?: boolean;
   note: string;
   noteIdPrefix: string;
   onClick: () => void;
@@ -303,6 +320,7 @@ function WizardStepsNavigation({
           className="px-3"
           color={skipAll.color}
           isDisabled={skipAll.isDisabled}
+          isSubmitting={skipAll.isSubmitting}
           note={skipAll.note}
           noteId={`${skipAll.noteIdPrefix}-${variant}`}
           onClick={skipAll.onClick}

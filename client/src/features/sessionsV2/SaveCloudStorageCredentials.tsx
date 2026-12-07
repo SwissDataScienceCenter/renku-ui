@@ -33,9 +33,16 @@ import type { SessionStartDataConnectorConfiguration } from "./startSessionOptio
 
 import progressBoxStyles from "~/components/progress/ProgressBox.module.scss";
 
+export interface CredentialSaveResult {
+  failedIds: readonly string[];
+}
+
 interface SaveCloudStorageCredentialsProps {
   dataConnectors: SessionStartDataConnectorConfiguration[];
-  onComplete: (configs: SessionStartDataConnectorConfiguration[]) => void;
+  onComplete: (
+    configs: SessionStartDataConnectorConfiguration[],
+    result: CredentialSaveResult,
+  ) => void;
   title?: string;
 }
 
@@ -145,6 +152,7 @@ export default function SaveCloudStorageCredentials({
       hasCompletedRef.current = true;
       onComplete(
         configsAfterCredentialSave(dataConnectors, new Set(failedIds)),
+        { failedIds },
       );
     }
   }, [

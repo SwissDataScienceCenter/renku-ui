@@ -35,10 +35,12 @@ import SessionImageModal from "./SessionImageModal";
 import {
   doesCloudStorageNeedCredentials,
   isDataConnectorExpired,
-  repositoriesNeedAttention,
 } from "./sessionLaunchValidation.utils";
 import {
   applyLaunchSkips,
+  countResolvedConnectors,
+  countResolvedRepositories,
+  countResolvedSecrets,
   type SessionLaunchSnapshot,
   type SessionLaunchSnapshotStep,
   type SessionLaunchStepId,
@@ -275,30 +277,23 @@ function resolvedItemCount(
 ): number {
   if (step.id === "repositories") {
     if (options.repositoriesReady) return step.items.length;
-    return step.items.filter(
-      (item) =>
-        !repositoriesNeedAttention(
-          repositories?.filter((repository) => repository.url === item.id),
-          hasWritePermission,
-        ),
-    ).length;
+    return countResolvedRepositories(
+      step.items,
+      repositories,
+      hasWritePermission,
+    );
   }
   if (step.id === "expiredDataConnectors") {
     if (options.dataConnectorsExpirationReady) return step.items.length;
-    return step.items.filter((item) => {
-      const config = options.dataConnectors?.find(
-        (candidate) => candidate.dataConnector.id === item.id,
-      );
-      return config == null || !isDataConnectorExpired(config);
-    }).length;
+    return countResolvedConnectors(
+      step.items,
+      options.dataConnectors,
+      isDataConnectorExpired,
+    );
   }
   if (step.id === "sessionSecrets") {
     if (options.userSecretsReady) return step.items.length;
-    return step.items.filter((item) =>
-      sessionSecretSlotsWithSecrets.some(
-        (slot) => slot.secretSlot.id === item.id && slot.secretId != null,
-      ),
-    ).length;
+    return countResolvedSecrets(step.items, sessionSecretSlotsWithSecrets);
   }
   if (step.id === "image") {
     return options.imageReady ? step.items.length : 0;
@@ -309,12 +304,11 @@ function resolvedItemCount(
   if (step.id !== "storageCredentials") {
     return 0;
   }
-  return step.items.filter((item) => {
-    const config = options.dataConnectors?.find(
-      (candidate) => candidate.dataConnector.id === item.id,
-    );
-    return config == null || !doesCloudStorageNeedCredentials(config);
-  }).length;
+  return countResolvedConnectors(
+    step.items,
+    options.dataConnectors,
+    doesCloudStorageNeedCredentials,
+  );
 }
 
 function SessionLaunchStepContent({

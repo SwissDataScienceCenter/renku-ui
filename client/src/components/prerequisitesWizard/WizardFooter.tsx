@@ -42,6 +42,7 @@ interface WizardFooterProps {
   steps: WizardStep[];
   submitDisabledReasonId?: string;
   submitLabel: string;
+  submittingLabel?: string;
 }
 
 export default function WizardFooter({
@@ -55,6 +56,7 @@ export default function WizardFooter({
   steps,
   submitDisabledReasonId,
   submitLabel,
+  submittingLabel,
 }: WizardFooterProps) {
   const buttonClassName = styles.touchTarget;
 
@@ -108,7 +110,9 @@ export default function WizardFooter({
           ) : (
             <Send aria-hidden="true" className={cx("bi", "me-1")} />
           )}
-          {getSubmitLabel(steps, submitLabel)}
+          {isSubmitting && submittingLabel
+            ? submittingLabel
+            : getSubmitLabel(steps, submitLabel)}
         </Button>
       )}
     </ModalFooter>

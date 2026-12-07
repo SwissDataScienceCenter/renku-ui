@@ -687,13 +687,12 @@ describe("launch sessions with data connectors", () => {
       cy.intercept("POST", "/api/data/sessions", (req) => {
         const dcOverrides = req.body.data_connectors_overrides;
         expect(dcOverrides).to.have.length(2);
-        const skippedIds = dcOverrides.map(
-          (override) => override.data_connector_id,
-        );
-        expect(skippedIds).to.have.members(["ULID-2", "ULID-3"]);
-        dcOverrides.forEach((override) => {
+        const skippedIds = [];
+        for (const override of dcOverrides) {
+          skippedIds.push(override.data_connector_id);
           expect(override.skip).to.equal(true);
-        });
+        }
+        expect(skippedIds).to.have.members(["ULID-2", "ULID-3"]);
         req.reply({ body: session, delay: 2000 });
       }).as("createSession");
     });
@@ -766,13 +765,12 @@ describe("launch sessions with data connectors", () => {
       cy.intercept("POST", "/api/data/sessions", (req) => {
         const dcOverrides = req.body.data_connectors_overrides;
         expect(dcOverrides).to.have.length(2);
-        const skippedIds = dcOverrides.map(
-          (override) => override.data_connector_id,
-        );
-        expect(skippedIds).to.have.members(["ULID-2", "ULID-3"]);
-        dcOverrides.forEach((override) => {
+        const skippedIds = [];
+        for (const override of dcOverrides) {
+          skippedIds.push(override.data_connector_id);
           expect(override.skip).to.equal(true);
-        });
+        }
+        expect(skippedIds).to.have.members(["ULID-2", "ULID-3"]);
         req.reply({ body: session, delay: 2000 });
       }).as("createSession");
     });

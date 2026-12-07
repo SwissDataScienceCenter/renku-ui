@@ -29,9 +29,13 @@ import SessionExpiredDataConnectorsModal from "../../SessionExpiredDataConnector
 import {
   doesCloudStorageNeedCredentials,
   isDataConnectorExpired,
-  repositoriesNeedAttention,
 } from "../../sessionLaunchValidation.utils";
-import { applyLaunchSkips } from "../../sessionLaunchWizard.utils";
+import {
+  applyLaunchSkips,
+  countResolvedConnectors,
+  countResolvedRepositories,
+  countResolvedSecrets,
+} from "../../sessionLaunchWizard.utils";
 import SessionRepositoriesModal from "../../SessionRepositoriesModal";
 import SessionSecretsModal from "../../SessionSecretsModal";
 import SessionStorageCredentials from "../../SessionStorageCredentials";
@@ -43,6 +47,7 @@ import type {
 } from "./jobSubmitWizard.utils";
 import { SubmitJobEnvironmentMeta } from "./SubmitJobEnvironmentSummary";
 import {
+  submitJobErrorNotice,
   SubmitJobReviewFields,
   type SubmitJobReviewFormApi,
 } from "./SubmitJobFormModal";
@@ -139,6 +144,8 @@ export default function JobSubmitWizard({
     <PrerequisitesWizard
       isOpen
       isSubmitDisabled={!review.canSubmitReview || storageTesting}
+      isSubmitting={submitJobFlow.isSubmitting}
+      notice={submitJobErrorNotice(submitJobFlow)}
       onCancel={onCancel}
       onContinue={(stepId) => {
         if (stepId !== "review") {
@@ -153,6 +160,7 @@ export default function JobSubmitWizard({
           <SubmitJobReviewFields
             launcher={launcher}
             review={review}
+            showSubmitError={false}
             showWarnings
             submitJobFlow={submitJobFlow}
           />,
@@ -175,6 +183,7 @@ export default function JobSubmitWizard({
       ]}
       submitDisabledReason={reviewSubmitReason(review, storageTesting)}
       submitLabel="Submit job"
+      submittingLabel="Submitting job"
       submitOutcome="submits the job"
       summaryDetails={<SubmitJobEnvironmentMeta launcher={launcher} />}
       summaryTitle={launcher.name}
@@ -250,37 +259,30 @@ function resolvedItemCount(
     return step.items.length;
   }
   if (step.id === "repositories") {
-    return step.items.filter(
-      (item) =>
-        !repositoriesNeedAttention(
-          progress.repositories?.filter(
-            (repository) => repository.url === item.id,
-          ),
-          progress.hasWritePermission,
-        ),
-    ).length;
+    return countResolvedRepositories(
+      step.items,
+      progress.repositories,
+      progress.hasWritePermission,
+    );
   }
   if (step.id === "expiredDataConnectors") {
-    return step.items.filter((item) => {
-      const config = progress.dataConnectorConfigs.find(
-        (candidate) => candidate.dataConnector.id === item.id,
-      );
-      return config == null || !isDataConnectorExpired(config);
-    }).length;
+    return countResolvedConnectors(
+      step.items,
+      progress.dataConnectorConfigs,
+      isDataConnectorExpired,
+    );
   }
   if (step.id === "sessionSecrets") {
-    return step.items.filter((item) =>
-      progress.sessionSecretSlotsWithSecrets.some(
-        (slot) => slot.secretSlot.id === item.id && slot.secretId != null,
-      ),
-    ).length;
-  }
-  return step.items.filter((item) => {
-    const config = progress.dataConnectorConfigs.find(
-      (candidate) => candidate.dataConnector.id === item.id,
+    return countResolvedSecrets(
+      step.items,
+      progress.sessionSecretSlotsWithSecrets,
     );
-    return config == null || !doesCloudStorageNeedCredentials(config);
-  }).length;
+  }
+  return countResolvedConnectors(
+    step.items,
+    progress.dataConnectorConfigs,
+    doesCloudStorageNeedCredentials,
+  );
 }
 
 function JobSubmitStepContent({

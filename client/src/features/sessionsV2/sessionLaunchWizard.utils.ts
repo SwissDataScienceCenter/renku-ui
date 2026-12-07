@@ -176,6 +176,44 @@ export function sessionLaunchSnapshotInput(
   };
 }
 
+export function countResolvedRepositories(
+  items: readonly SessionLaunchSnapshotItem[],
+  repositories: GetRepositoriesApiResponse[] | undefined,
+  hasWritePermission: boolean,
+): number {
+  return items.filter(
+    (item) =>
+      !repositoriesNeedAttention(
+        repositories?.filter((repository) => repository.url === item.id),
+        hasWritePermission,
+      ),
+  ).length;
+}
+
+export function countResolvedConnectors(
+  items: readonly SessionLaunchSnapshotItem[],
+  configs: SessionStartDataConnectorConfiguration[] | undefined,
+  needsAttention: (config: SessionStartDataConnectorConfiguration) => boolean,
+): number {
+  return items.filter((item) => {
+    const config = configs?.find(
+      (candidate) => candidate.dataConnector.id === item.id,
+    );
+    return config == null || !needsAttention(config);
+  }).length;
+}
+
+export function countResolvedSecrets(
+  items: readonly SessionLaunchSnapshotItem[],
+  slots: SessionSecretSlotWithSecret[] | null | undefined,
+): number {
+  return items.filter((item) =>
+    slots?.some(
+      (slot) => slot.secretSlot.id === item.id && slot.secretId != null,
+    ),
+  ).length;
+}
+
 export function repositoryItems(
   repositories: GetRepositoriesApiResponse[] | undefined,
   hasWritePermission: boolean,

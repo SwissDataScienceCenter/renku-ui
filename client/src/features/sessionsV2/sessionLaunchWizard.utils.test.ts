@@ -24,6 +24,9 @@ import type { SessionLauncher } from "./api/sessionLaunchersV2.api";
 import {
   applyLaunchSkips,
   buildSessionLaunchSnapshot,
+  countResolvedConnectors,
+  countResolvedRepositories,
+  countResolvedSecrets,
   sessionLaunchSnapshotInput,
   withCredentialsSkipped,
   withExpiredConnectorsSkipped,
@@ -143,6 +146,69 @@ describe("applyLaunchSkips", () => {
     const next = applyLaunchSkips([missing], ["expiredDataConnectors"]);
 
     expect(next[0]).toBe(missing);
+  });
+});
+
+describe("resolved prerequisite counts", () => {
+  it("counts repositories, connectors, and secrets that are already resolved", () => {
+    const items = [
+      { id: "pending", label: "Pending" },
+      { id: "ready", label: "Ready" },
+    ];
+    const repositories = [
+      repositoryNeedingPush(),
+      {
+        ...repositoryNeedingPush(),
+        url: "https://gitlab.example.com/group/ready-repo.git",
+        data: {
+          ...repositoryNeedingPush().data,
+          connection: {
+            id: "connection-2",
+            provider_id: "gitlab",
+            status: "connected" as const,
+          },
+        },
+      },
+    ];
+
+    expect(
+      countResolvedRepositories(
+        [
+          { id: repositoryNeedingPush().url, label: "Pending" },
+          {
+            id: "https://gitlab.example.com/group/ready-repo.git",
+            label: "Ready",
+          },
+        ],
+        repositories,
+        true,
+      ),
+    ).toBe(1);
+    expect(
+      countResolvedConnectors(
+        items,
+        [
+          connector({ id: "pending", sensitiveFieldValues: { token: "" } }),
+          connector({
+            id: "ready",
+            sensitiveFieldValues: { token: "saved-secret" },
+          }),
+        ],
+        (config) => Object.values(config.sensitiveFieldValues).includes(""),
+      ),
+    ).toBe(1);
+    expect(
+      countResolvedSecrets(items, [
+        {
+          secretId: null,
+          secretSlot: { id: "pending", name: "Pending" },
+        } as SessionSecretSlotWithSecret,
+        {
+          secretId: "secret-1",
+          secretSlot: { id: "ready", name: "Ready" },
+        } as SessionSecretSlotWithSecret,
+      ]),
+    ).toBe(1);
   });
 });
 
@@ -309,7 +375,7 @@ function repositoryNeedingPush(): GetRepositoriesApiResponse {
         git_url: "https://gitlab.example.com/group/push-repo.git",
         pull_permission: true,
         push_permission: false,
-        visibility: "private",
+        visibility: "public",
       },
     },
     error: false,
