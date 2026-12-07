@@ -22,8 +22,10 @@ import { Alarm, Stopwatch } from "react-bootstrap-icons";
 import { dataConnectorsOverrideFromConfig } from "../cloudStorage/projectCloudStorage.utils";
 import { FaviconStatus } from "../display/display.types";
 import type {
+  RemoteConfiguration,
   ResourceClassWithId,
   ResourcePoolWithId,
+  ResourcePoolWithIdFiltered,
 } from "./api/computeResources.api";
 import type {
   EnvironmentList as SessionEnvironmentList,
@@ -38,19 +40,25 @@ import type {
 } from "./api/sessionsV2.api";
 import {
   BUILDER_FRONTEND_COMBINATIONS,
+  BUILDER_IMAGE_NOT_READY_VALUE,
   BUILDER_PLATFORMS,
   DEFAULT_PORT,
   DEFAULT_URL,
   ENV_VARIABLES_RESERVED_PREFIX,
   getCompatibleFrontends,
   LAUNCHER_BY_CATEGORY,
+  REMOTE_POOL_REQUIRED_ENV_VARIABLES,
   SUBMISSION_ID_PATTERN,
   SUBMISSION_ID_VALIDATION_MESSAGE,
+  type RemoteKind,
+  type RemotePoolMatcher,
+  type RemotePoolRequiredEnvVariable,
 } from "./session.constants";
 import {
   ImageStatus,
   SESSION_LAUNCHER_KIND,
   type EnvironmentSelectOption,
+  type ImageToCheck,
   type LauncherCategory,
   type LauncherCategoryDefinition,
   type SessionLauncherForm,
@@ -164,6 +172,7 @@ export function getNewLauncherFormDefaultValues(
   | "args"
   | "gid"
   | "uid"
+  | "ai_agents"
 > {
   return {
     name: "",
@@ -181,7 +190,28 @@ export function getNewLauncherFormDefaultValues(
     args: "",
     gid: 1000,
     uid: 1000,
+    ai_agents: [],
   };
+}
+
+function codingAgentsForCreate(
+  launcherCategory: LauncherCategory,
+  aiAgents: string[] | undefined,
+): { ai_agents: string[] } | undefined {
+  if (launcherCategory === "app" || !aiAgents?.length) {
+    return undefined;
+  }
+  return { ai_agents: aiAgents };
+}
+
+function codingAgentsForEdit(
+  launcherCategory: LauncherCategory,
+  aiAgents: string[] | undefined,
+): { ai_agents: string[] | null } | undefined {
+  if (launcherCategory === "app") {
+    return undefined;
+  }
+  return { ai_agents: aiAgents?.length ? aiAgents : null };
 }
 
 export function getSessionFavicon(
@@ -257,6 +287,7 @@ export function getFormattedEnvironmentValues(
     default_url,
     environmentId,
     environmentSelect,
+    ai_agents,
     frontend_variant,
     gid,
     mount_directory,
@@ -295,6 +326,7 @@ export function getFormattedEnvironmentValues(
       platforms: [platform],
       ...(context_dir ? { context_dir } : {}),
       ...(repository_revision ? { repository_revision } : {}),
+      ...codingAgentsForCreate(launcherCategory, ai_agents),
     };
 
     if (launcherCategory === "job") {
@@ -394,6 +426,7 @@ export function getFormattedEnvironmentValuesForEdit(
   }
 
   const {
+    ai_agents,
     builder_variant,
     context_dir,
     frontend_variant,
@@ -424,6 +457,7 @@ export function getFormattedEnvironmentValuesForEdit(
         repository_revision: repository_revision ?? "",
         context_dir: context_dir ?? "",
         platforms: [platform],
+        ...codingAgentsForEdit(launcherCategory, ai_agents),
       },
     } as SessionLauncherEnvironmentPatchParams,
   };
@@ -487,6 +521,10 @@ export function getLauncherDefaultValues(
       launcher.environment.environment_image_source === "build"
         ? (launcher.environment.build_parameters?.platforms?.at(0) ?? "")
         : "",
+    ai_agents:
+      launcher.environment.environment_image_source === "build"
+        ? [...(launcher.environment.build_parameters?.ai_agents ?? [])]
+        : [],
   };
 }
 
@@ -608,6 +646,99 @@ export function ensureHTTPS(url: string): string {
 }
 
 /**
+ * How a resource pool runs sessions remotely: through a remote session
+ * controller (`remote.kind`), or on another Kubernetes cluster (`cluster_id`).
+ * Null for local pools, or when the pool is unknown.
+ */
+export function getResourcePoolRemoteKind(
+  resourcePool:
+    | Pick<ResourcePoolWithIdFiltered, "remote" | "cluster_id">
+    | undefined,
+): RemoteKind | null {
+  if (resourcePool?.remote != null) return resourcePool.remote.kind;
+  if (resourcePool?.cluster_id != null) return "cluster";
+  return null;
+}
+
+function getRemoteApiUrl(remote: RemoteConfiguration): string {
+  return remote.kind === "firecrest" ? remote.api_url : remote.base_url;
+}
+
+/**
+ * Whether a resource pool has a remote of the matcher's kind whose API is
+ * hosted on the matcher's domain (or any domain under it).
+ */
+export function matchesRemotePool(
+  resourcePool: Pick<ResourcePoolWithId, "remote"> | null | undefined,
+  match: RemotePoolMatcher,
+): boolean {
+  const remote = resourcePool?.remote;
+  if (remote == null || remote.kind !== match.kind) return false;
+  try {
+    const { hostname } = new URL(getRemoteApiUrl(remote));
+    return (
+      hostname === match.apiDomain || hostname.endsWith(`.${match.apiDomain}`)
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Whether the launcher sets the environment variable to a non-empty value. */
+export function isEnvVariableSet(
+  launcher: Pick<SessionLauncher, "env_variables">,
+  name: string,
+): boolean {
+  return (launcher.env_variables ?? []).some(
+    (env) => env.name === name && !!env.value?.trim(),
+  );
+}
+
+type EnvVariables = NonNullable<SessionLauncher["env_variables"]>;
+
+/** The environment variable overrides passed in the launch URL's query. */
+export function getEnvVariableOverridesFromSearchParams(
+  searchParams: URLSearchParams,
+): { name: string; value: string }[] {
+  return Array.from(searchParams)
+    .filter(([name]) => validateEnvVariableName(name) === true)
+    .map(([name, value]) => ({ name, value }));
+}
+
+/** The launcher's environment variables, with the overrides taking precedence. */
+export function applyEnvVariableOverrides(
+  envVariables: EnvVariables | undefined,
+  overrides: EnvVariables,
+): EnvVariables {
+  const overridden = new Set(overrides.map(({ name }) => name));
+  return [
+    ...(envVariables ?? []).filter(({ name }) => !overridden.has(name)),
+    ...overrides,
+  ];
+}
+
+/** The environment variables a resource pool requires launchers to set. */
+export function getRequiredEnvVariables(
+  resourcePool: Pick<ResourcePoolWithId, "remote"> | null | undefined,
+  requirements: RemotePoolRequiredEnvVariable[] = REMOTE_POOL_REQUIRED_ENV_VARIABLES,
+): RemotePoolRequiredEnvVariable[] {
+  return requirements.filter(({ match }) =>
+    matchesRemotePool(resourcePool, match),
+  );
+}
+
+/** The required environment variables that the launcher does not set. */
+export function getMissingRequiredEnvVariables(
+  launcher: Pick<SessionLauncher, "env_variables">,
+  resourcePool: Pick<ResourcePoolWithId, "remote"> | null | undefined,
+  requirements: RemotePoolRequiredEnvVariable[] = REMOTE_POOL_REQUIRED_ENV_VARIABLES,
+): RemotePoolRequiredEnvVariable[] {
+  return getRequiredEnvVariables(resourcePool, requirements).filter(
+    ({ name }) => !isEnvVariableSet(launcher, name),
+  );
+}
+
+/**
  * Validation method for environment variable names
  *
  * @param name the name of the environment variable
@@ -723,6 +854,56 @@ export function isImageCompatibleWith(
     ({ os, architecture }) => `${os}/${architecture}`,
   );
   return imagePlatforms.some((p) => p === platform);
+}
+
+/**
+ * The image to check for platform compatibility for a launcher: the image
+ * itself when available, otherwise the platforms it will be built for.
+ */
+export function getLauncherImageToCheck(
+  launcher: Pick<SessionLauncher, "environment">,
+): ImageToCheck | undefined {
+  const { environment } = launcher;
+  const containerImage = environment.container_image;
+  if (containerImage && containerImage !== BUILDER_IMAGE_NOT_READY_VALUE) {
+    return { containerImage };
+  }
+  if (environment.environment_image_source === "build") {
+    const platforms = environment.build_parameters.platforms;
+    return platforms?.length ? { platforms } : undefined;
+  }
+  return undefined;
+}
+
+/**
+ * The image to check for platform compatibility for the environment chosen
+ * in the new launcher form.
+ */
+export function getLauncherFormImageToCheck(
+  form: Pick<
+    SessionLauncherForm,
+    "environmentSelect" | "environmentId" | "container_image" | "platform"
+  >,
+  globalEnvironments: SessionEnvironmentList | undefined,
+): ImageToCheck | undefined {
+  switch (form.environmentSelect) {
+    case "global": {
+      const environment = globalEnvironments?.find(
+        ({ id }) => id === form.environmentId,
+      );
+      return environment?.container_image
+        ? { containerImage: environment.container_image }
+        : undefined;
+    }
+    case "custom + image":
+      return form.container_image?.trim()
+        ? { containerImage: form.container_image.trim() }
+        : undefined;
+    case "custom + build":
+      return form.platform ? { platforms: [form.platform] } : undefined;
+    default:
+      return undefined;
+  }
 }
 
 export function usageAvailableString(

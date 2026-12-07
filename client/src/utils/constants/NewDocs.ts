@@ -114,3 +114,27 @@ export const NEW_DOCS_RENKU_EVENTS = newDocsLinkPage(
 export const NEW_DOCS_MARKDOWN_SYNTAX = newDocsLinkPage(
   "docs/users/knowledge-base/writing-documentation-in-renku",
 )(DEFAULT_NEW_DOC_LINK_ARGS);
+
+export const NEW_DOCS_ADMIN_OPERATIONS_RPS = newDocsLinkPage(
+  "docs/admins/operation/rps",
+)(DEFAULT_NEW_DOC_LINK_ARGS);
+
+export const NEW_DOCS_ADMIN_INTEGRATIONS = newDocsLinkPage(
+  "docs/admins/operation/integrations",
+)(DEFAULT_NEW_DOC_LINK_ARGS);
+
+export const NEW_DOCS_ADMIN_SESSION_ENVIRONMENTS = newDocsLinkPage(
+  "docs/admins/operation/global-environments",
+)(DEFAULT_NEW_DOC_LINK_ARGS);
+
+export const NEW_DOCS_USER_PROJECT_STORAGE = newDocsLinkPage(
+  "docs/users/data/project-storage",
+)(DEFAULT_NEW_DOC_LINK_ARGS);
+
+export const NEW_DOCS_CSCS_INTEGRATION = newDocsLinkPage(
+  "docs/users/compute/session/guides/cscs-integration",
+)(DEFAULT_NEW_DOC_LINK_ARGS);
+
+export const NEW_DOCS_CONFIG_AI_AGENTS = newDocsLinkPage(
+  "docs/users/compute/environment/guides/configure-ai-agents-for-a-session-environment",
+)(DEFAULT_NEW_DOC_LINK_ARGS);
