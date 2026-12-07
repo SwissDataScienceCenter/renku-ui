@@ -17,29 +17,17 @@
  */
 
 import cx from "classnames";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type MutableRefObject,
-} from "react";
-import { Ban, Check, SkipForward, XLg } from "react-bootstrap-icons";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Ban, Check } from "react-bootstrap-icons";
 import { useForm } from "react-hook-form";
 import {
   Accordion,
   AccordionBody,
   AccordionHeader,
   AccordionItem,
-  Button,
   Form,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
 } from "reactstrap";
 
-import ScrollableModal from "../../components/modal/ScrollableModal";
 import { usePostStorageSchemaTestConnectionMutation } from "../cloudStorage/api/projectCloudStorage.api";
 import type { CloudStorageDetailsOptions } from "../cloudStorage/projectCloudStorage.types";
 import { validationParametersFromDataConnectorConfiguration } from "../dataConnectorsV2/components/dataConnector.utils";
@@ -56,7 +44,6 @@ import {
   type DataConnectorCredentialContext,
 } from "./dataConnectorCredentialFields";
 import {
-  applySkipUnfinishedStorageCredentials,
   applyStorageCredentialUpdate,
   isStorageCredentialResolved,
   isStorageCredentialTested,
@@ -66,23 +53,15 @@ import {
 interface SessionStorageCredentialsProps {
   context?: Extract<DataConnectorCredentialContext, "session" | "job">;
   dataConnectorConfigs: DataConnectorConfiguration[];
-  isOpen?: boolean;
-  onCancel?: () => void;
   onCredentialResolved?: (configs: DataConnectorConfiguration[]) => void;
-  onFinished: (configs: DataConnectorConfiguration[]) => void;
   onTestingChange?: (testing: boolean) => void;
-  skipUnfinishedRef?: MutableRefObject<(() => void) | null>;
 }
 
 export default function SessionStorageCredentials({
   context = "session",
   dataConnectorConfigs,
-  isOpen = true,
-  onCancel,
   onCredentialResolved,
-  onFinished,
   onTestingChange,
-  skipUnfinishedRef,
 }: SessionStorageCredentialsProps) {
   const [{ credentialConfigs, otherConfigs }] = useState(() =>
     splitCredentialConfigs(dataConnectorConfigs),
@@ -96,8 +75,6 @@ export default function SessionStorageCredentials({
   const configsRef = useRef(credentialConfigs);
   const otherConfigsRef = useRef(otherConfigs);
   const onCredentialResolvedRef = useRef(onCredentialResolved);
-  const onFinishedRef = useRef(onFinished);
-  const finishedRef = useRef(false);
   const [runningTests, setRunningTests] = useState(0);
   const isTesting = runningTests > 0;
 
@@ -106,17 +83,6 @@ export default function SessionStorageCredentials({
       current.includes(targetId)
         ? current.filter((id) => id !== targetId)
         : [...current, targetId],
-    );
-  }, []);
-
-  const finishIfReady = useCallback(() => {
-    if (finishedRef.current) return;
-    if (!configsRef.current.every(isStorageCredentialResolved)) {
-      return;
-    }
-    finishedRef.current = true;
-    onFinishedRef.current(
-      storageCredentialList(otherConfigsRef.current, configsRef.current),
     );
   }, []);
 
@@ -133,9 +99,8 @@ export default function SessionStorageCredentials({
       onCredentialResolvedRef.current?.(
         storageCredentialList(otherConfigsRef.current, next),
       );
-      finishIfReady();
     },
-    [finishIfReady],
+    [],
   );
 
   const onTestStart = useCallback(() => {
@@ -149,7 +114,6 @@ export default function SessionStorageCredentials({
       updated?: DataConnectorConfiguration,
     ) => {
       setRunningTests((n) => n - 1);
-      if (finishedRef.current) return;
       if (outcome === "success" && updated != null) {
         setOpenIds((current) =>
           current.filter((item) => item !== storageCredentialAccordionId(id)),
@@ -160,17 +124,6 @@ export default function SessionStorageCredentials({
     [commit],
   );
 
-  const skipUnfinished = useCallback(() => {
-    if (finishedRef.current || isTesting) return;
-    setOpenIds([]);
-    const next = applySkipUnfinishedStorageCredentials(configsRef.current);
-    if (next === configsRef.current) {
-      finishIfReady();
-      return;
-    }
-    commit(() => next);
-  }, [commit, finishIfReady, isTesting]);
-
   useEffect(() => {
     onTestingChange?.(isTesting);
     return () => onTestingChange?.(false);
@@ -178,13 +131,7 @@ export default function SessionStorageCredentials({
 
   useEffect(() => {
     onCredentialResolvedRef.current = onCredentialResolved;
-    onFinishedRef.current = onFinished;
-    if (skipUnfinishedRef == null) return;
-    skipUnfinishedRef.current = skipUnfinished;
-    return () => {
-      skipUnfinishedRef.current = null;
-    };
-  }, [onCredentialResolved, onFinished, skipUnfinished, skipUnfinishedRef]);
+  }, [onCredentialResolved]);
 
   if (credentialConfigs.length < 1) {
     return null;
@@ -223,33 +170,7 @@ export default function SessionStorageCredentials({
   );
   const copy = DATA_CONNECTOR_CREDENTIAL_STRINGS[context];
 
-  if (onCancel == null) {
-    return <div data-cy={copy.dataCy}>{list}</div>;
-  }
-
-  return (
-    <ScrollableModal centered data-cy={copy.dataCy} isOpen={isOpen} size="lg">
-      <ModalHeader tag="h2">{copy.header}</ModalHeader>
-      <ModalBody>{list}</ModalBody>
-      <ModalFooter>
-        <Button color="outline-primary" onClick={onCancel}>
-          <XLg className={cx("bi", "me-1")} />
-          Cancel
-        </Button>
-        <Button
-          color="outline-primary"
-          disabled={isTesting}
-          onClick={skipUnfinished}
-          title={
-            isTesting ? "Wait for the connection test to finish" : undefined
-          }
-        >
-          <SkipForward className={cx("bi", "me-1")} />
-          Skip all
-        </Button>
-      </ModalFooter>
-    </ScrollableModal>
-  );
+  return <div data-cy={copy.dataCy}>{list}</div>;
 }
 
 function SessionStorageCredentialItem({

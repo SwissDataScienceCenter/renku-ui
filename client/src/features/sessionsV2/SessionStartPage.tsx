@@ -457,7 +457,6 @@ function StartSessionFromLauncher({
           onLaunch={() => setLaunchRequested(true)}
           onResourceClass={setResourceClass}
           project={project}
-          projectUrl={projectUrl}
           repositories={repositories}
           sessionSecretSlotsWithSecrets={sessionSecretSlotsWithSecrets ?? []}
           snapshot={snapshot}

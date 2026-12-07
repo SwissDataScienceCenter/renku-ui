@@ -24,16 +24,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import {
-  Ban,
-  BoxArrowInLeft,
-  Check,
-  PlusLg,
-  SkipForward,
-  XLg,
-} from "react-bootstrap-icons";
+import { Ban, BoxArrowInLeft, Check, PlusLg } from "react-bootstrap-icons";
 import { Controller, useForm } from "react-hook-form";
-import { generatePath, useNavigate } from "react-router";
 import {
   Accordion,
   AccordionBody,
@@ -41,24 +33,15 @@ import {
   AccordionItem,
   Button,
   ButtonGroup,
-  Card,
-  CardBody,
-  Col,
   Form,
   Input,
   Label,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
 } from "reactstrap";
 
 import { useLoginUrl } from "../../authentication/useLoginUrl.hook";
 import { WarnAlert } from "../../components/Alert";
 import RtkOrDataServicesError from "../../components/errors/RtkOrDataServicesError";
 import { Loader } from "../../components/Loader";
-import ScrollableModal from "../../components/modal/ScrollableModal";
-import { ABSOLUTE_ROUTES } from "../../routing/routes.constants";
-import useAppDispatch from "../../utils/customHooks/useAppDispatch.hook";
 import SavedSecretNameField from "../ProjectPageV2/ProjectPageContent/SessionSecrets/fields/SavedSecretNameField";
 import SelectUserSecretField from "../ProjectPageV2/ProjectPageContent/SessionSecrets/fields/SelectUserSecretField";
 import type { SessionSecretSlotWithSecret } from "../ProjectPageV2/ProjectPageContent/SessionSecrets/sessionSecrets.types";
@@ -75,7 +58,6 @@ import {
   useGetUserQueryState,
   useGetUserSecretByIdQuery,
 } from "../usersV2/api/users.api";
-import startSessionOptionsV2Slice from "./startSessionOptionsV2.slice";
 
 interface VisibleItem {
   id: string;
@@ -83,52 +65,22 @@ interface VisibleItem {
 }
 
 interface SessionSecretsModalProps {
-  embedded?: boolean;
-  isOpen: boolean;
   project: Project;
   sessionSecretSlotsWithSecrets: SessionSecretSlotWithSecret[];
-  onSkip?: () => void;
-  onCancel?: () => void;
   requires?: string;
-  title?: string;
   userSecretsReady?: boolean;
-  visibleItems?: VisibleItem[];
+  visibleItems: VisibleItem[];
 }
 
 export default function SessionSecretsModal({
-  embedded = false,
-  isOpen,
   project,
   sessionSecretSlotsWithSecrets,
-  onSkip: onSkipProp,
-  onCancel: onCancelProp,
   requires = "a value before launching the session",
-  title = "Session secrets",
   userSecretsReady = false,
   visibleItems,
 }: SessionSecretsModalProps) {
   const { data: user } = useGetUserQueryState();
-
-  const navigate = useNavigate();
-  const defaultOnCancel = useCallback(() => {
-    const url = generatePath(ABSOLUTE_ROUTES.v2.projects.show.root, {
-      namespace: project.namespace,
-      slug: project.slug,
-    });
-    navigate(url);
-  }, [navigate, project.namespace, project.slug]);
-  const onCancel = onCancelProp ?? defaultOnCancel;
-
-  const dispatch = useAppDispatch();
-
-  const defaultOnSkip = useCallback(() => {
-    dispatch(startSessionOptionsV2Slice.actions.setUserSecretsReady(true));
-  }, [dispatch]);
-  const onSkip = onSkipProp ?? defaultOnSkip;
   const pinnedSecrets = useMemo(() => {
-    if (visibleItems == null) {
-      return null;
-    }
     const byId = new Map(
       sessionSecretSlotsWithSecrets.map((slot) => [slot.secretSlot.id, slot]),
     );
@@ -137,33 +89,20 @@ export default function SessionSecretsModal({
       slot: byId.get(item.id),
     }));
   }, [sessionSecretSlotsWithSecrets, visibleItems]);
-  const loggedOutSlots =
-    pinnedSecrets == null
-      ? sessionSecretSlotsWithSecrets
-      : pinnedSecrets.flatMap((row) => (row.slot == null ? [] : [row.slot]));
+  const loggedOutSlots = pinnedSecrets.flatMap((row) =>
+    row.slot == null ? [] : [row.slot],
+  );
 
   const loginUrl = useLoginUrl();
-  const secretRows = useMemo(() => {
-    if (pinnedSecrets != null) {
-      return pinnedSecrets;
-    }
-    return sessionSecretSlotsWithSecrets.map((slot) => ({
-      item: { id: slot.secretSlot.id, label: slot.secretSlot.name },
-      slot,
-    }));
-  }, [pinnedSecrets, sessionSecretSlotsWithSecrets]);
-  const secretsSkipped = user?.isLoggedIn
-    ? userSecretsReady
-    : userSecretsReady && pinnedSecrets != null;
-  const pendingSecretCount = secretRows.filter((row) =>
-    sessionSecretStartsOpen(row, secretsSkipped),
+  const pendingSecretCount = pinnedSecrets.filter((row) =>
+    sessionSecretStartsOpen(row, userSecretsReady),
   ).length;
   const content = (
     <>
       <SessionSecretsAttention count={pendingSecretCount} requires={requires} />
       {user?.isLoggedIn ? (
         <PinnedSessionSecrets
-          rows={secretRows}
+          rows={pinnedSecrets}
           secretsMountDirectory={project.secrets_mount_directory}
           userSecretsReady={userSecretsReady}
         />
@@ -185,50 +124,14 @@ export default function SessionSecretsModal({
           <LoggedOutSessionSecrets
             secretsMountDirectory={project.secrets_mount_directory}
             slots={loggedOutSlots}
-            userSecretsReady={userSecretsReady && pinnedSecrets != null}
+            userSecretsReady={userSecretsReady}
           />
         </>
       )}
     </>
   );
 
-  const skipButton = (
-    <Button
-      color="outline-primary"
-      data-cy="session-secrets-modal-skip-button"
-      onClick={onSkip}
-    >
-      <SkipForward className={cx("bi", "me-1")} />
-      Skip
-    </Button>
-  );
-
-  if (embedded) {
-    return <div data-cy="session-secrets-modal">{content}</div>;
-  }
-
-  return (
-    <ScrollableModal
-      centered
-      data-cy="session-secrets-modal"
-      isOpen={isOpen}
-      size="lg"
-    >
-      <ModalHeader tag="h2">{title}</ModalHeader>
-      <ModalBody>{content}</ModalBody>
-      <ModalFooter>
-        <Button
-          color="outline-danger"
-          data-cy="session-secrets-modal-cancel-button"
-          onClick={onCancel}
-        >
-          <XLg className={cx("bi", "me-1")} />
-          Cancel
-        </Button>
-        {skipButton}
-      </ModalFooter>
-    </ScrollableModal>
-  );
+  return <div data-cy="session-secrets-modal">{content}</div>;
 }
 
 function LoggedOutSessionSecrets({
@@ -577,7 +480,7 @@ function SessionSecretName({ secretId }: { secretId: string }) {
 }
 
 interface UnreadySessionSecretItemProps {
-  accordionId?: string;
+  accordionId: string;
   secretSlot: SessionSecretSlot;
   skipped?: boolean;
 }
@@ -588,59 +491,31 @@ function UnreadySessionSecretItem({
   skipped = false,
 }: UnreadySessionSecretItemProps) {
   const { name, description, filename } = secretSlot;
-  const editor = (
-    <SessionSecretValueEditor
-      plain={accordionId != null}
-      secretSlot={secretSlot}
-    />
-  );
-
-  if (accordionId != null) {
-    return (
-      <AccordionItem
-        data-cy={
-          skipped
-            ? "session-wizard-skipped-item"
-            : "session-secrets-unready-item"
-        }
-      >
-        <AccordionHeader targetId={accordionId}>
-          <SessionSecretAccordionTitle filename={filename} name={name} />
-          {skipped && <SecretSkippedBadge />}
-        </AccordionHeader>
-        <AccordionBody accordionId={accordionId}>
-          <div data-cy={skipped ? "session-secrets-unready-item" : undefined}>
-            {description && <p>{description}</p>}
-            {editor}
-          </div>
-        </AccordionBody>
-      </AccordionItem>
-    );
-  }
+  const editor = <SessionSecretValueEditor secretSlot={secretSlot} />;
 
   return (
-    <Col xs={12} data-cy={skipped ? "session-wizard-skipped-item" : undefined}>
-      <Card data-cy="session-secrets-unready-item">
-        <CardBody className="pb-0">
-          <div className="fw-bold">
-            {name}
-            {" (filename: "}
-            <code>{filename}</code>
-            {")"}
-          </div>
-          {description && <p className="mb-0">{description}</p>}
-        </CardBody>
-        {editor}
-      </Card>
-    </Col>
+    <AccordionItem
+      data-cy={
+        skipped ? "session-wizard-skipped-item" : "session-secrets-unready-item"
+      }
+    >
+      <AccordionHeader targetId={accordionId}>
+        <SessionSecretAccordionTitle filename={filename} name={name} />
+        {skipped && <SecretSkippedBadge />}
+      </AccordionHeader>
+      <AccordionBody accordionId={accordionId}>
+        <div data-cy={skipped ? "session-secrets-unready-item" : undefined}>
+          {description && <p>{description}</p>}
+          {editor}
+        </div>
+      </AccordionBody>
+    </AccordionItem>
   );
 }
 
 function SessionSecretValueEditor({
-  plain,
   secretSlot,
 }: {
-  plain: boolean;
   secretSlot: SessionSecretSlot;
 }) {
   const { id: slotId } = secretSlot;
@@ -650,7 +525,7 @@ function SessionSecretValueEditor({
 
   return (
     <>
-      <SecretItemSurface plain={plain}>
+      <SecretItemSurface>
         <ButtonGroup>
           <Input
             type="radio"
@@ -687,9 +562,9 @@ function SessionSecretValueEditor({
         </ButtonGroup>
       </SecretItemSurface>
       {mode === "new-value" ? (
-        <ProvideNewValueContent plain={plain} secretSlot={secretSlot} />
+        <ProvideNewValueContent secretSlot={secretSlot} />
       ) : (
-        <ProvideExistingContent plain={plain} secretSlot={secretSlot} />
+        <ProvideExistingContent secretSlot={secretSlot} />
       )}
     </>
   );
@@ -698,26 +573,18 @@ function SessionSecretValueEditor({
 function SecretItemSurface({
   children,
   className,
-  plain,
 }: {
   children: ReactNode;
   className?: string;
-  plain: boolean;
 }) {
-  if (plain) {
-    return <div className={cx("mb-3", className)}>{children}</div>;
-  }
-  return <CardBody className={className}>{children}</CardBody>;
+  return <div className={cx("mb-3", className)}>{children}</div>;
 }
 
-interface ProvideNewValueContentProps {
-  plain?: boolean;
-  secretSlot: SessionSecretSlot;
-}
 function ProvideNewValueContent({
-  plain = false,
   secretSlot,
-}: ProvideNewValueContentProps) {
+}: {
+  secretSlot: SessionSecretSlot;
+}) {
   const { id: slotId } = secretSlot;
 
   const { error, isLoading, save, status } =
@@ -756,7 +623,7 @@ function ProvideNewValueContent({
 
   return (
     <Form noValidate onSubmit={onSubmit}>
-      <SecretItemSurface className="py-0" plain={plain}>
+      <SecretItemSurface className="py-0">
         {error && <RtkOrDataServicesError error={error} dismissible={false} />}
 
         <SavedSecretNameField
@@ -795,7 +662,6 @@ function ProvideNewValueContent({
       </SecretItemSurface>
       <SecretItemSurface
         className={cx("d-flex", "flex-row", "justify-content-end")}
-        plain={plain}
       >
         <Button
           color="primary"
@@ -820,15 +686,11 @@ interface ProvideNewSecretValueForm {
   value: string;
 }
 
-interface ProvideExistingContentProps {
-  plain?: boolean;
-  secretSlot: SessionSecretSlot;
-}
-
 function ProvideExistingContent({
-  plain = false,
   secretSlot,
-}: ProvideExistingContentProps) {
+}: {
+  secretSlot: SessionSecretSlot;
+}) {
   const { id: slotId, project_id: projectId } = secretSlot;
 
   const [patchSessionSecrets, result] =
@@ -871,7 +733,7 @@ function ProvideExistingContent({
 
   return (
     <Form noValidate onSubmit={onSubmit}>
-      <SecretItemSurface className="py-0" plain={plain}>
+      <SecretItemSurface className="py-0">
         {result.error && (
           <RtkOrDataServicesError error={result.error} dismissible={false} />
         )}
@@ -885,7 +747,6 @@ function ProvideExistingContent({
       </SecretItemSurface>
       <SecretItemSurface
         className={cx("d-flex", "flex-row", "justify-content-end")}
-        plain={plain}
       >
         <Button color="primary" disabled={result.isLoading} type="submit">
           {result.isLoading ? (

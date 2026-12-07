@@ -18,26 +18,18 @@
 
 import cx from "classnames";
 import { useCallback, useMemo, type ReactNode } from "react";
-import { Ban, CalendarX, Check, SkipForward, XLg } from "react-bootstrap-icons";
-import { generatePath, Link, useNavigate } from "react-router";
+import { Ban, Check } from "react-bootstrap-icons";
+import { generatePath, Link } from "react-router";
 import {
   AccordionBody,
   AccordionHeader,
   AccordionItem,
-  Button,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
   UncontrolledAccordion,
 } from "reactstrap";
 
-import ScrollableModal from "~/components/modal/ScrollableModal";
 import { TimeCaption } from "~/components/TimeCaption";
 import { ABSOLUTE_ROUTES } from "~/routing/routes.constants";
-import useAppDispatch from "~/utils/customHooks/useAppDispatch.hook";
-import type { Project } from "../projectsV2/api/projectV2.api";
 import { isDataConnectorExpired } from "./sessionLaunchValidation.utils";
-import startSessionOptionsV2Slice from "./startSessionOptionsV2.slice";
 import type { SessionStartDataConnectorConfiguration } from "./startSessionOptionsV2.types";
 
 interface VisibleItem {
@@ -47,67 +39,23 @@ interface VisibleItem {
 
 interface SessionExpiredDataConnectorsModalProps {
   dataConnectors: SessionStartDataConnectorConfiguration[];
-  embedded?: boolean;
-  isOpen: boolean;
-  project: Project;
-  onCancel?: () => void;
-  onSkip?: () => void;
-  continueLabel?: string;
-  visibleItems?: VisibleItem[];
+  visibleItems: VisibleItem[];
 }
 export default function SessionExpiredDataConnectorsModal({
   dataConnectors,
-  embedded = false,
-  isOpen,
-  project,
-  onCancel: onCancelProp,
-  onSkip: onSkipProp,
-  continueLabel = "Launch anyway",
   visibleItems,
 }: SessionExpiredDataConnectorsModalProps) {
-  const navigate = useNavigate();
-  const defaultOnCancel = useCallback(() => {
-    const url = generatePath(ABSOLUTE_ROUTES.v2.projects.show.root, {
-      namespace: project.namespace,
-      slug: project.slug,
-    });
-    navigate(url);
-  }, [navigate, project.namespace, project.slug]);
-  const onCancel = onCancelProp ?? defaultOnCancel;
-
-  const expiredDataConnectors = useMemo(
-    () => dataConnectors.filter(isDataConnectorExpired),
-    [dataConnectors],
-  );
-
-  const dispatch = useAppDispatch();
-  const defaultOnSkip = useCallback(() => {
-    const updatedDataConnectors = dataConnectors.map((config) =>
-      isDataConnectorExpired(config)
-        ? { ...config, active: false, skip: true }
-        : config,
-    );
-    dispatch(
-      startSessionOptionsV2Slice.actions.setDataConnectorsOverrides(
-        updatedDataConnectors,
-      ),
-    );
-    dispatch(
-      startSessionOptionsV2Slice.actions.setDataConnectorsExpirationReady(true),
-    );
-  }, [dispatch, dataConnectors]);
-  const onSkip = onSkipProp ?? defaultOnSkip;
   const rows = useMemo(
-    () =>
-      expiredConnectorRows(dataConnectors, visibleItems, expiredDataConnectors),
-    [dataConnectors, expiredDataConnectors, visibleItems],
+    () => expiredConnectorRows(dataConnectors, visibleItems),
+    [dataConnectors, visibleItems],
   );
   const pendingCount = rows.filter((row) => row.status == null).length;
   const openIds = rows
     .filter((row) => row.status == null)
     .map((row) => expiredConnectorAccordionId(row.id));
-  const list = (
-    <>
+
+  return (
+    <div data-cy="session-expired-data-connectors-modal">
       {pendingCount > 0 && (
         <p data-cy="session-expired-data-connectors-warning">
           There {pendingCount === 1 ? "is" : "are"}{" "}
@@ -127,49 +75,11 @@ export default function SessionExpiredDataConnectorsModal({
             config={row.config}
             id={row.id}
             label={row.label}
-            openInNewTab={embedded}
             status={row.status}
           />
         ))}
       </ExpiredConnectorAccordion>
-    </>
-  );
-
-  if (embedded) {
-    return <div data-cy="session-expired-data-connectors-modal">{list}</div>;
-  }
-
-  return (
-    <ScrollableModal
-      centered
-      data-cy="session-expired-data-connectors-modal"
-      isOpen={isOpen}
-      size="lg"
-    >
-      <ModalHeader tag="h2">
-        <CalendarX className={cx("bi", "me-1")} />
-        Data connector{expiredDataConnectors.length > 1 && "s"} expired
-      </ModalHeader>
-      <ModalBody>{list}</ModalBody>
-      <ModalFooter>
-        <Button
-          color="outline-primary"
-          data-cy="session-expired-data-connectors-cancel"
-          onClick={onCancel}
-        >
-          <XLg className={cx("bi", "me-1")} />
-          Cancel
-        </Button>
-        <Button
-          color="outline-primary"
-          data-cy="session-expired-data-connectors-continue"
-          onClick={onSkip}
-        >
-          <SkipForward className={cx("bi", "me-1")} />
-          {continueLabel}
-        </Button>
-      </ModalFooter>
-    </ScrollableModal>
+    </div>
   );
 }
 
@@ -196,13 +106,11 @@ function ExpiredDataConnectorItem({
   config,
   id,
   label,
-  openInNewTab,
   status,
 }: {
   config: SessionStartDataConnectorConfiguration | undefined;
   id: string;
   label: string;
-  openInNewTab: boolean;
   status: "active" | "skipped" | undefined;
 }) {
   const accordionId = expiredConnectorAccordionId(id);
@@ -222,10 +130,7 @@ function ExpiredDataConnectorItem({
       </AccordionHeader>
       <AccordionBody accordionId={accordionId}>
         {config != null ? (
-          <ExpiredConnectorDetails
-            config={config}
-            openInNewTab={openInNewTab}
-          />
+          <ExpiredConnectorDetails config={config} />
         ) : (
           <p className="mb-0">Unavailable</p>
         )}
@@ -262,17 +167,8 @@ function expiredConnectorStatus(
 
 function expiredConnectorRows(
   dataConnectors: SessionStartDataConnectorConfiguration[],
-  visibleItems: VisibleItem[] | undefined,
-  expiredDataConnectors: SessionStartDataConnectorConfiguration[],
+  visibleItems: VisibleItem[],
 ) {
-  if (visibleItems == null) {
-    return expiredDataConnectors.map((config) => ({
-      config,
-      id: config.dataConnector.id,
-      label: config.dataConnector.name,
-      status: undefined,
-    }));
-  }
   const byId = new Map(
     dataConnectors.map((config) => [config.dataConnector.id, config]),
   );
@@ -291,10 +187,8 @@ function expiredConnectorRows(
 
 function ExpiredConnectorDetails({
   config,
-  openInNewTab,
 }: {
   config: SessionStartDataConnectorConfiguration;
-  openInNewTab: boolean;
 }) {
   const { expires_at: expiresAt, slug, storage } = config.dataConnector;
   return (
@@ -306,27 +200,18 @@ function ExpiredConnectorDetails({
       )}
       <p className="mb-1">Source path: {storage.source_path}</p>
       <p className="mb-1">Mount point: {storage.target_path}</p>
-      <ExpiredConnectorLink openInNewTab={openInNewTab} slug={slug} />
+      <ExpiredConnectorLink slug={slug} />
     </>
   );
 }
 
-function ExpiredConnectorLink({
-  openInNewTab,
-  slug,
-}: {
-  openInNewTab: boolean;
-  slug: string;
-}) {
+function ExpiredConnectorLink({ slug }: { slug: string }) {
   const url = generatePath(ABSOLUTE_ROUTES.v2.dataConnectors.show.root, {
     slug,
   });
-  const newTabProps = openInNewTab
-    ? { target: "_blank" as const, rel: "noopener noreferrer" }
-    : {};
   return (
     <p className="mb-0">
-      <Link {...newTabProps} to={url}>
+      <Link rel="noopener noreferrer" target="_blank" to={url}>
         View data connector
       </Link>
     </p>

@@ -19,19 +19,12 @@
 import { skipToken } from "@reduxjs/toolkit/query";
 import cx from "classnames";
 import { useCallback, useMemo, type ReactNode } from "react";
-import { XLg } from "react-bootstrap-icons";
 import { Controller, useForm } from "react-hook-form";
-import { Link } from "react-router";
 import {
-  Button,
   FormText,
   Input,
   InputGroup,
   InputGroupText,
-  Modal,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
   UncontrolledTooltip,
 } from "reactstrap";
 
@@ -58,8 +51,6 @@ import {
 
 interface SelectResourceClassModalProps {
   image?: ImageToCheck;
-  embedded?: boolean;
-  isOpen: boolean;
   launcherClassAvailable: boolean;
   launcherEnvVariables: SessionLauncher["env_variables"];
   launcherUrl: string;
@@ -68,20 +59,16 @@ interface SelectResourceClassModalProps {
     diskStorage: number | undefined,
   ) => void;
   onDiskValidChange?: (valid: boolean) => void;
-  projectUrl: string;
   resourceClassId?: number | null;
   isCustom: boolean;
 }
 export function SelectResourceClassModal({
-  embedded = false,
   image,
-  isOpen,
   launcherClassAvailable,
   launcherEnvVariables,
   launcherUrl,
   onContinue,
   onDiskValidChange,
-  projectUrl,
   resourceClassId,
   isCustom,
 }: SelectResourceClassModalProps) {
@@ -142,56 +129,23 @@ export function SelectResourceClassModal({
       )}
     </>
   );
-  const layout = (fields: ReactNode, continueButton: ReactNode) => {
-    const form = (
-      <>
-        {intro}
-        {fields}
-      </>
-    );
-    if (embedded) {
-      return <div>{form}</div>;
-    }
-    return (
-      <Modal centered isOpen={isOpen} size="lg">
-        <ModalHeader tag="h2">
-          {isCustom
-            ? "Modify session launch before start"
-            : "Complete missing information for session launch"}
-        </ModalHeader>
-        <ModalBody>{form}</ModalBody>
-        <ModalFooter className="gap-2">
-          <Link
-            className={cx("btn", "btn-outline-primary")}
-            to={projectUrl}
-            data-cy="cancel-start-session-button"
-          >
-            <XLg className={cx("bi", "me-1")} />
-            Cancel launch
-          </Link>
-          {continueButton}
-        </ModalFooter>
-      </Modal>
-    );
-  };
 
   if (!poolsReady || resourcePools == null) {
-    return layout(
-      isLoading ? (
-        <FetchingResourcePools />
-      ) : (
-        <ErrorOrNotAvailableResourcePools />
-      ),
-      <Button color="primary" disabled>
-        Continue
-      </Button>,
+    return (
+      <div>
+        {intro}
+        {isLoading ? (
+          <FetchingResourcePools />
+        ) : (
+          <ErrorOrNotAvailableResourcePools />
+        )}
+      </div>
     );
   }
 
   return (
     <ResourceClassFields
-      embedded={embedded}
-      layout={layout}
+      intro={intro}
       onContinue={onContinue}
       onDiskValidChange={onDiskValidChange}
       resourcePools={resourcePools}
@@ -234,8 +188,7 @@ function ResourceClassIntro({
 }
 
 function ResourceClassFields({
-  embedded,
-  layout,
+  intro,
   onContinue,
   onDiskValidChange,
   resourcePools,
@@ -245,8 +198,7 @@ function ResourceClassFields({
   launcherEnvVariables,
   launcherUrl,
 }: {
-  embedded: boolean;
-  layout: (fields: ReactNode, continueButton: ReactNode) => ReactNode;
+  intro: ReactNode;
   onContinue: SelectResourceClassModalProps["onContinue"];
   onDiskValidChange?: (valid: boolean) => void;
   resourcePools: ResourcePoolWithIdFiltered[];
@@ -262,25 +214,19 @@ function ResourceClassFields({
       : resourcePools
           .flatMap((pool) => pool.classes)
           .find((resourceClass) => resourceClass.id == savedSessionClassId);
-  const {
-    control,
-    formState: { isDirty },
-    getValues,
-    handleSubmit,
-    setValue,
-    watch,
-  } = useForm<SelectResourceClassForm>({
-    defaultValues: {
-      resourceClass: savedClass,
-      diskStorage: diskStorageOrDefault(savedClass, savedStorage),
-    },
-  });
+  const { control, getValues, setValue, watch } =
+    useForm<SelectResourceClassForm>({
+      defaultValues: {
+        resourceClass: savedClass,
+        diskStorage: diskStorageOrDefault(savedClass, savedStorage),
+      },
+    });
   const publish = useCallback(
     (
       resourceClass: ResourceClassWithIdFiltered | undefined,
       diskStorage: number | "" | undefined,
     ) => {
-      if (!embedded || resourceClass == null) {
+      if (resourceClass == null) {
         return;
       }
       onContinue(
@@ -288,7 +234,7 @@ function ResourceClassFields({
         diskStorageOrDefault(resourceClass, diskStorage),
       );
     },
-    [embedded, onContinue],
+    [onContinue],
   );
   const commitDisk = useCallback(
     (
@@ -304,22 +250,12 @@ function ResourceClassFields({
     },
     [onDiskValidChange, publish],
   );
-  const onSubmit = useCallback(() => {
-    void handleSubmit((data) => {
-      if (data.resourceClass == null) {
-        return;
-      }
-      onContinue(
-        data.resourceClass,
-        diskStorageOrDefault(data.resourceClass, data.diskStorage),
-      );
-    })();
-  }, [handleSubmit, onContinue]);
   // eslint-disable-next-line react-hooks/incompatible-library
   const watchCurrentSessionClass = watch("resourceClass");
   const watchCurrentDiskStorage = watch("diskStorage");
-  const fields = (
-    <>
+  return (
+    <div>
+      {intro}
       <div className="field-group">
         <Controller
           control={control}
@@ -365,14 +301,8 @@ function ResourceClassFields({
           }
         />
       )}
-    </>
+    </div>
   );
-  const continueButton = (
-    <Button color="primary" disabled={!isDirty} onClick={onSubmit}>
-      Continue
-    </Button>
-  );
-  return layout(fields, continueButton);
 }
 
 function DiskStorageField({

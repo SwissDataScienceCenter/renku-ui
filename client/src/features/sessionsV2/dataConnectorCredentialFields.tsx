@@ -46,14 +46,12 @@ export const DATA_CONNECTOR_CREDENTIAL_STRINGS = {
   session: {
     continueButton: "Test connection",
     dataCy: "session-data-connector-credentials-modal",
-    header: "Session Storage Credentials",
     testError:
       "The data connector could not be mounted. Please retry with different credentials, or skip the data connector. If you skip, the data connector will not be mounted in the session.",
   },
   job: {
     continueButton: "Test connection",
     dataCy: "job-data-connector-credentials-modal",
-    header: "Job Storage Credentials",
     testError:
       "The data connector could not be mounted. Please retry with different credentials, or skip the data connector. If you skip, the data connector will not be mounted in the job.",
   },

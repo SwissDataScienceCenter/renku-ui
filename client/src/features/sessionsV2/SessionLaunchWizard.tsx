@@ -75,7 +75,6 @@ interface SessionLaunchWizardProps {
     diskStorage: number | undefined,
   ) => void;
   project: Project;
-  projectUrl: string;
   repositories: GetRepositoriesApiResponse[] | undefined;
   sessionSecretSlotsWithSecrets: SessionSecretSlotWithSecret[];
   snapshot: SessionLaunchSnapshot;
@@ -92,7 +91,6 @@ export default function SessionLaunchWizard({
   onLaunch,
   onResourceClass,
   project,
-  projectUrl,
   repositories,
   sessionSecretSlotsWithSecrets,
   snapshot,
@@ -207,14 +205,12 @@ export default function SessionLaunchWizard({
             isCustomLaunch={isCustomLaunch}
             launcher={launcher}
             launcherClassAvailable={launcherClassAvailable}
-            onCredentialsFinished={storeCredentials}
             onCredentialsResolved={storeCredentials}
             onResourceClass={onResourceClass}
             onResourceClassDiskValidChange={onResourceClassDiskValidChange}
             onStorageTestingChange={onStorageTestingChange}
             options={options}
             project={project}
-            projectUrl={projectUrl}
             sessionSecretSlotsWithSecrets={sessionSecretSlotsWithSecrets}
             step={step}
           />,
@@ -327,14 +323,12 @@ function SessionLaunchStepContent({
   isCustomLaunch,
   launcher,
   launcherClassAvailable,
-  onCredentialsFinished,
   onCredentialsResolved,
   onResourceClass,
   onResourceClassDiskValidChange,
   onStorageTestingChange,
   options,
   project,
-  projectUrl,
   sessionSecretSlotsWithSecrets,
   step,
 }: {
@@ -343,24 +337,20 @@ function SessionLaunchStepContent({
   isCustomLaunch: boolean;
   launcher: SessionLauncher;
   launcherClassAvailable: boolean;
-  onCredentialsFinished: (configs: DataConnectorConfiguration[]) => void;
   onCredentialsResolved: (configs: DataConnectorConfiguration[]) => void;
   onResourceClass: SessionLaunchWizardProps["onResourceClass"];
   onResourceClassDiskValidChange: (valid: boolean) => void;
   onStorageTestingChange: (testing: boolean) => void;
   options: StartSessionOptionsV2;
   project: Project;
-  projectUrl: string;
   sessionSecretSlotsWithSecrets: SessionSecretSlotWithSecret[];
   step: SessionLaunchSnapshotStep;
 }) {
   if (step.id === "resourceClass") {
     return (
       <SelectResourceClassModal
-        embedded
         image={image}
         isCustom={isCustomLaunch}
-        isOpen
         launcherClassAvailable={launcherClassAvailable}
         launcherEnvVariables={launcher.env_variables}
         launcherUrl={buildLauncherPageUrl(
@@ -370,26 +360,16 @@ function SessionLaunchStepContent({
         )}
         onContinue={onResourceClass}
         onDiskValidChange={onResourceClassDiskValidChange}
-        projectUrl={projectUrl}
         resourceClassId={launcher.resource_class_id}
       />
     );
   }
   if (step.id === "image") {
-    return (
-      <SessionImageModal
-        embedded
-        isOpen
-        launcher={launcher}
-        project={project}
-      />
-    );
+    return <SessionImageModal launcher={launcher} />;
   }
   if (step.id === "repositories") {
     return (
       <SessionRepositoriesModal
-        embedded
-        isOpen
         project={project}
         repositoriesReady={options.repositoriesReady}
         visibleItems={step.items}
@@ -400,9 +380,6 @@ function SessionLaunchStepContent({
     return (
       <SessionExpiredDataConnectorsModal
         dataConnectors={dataConnectors}
-        embedded
-        isOpen
-        project={project}
         visibleItems={step.items}
       />
     );
@@ -410,8 +387,6 @@ function SessionLaunchStepContent({
   if (step.id === "sessionSecrets") {
     return (
       <SessionSecretsModal
-        embedded
-        isOpen
         project={project}
         sessionSecretSlotsWithSecrets={sessionSecretSlotsWithSecrets}
         userSecretsReady={options.userSecretsReady}
@@ -420,13 +395,12 @@ function SessionLaunchStepContent({
     );
   }
   if (step.id === "sshKey") {
-    return <SessionSshKeyRequiredModal embedded isOpen project={project} />;
+    return <SessionSshKeyRequiredModal />;
   }
   return (
     <SessionStorageCredentials
       dataConnectorConfigs={dataConnectors}
       onCredentialResolved={onCredentialsResolved}
-      onFinished={onCredentialsFinished}
       onTestingChange={onStorageTestingChange}
     />
   );

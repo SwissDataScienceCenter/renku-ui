@@ -303,8 +303,6 @@ function JobSubmitStepContent({
   if (step.id === "repositories") {
     return (
       <SessionRepositoriesModal
-        embedded
-        isOpen
         project={project}
         repositoriesReady={skipped}
         visibleItems={step.items}
@@ -316,9 +314,6 @@ function JobSubmitStepContent({
     return (
       <SessionExpiredDataConnectorsModal
         dataConnectors={dataConnectorConfigs}
-        embedded
-        isOpen
-        project={project}
         visibleItems={step.items}
       />
     );
@@ -326,12 +321,9 @@ function JobSubmitStepContent({
   if (step.id === "sessionSecrets") {
     return (
       <SessionSecretsModal
-        embedded
-        isOpen
         project={project}
         requires="a value before submitting the job"
         sessionSecretSlotsWithSecrets={sessionSecretSlotsWithSecrets}
-        title="Job secrets"
         userSecretsReady={skipped}
         visibleItems={step.items}
       />
@@ -342,7 +334,6 @@ function JobSubmitStepContent({
       context="job"
       dataConnectorConfigs={dataConnectorConfigs}
       onCredentialResolved={onCredentialsFinished}
-      onFinished={onCredentialsFinished}
       onTestingChange={onStorageTestingChange}
     />
   );

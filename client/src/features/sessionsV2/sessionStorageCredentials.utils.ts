@@ -34,12 +34,6 @@ export function isStorageCredentialResolved(
   return config.skip || isStorageCredentialTested(config);
 }
 
-export function skippedStorageCredential(
-  config: DataConnectorConfiguration,
-): DataConnectorConfiguration {
-  return { ...config, active: false, saveCredentials: false, skip: true };
-}
-
 export function storageCredentialList(
   otherConfigs: DataConnectorConfiguration[],
   credentialConfigs: DataConnectorConfiguration[],
@@ -67,20 +61,6 @@ export function applyStorageCredentialUpdate(
     }
     changed = true;
     return nextConfig;
-  });
-  return changed ? next : configs;
-}
-
-export function applySkipUnfinishedStorageCredentials(
-  configs: DataConnectorConfiguration[],
-): DataConnectorConfiguration[] {
-  let changed = false;
-  const next = configs.map((config) => {
-    if (isStorageCredentialTested(config) || config.skip) {
-      return config;
-    }
-    changed = true;
-    return skippedStorageCredential(config);
   });
   return changed ? next : configs;
 }

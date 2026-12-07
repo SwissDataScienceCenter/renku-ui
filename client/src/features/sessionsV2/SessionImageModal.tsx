@@ -18,46 +18,29 @@
 
 import { skipToken } from "@reduxjs/toolkit/query";
 import cx from "classnames";
-import { useCallback, useContext, useMemo } from "react";
-import { Plugin, Send, SkipForward, XLg } from "react-bootstrap-icons";
-import { generatePath, Link, useLocation, useNavigate } from "react-router";
-import { Button, ModalBody, ModalFooter, ModalHeader } from "reactstrap";
+import { useContext, useMemo } from "react";
+import { Plugin, Send } from "react-bootstrap-icons";
+import { Link, useLocation } from "react-router";
 
 import { Loader } from "~/components/Loader";
-import ScrollableModal from "~/components/modal/ScrollableModal";
 import { ABSOLUTE_ROUTES } from "~/routing/routes.constants";
 import AppContext from "~/utils/context/appContext";
 import { DEFAULT_APP_PARAMS } from "~/utils/context/appParams.constants";
-import useAppDispatch from "~/utils/customHooks/useAppDispatch.hook";
-import type { Project } from "../projectsV2/api/projectV2.api";
 import { SessionLauncher } from "./api/sessionLaunchersV2.generated-api";
 import { useGetSessionsImagesQuery } from "./api/sessionsV2.api";
 import SessionImageBadge from "./components/SessionStatus/SessionImageBadge";
-import startSessionOptionsV2Slice from "./startSessionOptionsV2.slice";
+
+const newTabProps = { target: "_blank" as const, rel: "noopener noreferrer" };
 
 interface SessionImageModalProps {
-  embedded?: boolean;
-  isOpen: boolean;
   launcher: SessionLauncher;
-  project: Project;
 }
 export default function SessionImageModal({
-  embedded = false,
-  isOpen,
   launcher,
-  project,
 }: SessionImageModalProps) {
   const { params } = useContext(AppContext);
   const renkuContactEmail =
     params?.CONTACT_EMAIL ?? DEFAULT_APP_PARAMS.CONTACT_EMAIL;
-  const navigate = useNavigate();
-  const onCancel = useCallback(() => {
-    const url = generatePath(ABSOLUTE_ROUTES.v2.projects.show.root, {
-      namespace: project.namespace,
-      slug: project.slug,
-    });
-    navigate(url);
-  }, [navigate, project.namespace, project.slug]);
 
   const containerImage = launcher.environment?.container_image ?? "";
   const { data, isLoading } = useGetSessionsImagesQuery(
@@ -71,14 +54,6 @@ export default function SessionImageModal({
       source: `${pathname}${hash}`,
     }).toString()}`;
   }, [data, pathname, hash]);
-
-  const newTabProps = embedded
-    ? { target: "_blank" as const, rel: "noopener noreferrer" }
-    : {};
-  const dispatch = useAppDispatch();
-  const onSkip = useCallback(() => {
-    dispatch(startSessionOptionsV2Slice.actions.setImageReady(true));
-  }, [dispatch]);
 
   const imageStatus =
     isLoading || !data ? (
@@ -168,45 +143,14 @@ export default function SessionImageModal({
         )}
       </>
     );
-  const content = (
-    <>
+
+  return (
+    <div data-cy="session-image-modal">
       <p data-cy="session-image-warning">
         There is <span className="fw-bold">1 environment image</span> that
         requires your attention before launching the session.
       </p>
       {imageStatus}
-    </>
-  );
-
-  if (embedded) {
-    return <div data-cy="session-image-modal">{content}</div>;
-  }
-
-  return (
-    <ScrollableModal
-      centered
-      data-cy="session-image-modal"
-      isOpen={isOpen}
-      size="lg"
-    >
-      <ModalHeader tag="h2" data-cy="session-image-not-accessible-header">
-        Session image not accessible
-      </ModalHeader>
-      <ModalBody>{content}</ModalBody>
-      <ModalFooter>
-        <Button
-          color="outline-danger"
-          onClick={onCancel}
-          data-cy="session-image-not-accessible-cancel-button"
-        >
-          <XLg className={cx("bi", "me-1")} />
-          Cancel
-        </Button>
-        <Button color="outline-danger" onClick={onSkip}>
-          <SkipForward className={cx("bi", "me-1")} />
-          Attempt launch
-        </Button>
-      </ModalFooter>
-    </ScrollableModal>
+    </div>
   );
 }

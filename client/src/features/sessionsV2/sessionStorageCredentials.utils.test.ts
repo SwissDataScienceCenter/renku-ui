@@ -21,10 +21,8 @@ import { describe, expect, it } from "vitest";
 import type { DataConnectorRead } from "../dataConnectorsV2/api/data-connectors.api";
 import type { DataConnectorConfiguration } from "../dataConnectorsV2/components/useDataConnectorConfiguration.hook";
 import {
-  applySkipUnfinishedStorageCredentials,
   applyStorageCredentialUpdate,
   isStorageCredentialResolved,
-  skippedStorageCredential,
 } from "./sessionStorageCredentials.utils";
 
 function connector(
@@ -98,14 +96,5 @@ describe("storage credential list updates", () => {
     );
 
     expect(next).toBe(initial);
-  });
-
-  it("skips connectors that are not tested", () => {
-    const initial = [tested("a", "one"), connector("b"), connector("c")];
-    const next = applySkipUnfinishedStorageCredentials(initial);
-
-    expect(next[0]).toBe(initial[0]);
-    expect(next[1]).toEqual(skippedStorageCredential(initial[1]));
-    expect(next[2]).toEqual(skippedStorageCredential(initial[2]));
   });
 });
