@@ -29,6 +29,7 @@ import type { GetRepositoriesApiResponse } from "../repositories/api/repositorie
 import type { ResourceClassWithId } from "./api/computeResources.api";
 import type { SessionLauncher } from "./api/sessionLaunchersV2.api";
 import { SelectResourceClassModal } from "./components/SessionModals/SelectResourceClass";
+import { buildLauncherPageUrl } from "./session.utils";
 import SessionExpiredDataConnectorsModal from "./SessionExpiredDataConnectorsModal";
 import SessionImageModal from "./SessionImageModal";
 import {
@@ -46,6 +47,7 @@ import SessionRepositoriesModal from "./SessionRepositoriesModal";
 import SessionSecretsModal from "./SessionSecretsModal";
 import SessionSshKeyRequiredModal from "./SessionSshKeyRequiredModal";
 import SessionStorageCredentials from "./SessionStorageCredentials";
+import type { ImageToCheck } from "./sessionsV2.types";
 import startSessionOptionsV2Slice from "./startSessionOptionsV2.slice";
 import type { StartSessionOptionsV2 } from "./startSessionOptionsV2.types";
 
@@ -61,9 +63,11 @@ const STEP_LABELS: Record<SessionLaunchStepId, string> = {
 
 interface SessionLaunchWizardProps {
   hasWritePermission: boolean;
+  image?: ImageToCheck;
   isCustomLaunch: boolean;
   isPendingResourceClass: boolean;
   launcher: SessionLauncher;
+  launcherClassAvailable: boolean;
   onCancel: () => void;
   onLaunch: () => void;
   onResourceClass: (
@@ -79,9 +83,11 @@ interface SessionLaunchWizardProps {
 
 export default function SessionLaunchWizard({
   hasWritePermission,
+  image,
   isCustomLaunch,
   isPendingResourceClass,
   launcher,
+  launcherClassAvailable,
   onCancel,
   onLaunch,
   onResourceClass,
@@ -162,9 +168,11 @@ export default function SessionLaunchWizard({
     if (nextConfigs !== dataConnectors) {
       storeCredentials(nextConfigs);
     }
+    dispatch(startSessionOptionsV2Slice.actions.setRemotePoolReady(true));
     onLaunch();
   }, [
     dataConnectors,
+    dispatch,
     markStepReady,
     onLaunch,
     snapshot.steps,
@@ -195,8 +203,10 @@ export default function SessionLaunchWizard({
           progress,
           <SessionLaunchStepContent
             dataConnectors={dataConnectors}
+            image={image}
             isCustomLaunch={isCustomLaunch}
             launcher={launcher}
+            launcherClassAvailable={launcherClassAvailable}
             onCredentialsFinished={storeCredentials}
             onCredentialsResolved={storeCredentials}
             onResourceClass={onResourceClass}
@@ -313,8 +323,10 @@ function resolvedItemCount(
 
 function SessionLaunchStepContent({
   dataConnectors,
+  image,
   isCustomLaunch,
   launcher,
+  launcherClassAvailable,
   onCredentialsFinished,
   onCredentialsResolved,
   onResourceClass,
@@ -327,8 +339,10 @@ function SessionLaunchStepContent({
   step,
 }: {
   dataConnectors: DataConnectorConfiguration[];
+  image?: ImageToCheck;
   isCustomLaunch: boolean;
   launcher: SessionLauncher;
+  launcherClassAvailable: boolean;
   onCredentialsFinished: (configs: DataConnectorConfiguration[]) => void;
   onCredentialsResolved: (configs: DataConnectorConfiguration[]) => void;
   onResourceClass: SessionLaunchWizardProps["onResourceClass"];
@@ -344,8 +358,16 @@ function SessionLaunchStepContent({
     return (
       <SelectResourceClassModal
         embedded
+        image={image}
         isCustom={isCustomLaunch}
         isOpen
+        launcherClassAvailable={launcherClassAvailable}
+        launcherEnvVariables={launcher.env_variables}
+        launcherUrl={buildLauncherPageUrl(
+          project.namespace,
+          project.slug,
+          launcher.id,
+        )}
         onContinue={onResourceClass}
         onDiskValidChange={onResourceClassDiskValidChange}
         projectUrl={projectUrl}

@@ -22,6 +22,7 @@ import type { ResourcePoolWithId } from "./api/computeResources.api";
 import type { RemotePoolRequiredEnvVariable } from "./session.constants";
 import {
   applyEnvVariableOverrides,
+  buildLauncherPageUrl,
   getEnvVariableOverridesFromSearchParams,
   getMissingRequiredEnvVariables,
   getRemotePoolIntegrationId,
@@ -282,5 +283,13 @@ describe("remotePoolNeedsConnection", () => {
         { provider_id: "cscs.ch", status: "connected" },
       ]),
     ).toBe(false);
+  });
+});
+
+describe("buildLauncherPageUrl", () => {
+  it("opens the project page on the launcher panel", () => {
+    expect(buildLauncherPageUrl("group", "project", "abc")).toBe(
+      "/p/group/project#launcher-abc",
+    );
   });
 });

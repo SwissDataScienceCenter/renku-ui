@@ -18,7 +18,11 @@
 
 import cx from "classnames";
 import { useRef } from "react";
-import { ExclamationTriangleFill, Pencil, Plus } from "react-bootstrap-icons";
+import {
+  BoxArrowUpRight,
+  ExclamationTriangleFill,
+  Plus,
+} from "react-bootstrap-icons";
 import { Link } from "react-router";
 import {
   Button,
@@ -182,7 +186,7 @@ export function RemotePoolEnvVariablesBadge({
 interface RemotePoolEnvVariablesAlertProps {
   className?: string;
   launcher: Pick<SessionLauncher, "env_variables" | "resource_class_id">;
-  onEditEnvVariables?: () => void;
+  launcherUrl?: string;
 }
 
 /**
@@ -191,7 +195,7 @@ interface RemotePoolEnvVariablesAlertProps {
 export function RemotePoolEnvVariablesAlert({
   className,
   launcher,
-  onEditEnvVariables,
+  launcherUrl,
 }: RemotePoolEnvVariablesAlertProps) {
   const { resourcePool } = useResourcePoolByClassId(launcher.resource_class_id);
   const missing = getMissingRequiredEnvVariables(launcher, resourcePool);
@@ -211,19 +215,36 @@ export function RemotePoolEnvVariablesAlert({
         missing={missing}
         resourcePoolName={resourcePool.name}
       />
-      {onEditEnvVariables != null && (
-        <Button
-          className="mt-3"
-          color="outline-primary"
-          data-cy="remote-pool-env-variables-edit"
-          onClick={onEditEnvVariables}
-          size="sm"
-        >
-          <Pencil className="me-1" />
-          Edit variables
-        </Button>
-      )}
+      <LauncherEnvEditHint className="mt-3" launcherUrl={launcherUrl} />
     </WarnAlert>
+  );
+}
+
+export function LauncherEnvEditHint({
+  className,
+  launcherUrl,
+}: {
+  className?: string;
+  launcherUrl?: string;
+}) {
+  return (
+    <div className={className}>
+      <p className={launcherUrl == null ? "mb-0" : "mb-2"}>
+        Environment variables are edited from the launcher options.
+      </p>
+      {launcherUrl != null && (
+        <a
+          className={cx("btn", "btn-outline-primary", "btn-sm")}
+          data-cy="remote-pool-open-launcher"
+          href={launcherUrl}
+          rel="noreferrer noopener"
+          target="_blank"
+        >
+          <BoxArrowUpRight className={cx("bi", "me-1")} />
+          Open launcher
+        </a>
+      )}
+    </div>
   );
 }
 

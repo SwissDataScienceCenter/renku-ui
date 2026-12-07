@@ -50,7 +50,11 @@ import {
 } from "./api/sessionsV2.api";
 import SaveCloudStorageCredentials from "./SaveCloudStorageCredentials";
 import { CUSTOM_LAUNCH_SEARCH_PARAM } from "./session.constants";
-import { UsageAvailable, getEnvVariableOverridesFromSearchParams } from "./session.utils";
+import {
+  getEnvVariableOverridesFromSearchParams,
+  getLauncherImageToCheck,
+  UsageAvailable,
+} from "./session.utils";
 import {
   dataConnectorsNeedCredentials,
   dataConnectorsShouldSaveCredentials,
@@ -315,6 +319,8 @@ function StartSessionFromLauncher({
       launcher,
       launcherClassAvailable,
       launcherResourcesError,
+      remotePoolAttention: remotePoolIssues != null,
+      remotePoolAttentionSettled: !isCheckingRemotePool,
       repositories,
       sessionImageAccessible: sessionImage?.accessible,
       sessionSecretSlotsWithSecrets,
@@ -446,6 +452,7 @@ function StartSessionFromLauncher({
           isCustomLaunch={hasCustomQuery}
           isPendingResourceClass={isPendingResourceClass}
           launcher={launcher}
+          launcherClassAvailable={launcherClassAvailable}
           onCancel={() => navigate(projectUrl)}
           onLaunch={() => setLaunchRequested(true)}
           onResourceClass={setResourceClass}

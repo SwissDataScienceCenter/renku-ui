@@ -167,9 +167,7 @@ export function useSubmitJobReviewForm({
       : undefined;
     setValue(
       "diskStorage",
-      launcherDiskStorage ??
-      defaultResourceClass.default_storage ??
-        undefined,
+      launcherDiskStorage ?? defaultResourceClass.default_storage ?? undefined,
       { shouldValidate: true },
     );
   }, [launcher, resourceClass, resourcePools, setValue]);

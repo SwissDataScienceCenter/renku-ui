@@ -129,6 +129,8 @@ export interface SessionLaunchSnapshotSource {
   launcher: SessionLauncher;
   launcherClassAvailable: boolean;
   launcherResourcesError: unknown;
+  remotePoolAttention: boolean;
+  remotePoolAttentionSettled: boolean;
   repositories: GetRepositoriesApiResponse[] | undefined;
   sessionImageAccessible: boolean | undefined;
   sessionSecretSlotsWithSecrets:
@@ -142,17 +144,20 @@ export interface SessionLaunchSnapshotSource {
 export function sessionLaunchSnapshotInput(
   source: SessionLaunchSnapshotSource,
 ): SessionLaunchSnapshotInput | null {
+  const resourceClassAlreadyRequired =
+    source.isCustomLaunch || !source.launcherClassAvailable;
   if (
     !source.settled ||
     source.dataConnectors == null ||
-    source.launcherResourcesError != null
+    source.launcherResourcesError != null ||
+    (!resourceClassAlreadyRequired && !source.remotePoolAttentionSettled)
   ) {
     return null;
   }
   const dataConnectors = source.dataConnectors;
   return {
     resourceClassRequired:
-      source.isCustomLaunch || !source.launcherClassAvailable,
+      resourceClassAlreadyRequired || source.remotePoolAttention,
     imageRequired:
       source.isExternalImageEnvironment &&
       source.sessionImageAccessible !== true,

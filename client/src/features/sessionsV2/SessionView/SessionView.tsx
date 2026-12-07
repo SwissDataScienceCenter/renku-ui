@@ -96,6 +96,7 @@ import {
 } from "../components/SessionStatus/SessionStatus";
 import { DEFAULT_URL } from "../session.constants";
 import {
+  buildLauncherPageUrl,
   getJobAccordionTargetId,
   getLauncherCategory,
   getLauncherCategoryDefinition,
@@ -445,8 +446,14 @@ export function SessionView({
           {launcher != null && (
             <RemotePoolEnvVariablesAlert
               launcher={launcher}
-              onEditEnvVariables={
-                permissions.write ? toggleEnvVariables : undefined
+              launcherUrl={
+                permissions.write
+                  ? buildLauncherPageUrl(
+                      project.namespace,
+                      project.slug,
+                      launcher.id,
+                    )
+                  : undefined
               }
             />
           )}

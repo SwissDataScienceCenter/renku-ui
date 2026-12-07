@@ -147,6 +147,44 @@ describe("applyLaunchSkips", () => {
 });
 
 describe("sessionLaunchSnapshotInput", () => {
+  it("waits for the remote pool check on a normal launch", () => {
+    expect(
+      sessionLaunchSnapshotInput(
+        snapshotSource({ remotePoolAttentionSettled: false }),
+      ),
+    ).toBeNull();
+  });
+
+  it("does not wait for the remote pool check when a resource class must already be chosen", () => {
+    const custom = sessionLaunchSnapshotInput(
+      snapshotSource({
+        isCustomLaunch: true,
+        remotePoolAttentionSettled: false,
+      }),
+    );
+    const unavailable = sessionLaunchSnapshotInput(
+      snapshotSource({
+        launcherClassAvailable: false,
+        remotePoolAttentionSettled: false,
+      }),
+    );
+
+    expect(custom?.resourceClassRequired).toBe(true);
+    expect(unavailable?.resourceClassRequired).toBe(true);
+  });
+
+  it("requires a resource class only when the remote pool needs attention", () => {
+    const problem = sessionLaunchSnapshotInput(
+      snapshotSource({ remotePoolAttention: true }),
+    );
+    const healthy = sessionLaunchSnapshotInput(
+      snapshotSource({ remotePoolAttention: false }),
+    );
+
+    expect(problem?.resourceClassRequired).toBe(true);
+    expect(healthy?.resourceClassRequired).toBe(false);
+  });
+
   it("returns null until the launch data has settled", () => {
     expect(
       sessionLaunchSnapshotInput(snapshotSource({ settled: false })),
@@ -239,6 +277,8 @@ function snapshotSource(
     launcher: { environment: {} } as SessionLauncher,
     launcherClassAvailable: true,
     launcherResourcesError: null,
+    remotePoolAttention: false,
+    remotePoolAttentionSettled: true,
     repositories: [],
     sessionImageAccessible: true,
     sessionSecretSlotsWithSecrets: [],

@@ -42,12 +42,13 @@ import {
   type ResourceClassWithIdFiltered,
   type ResourcePoolWithIdFiltered,
 } from "../../api/computeResources.api";
+import type { SessionLauncher } from "../../api/sessionLaunchersV2.api";
 import {
   MIN_SESSION_STORAGE_GB,
   STEP_SESSION_STORAGE_GB,
 } from "../../session.constants";
 import type { ImageToCheck } from "../../sessionsV2.types";
-import SessionClassRemoteAlert from "../SessionClassRemoteAlert";
+import RemotePoolLaunchNotice from "../RemotePoolLaunchNotice";
 import SessionClassSelector from "../SessionClassSelector";
 import { SessionRowResourceRequests } from "../SessionsList";
 import {
@@ -59,6 +60,9 @@ interface SelectResourceClassModalProps {
   image?: ImageToCheck;
   embedded?: boolean;
   isOpen: boolean;
+  launcherClassAvailable: boolean;
+  launcherEnvVariables: SessionLauncher["env_variables"];
+  launcherUrl: string;
   onContinue: (
     env: ResourceClassWithIdFiltered,
     diskStorage: number | undefined,
@@ -72,6 +76,9 @@ export function SelectResourceClassModal({
   embedded = false,
   image,
   isOpen,
+  launcherClassAvailable,
+  launcherEnvVariables,
+  launcherUrl,
   onContinue,
   onDiskValidChange,
   projectUrl,
@@ -121,15 +128,10 @@ export function SelectResourceClassModal({
 
   const intro = (
     <>
-      {isCustom ? (
-        <p>Please select one of your available resource classes to continue.</p>
-      ) : (
-        <p>
-          You do not have access to the default resource class of this session
-          launcher. Please select one of your available resource classes to
-          continue.
-        </p>
-      )}
+      <ResourceClassIntro
+        isCustom={isCustom}
+        launcherClassAvailable={launcherClassAvailable}
+      />
       {launcherClass && (
         <p>
           <span className={cx("fw-bold", "me-3")}>
@@ -195,9 +197,39 @@ export function SelectResourceClassModal({
       resourcePools={resourcePools}
       savedSessionClassId={savedSessionClassId}
       savedStorage={savedStorage}
-      resourceClassId={resourceClassId}
       image={image}
+      launcherEnvVariables={launcherEnvVariables}
+      launcherUrl={launcherUrl}
     />
+  );
+}
+
+function ResourceClassIntro({
+  isCustom,
+  launcherClassAvailable,
+}: {
+  isCustom: boolean;
+  launcherClassAvailable: boolean;
+}) {
+  if (isCustom) {
+    return (
+      <p>Please select one of your available resource classes to continue.</p>
+    );
+  }
+  if (!launcherClassAvailable) {
+    return (
+      <p>
+        You do not have access to the default resource class of this session
+        launcher. Please select one of your available resource classes to
+        continue.
+      </p>
+    );
+  }
+  return (
+    <p>
+      This session launcher uses a remote resource pool with requirements to
+      review. You can launch anyway, or choose another resource class.
+    </p>
   );
 }
 
@@ -209,8 +241,9 @@ function ResourceClassFields({
   resourcePools,
   savedSessionClassId,
   savedStorage,
-  resourceClassId
-                               image,
+  image,
+  launcherEnvVariables,
+  launcherUrl,
 }: {
   embedded: boolean;
   layout: (fields: ReactNode, continueButton: ReactNode) => ReactNode;
@@ -219,8 +252,9 @@ function ResourceClassFields({
   resourcePools: ResourcePoolWithIdFiltered[];
   savedSessionClassId: number;
   savedStorage: number;
-  resourceClassId: number | null;
   image?: ImageToCheck;
+  launcherEnvVariables: SessionLauncher["env_variables"];
+  launcherUrl: string;
 }) {
   const savedClass =
     savedSessionClassId === 0
@@ -313,13 +347,13 @@ function ResourceClassFields({
           rules={{ required: "Please provide a resource class." }}
         />
       </div>
-      {watchCurrentSessionClass?.id !== resourceClassId && (
-        <SessionClassRemoteAlert
-          className="mt-2"
-          image={image}
-          resourceClassId={watchCurrentSessionClass?.id}
-        />
-      )}
+      <RemotePoolLaunchNotice
+        className="mt-2"
+        image={image}
+        launcherEnvVariables={launcherEnvVariables}
+        launcherUrl={launcherUrl}
+        resourceClassId={watchCurrentSessionClass?.id}
+      />
       {watchCurrentSessionClass && (
         <DiskStorageField
           control={control}
