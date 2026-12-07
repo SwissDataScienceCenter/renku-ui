@@ -94,6 +94,7 @@ export default function SubmitJobPrerequisiteModals({
           onCancel={onCancel}
           onSkip={onSecretsSkip}
           project={project}
+          requires="a value before submitting the job"
           sessionSecretSlotsWithSecrets={sessionSecretSlotsWithSecrets}
           title="Job secrets"
         />
