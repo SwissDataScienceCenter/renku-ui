@@ -48,6 +48,7 @@ import {
 } from "../../api/computeResources.api";
 import type { SessionLauncher } from "../../api/sessionLaunchersV2.api";
 import { useGetSessionsQuery } from "../../api/sessionsV2.api";
+import { CredentialSaveFailure } from "../../SaveCloudStorageCredentials";
 import {
   ENVIRONMENT_VALUES_DESCRIPTION,
   SUBMISSION_ID_VALIDATION_MESSAGE,
@@ -248,6 +249,7 @@ export function submitJobErrorNotice(submitJobFlow: SubmitJobFlow) {
 function hasSubmitJobError(submitJobFlow: SubmitJobFlow) {
   return (
     submitJobFlow.buildRequestError != null ||
+    submitJobFlow.credentialSaveError != null ||
     submitJobFlow.postSessionResult.error != null
   );
 }
@@ -262,6 +264,9 @@ function SubmitJobSubmitError({
       className={cx("d-flex", "flex-column", "gap-3")}
       data-cy="submit-job-error"
     >
+      {submitJobFlow.credentialSaveError != null && (
+        <CredentialSaveFailure error={submitJobFlow.credentialSaveError} />
+      )}
       {submitJobFlow.buildRequestError != null && (
         <WarnAlert className="mb-0" dismissible={false}>
           <p className="mb-0">{submitJobFlow.buildRequestError}</p>

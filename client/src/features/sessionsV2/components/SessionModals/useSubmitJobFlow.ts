@@ -21,6 +21,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Project } from "~/features/projectsV2/api/projectV2.api";
 import type { SessionLauncher } from "../../api/sessionLaunchersV2.api";
 import { usePostSessionsMutation } from "../../api/sessionsV2.api";
+import {
+  retainFailedCredentialSaves,
+  type CredentialSaveResult,
+} from "../../SaveCloudStorageCredentials";
 import { buildJobSessionPostRequest } from "../../session.utils";
 import type { SessionStartDataConnectorConfiguration } from "../../startSessionOptionsV2.types";
 import useSessionLaunchPrerequisites from "../../useSessionLaunchPrerequisites.hook";
@@ -59,6 +63,8 @@ export default function useSubmitJobFlow({
   const [buildRequestError, setBuildRequestError] = useState<string | null>(
     null,
   );
+  const [credentialSaveError, setCredentialSaveError] =
+    useState<CredentialSaveResult["error"]>(undefined);
 
   const settled =
     !prerequisites.isInitialLoading &&
@@ -167,6 +173,7 @@ export default function useSubmitJobFlow({
       }
       hasSubmittedRef.current = false;
       setBuildRequestError(null);
+      setCredentialSaveError(undefined);
       setPendingSubmit(data);
       setDataConnectorConfigs(nextConfigs);
       setSubmitRequested(true);
@@ -175,7 +182,21 @@ export default function useSubmitJobFlow({
   );
 
   const onSaveCredentialsComplete = useCallback(
-    (nextConfigs: SessionStartDataConnectorConfiguration[]) => {
+    (
+      nextConfigs: SessionStartDataConnectorConfiguration[],
+      result: CredentialSaveResult,
+    ) => {
+      if (result.failedIds.length > 0) {
+        setDataConnectorConfigs(
+          retainFailedCredentialSaves(nextConfigs, result.failedIds),
+        );
+        setCredentialSaveError(
+          result.error ?? { message: "Credentials could not be saved." },
+        );
+        setSubmitRequested(false);
+        return;
+      }
+      setCredentialSaveError(undefined);
       setDataConnectorConfigs(nextConfigs);
     },
     [],
@@ -191,6 +212,7 @@ export default function useSubmitJobFlow({
 
   return {
     buildRequestError,
+    credentialSaveError,
     dataConnectorConfigs: configs,
     isCheckingLaunchPrerequisites: !settled,
     isLauncherResourcesError: prerequisites.isLauncherResourcesError,

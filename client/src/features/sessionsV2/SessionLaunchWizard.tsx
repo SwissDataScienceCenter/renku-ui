@@ -78,6 +78,7 @@ interface SessionLaunchWizardProps {
   ) => void;
   project: Project;
   repositories: GetRepositoriesApiResponse[] | undefined;
+  notice?: ReactNode;
   sessionSecretSlotsWithSecrets: SessionSecretSlotWithSecret[];
   snapshot: SessionLaunchSnapshot;
 }
@@ -91,6 +92,7 @@ export default function SessionLaunchWizard({
   launcherClassAvailable,
   onCancel,
   onLaunch,
+  notice,
   onResourceClass,
   project,
   repositories,
@@ -193,6 +195,7 @@ export default function SessionLaunchWizard({
     <PrerequisitesWizard
       isOpen
       isSubmitDisabled={storageTesting}
+      notice={notice}
       onCancel={onCancel}
       onContinue={(stepId) => skipStep(stepId as SessionLaunchStepId)}
       onSubmit={onSubmit}

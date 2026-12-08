@@ -18,7 +18,7 @@
 
 import { skipToken } from "@reduxjs/toolkit/query";
 import cx from "classnames";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   generatePath,
   useNavigate,
@@ -48,7 +48,12 @@ import {
   usePostSessionsMutation as useLaunchSessionMutation,
   type SessionPostRequest,
 } from "./api/sessionsV2.api";
-import SaveCloudStorageCredentials from "./SaveCloudStorageCredentials";
+import SaveCloudStorageCredentials, {
+  CredentialSaveFailure,
+  retainFailedCredentialSaves,
+  type CredentialSaveError,
+  type CredentialSaveResult,
+} from "./SaveCloudStorageCredentials";
 import { CUSTOM_LAUNCH_SEARCH_PARAM } from "./session.constants";
 import {
   getEnvVariableOverridesFromSearchParams,
@@ -75,24 +80,40 @@ interface SaveCloudStorageProps extends Omit<
   StartSessionFromLauncherProps,
   "project"
 > {
+  onSaveFailed: (error: CredentialSaveError) => void;
   startSessionOptionsV2: StartSessionOptionsV2;
 }
 
 function SaveCloudStorage({
   launcher,
+  onSaveFailed,
   startSessionOptionsV2,
 }: SaveCloudStorageProps) {
   const dispatch = useAppDispatch();
 
   const onComplete = useCallback(
-    (cloudStorageConfigs: SessionStartDataConnectorConfiguration[]) => {
+    (
+      cloudStorageConfigs: SessionStartDataConnectorConfiguration[],
+      result: CredentialSaveResult,
+    ) => {
+      if (result.failedIds.length > 0) {
+        dispatch(
+          startSessionOptionsV2Slice.actions.setDataConnectorsOverrides(
+            retainFailedCredentialSaves(cloudStorageConfigs, result.failedIds),
+          ),
+        );
+        onSaveFailed(
+          result.error ?? { message: "Credentials could not be saved." },
+        );
+        return;
+      }
       dispatch(
         startSessionOptionsV2Slice.actions.setDataConnectorsOverrides(
           cloudStorageConfigs,
         ),
       );
     },
-    [dispatch],
+    [dispatch, onSaveFailed],
   );
 
   if (!startSessionOptionsV2.dataConnectors) {
@@ -120,6 +141,7 @@ function SessionStarting({ launcher, project }: StartSessionFromLauncherProps) {
     startSessionV2,
     { data: session, error: error, isLoading: isLoadingStartSession, isError },
   ] = useLaunchSessionMutation();
+  const hasRequestedSession = useRef(false);
 
   const launcherToStart = useMemo(() => {
     const request: SessionPostRequest = {
@@ -141,9 +163,18 @@ function SessionStarting({ launcher, project }: StartSessionFromLauncherProps) {
     searchParams,
   ]);
 
-  // Request session
+  // Request session. The ref blocks a second POST when this effect runs again
+  // before the mutation state updates, including the StrictMode replay.
   useEffect(() => {
-    if (isLoadingStartSession || session != null || isError) return;
+    if (
+      hasRequestedSession.current ||
+      isLoadingStartSession ||
+      session != null ||
+      isError
+    ) {
+      return;
+    }
+    hasRequestedSession.current = true;
     startSessionV2({
       sessionPostRequest: launcherToStart,
     });
@@ -248,6 +279,9 @@ function StartSessionFromLauncher({
   const [sessionStarted, setSessionStarted] = useState(false);
   const [showSaveCredentials, setShowSaveCredentials] = useState(false);
   const [launchRequested, setLaunchRequested] = useState(false);
+  const [credentialSaveError, setCredentialSaveError] = useState<
+    CredentialSaveError | undefined
+  >(undefined);
   const navigate = useNavigate();
   const projectUrl = generatePath(ABSOLUTE_ROUTES.v2.projects.show.root, {
     namespace: project.namespace,
@@ -341,8 +375,14 @@ function StartSessionFromLauncher({
     };
   }, [allDataFetched, launcherResourcesError, needsCredentials, dispatch]);
 
+  const onCredentialSaveFailed = useCallback((error: CredentialSaveError) => {
+    setCredentialSaveError(error);
+    setLaunchRequested(false);
+    setShowSaveCredentials(false);
+  }, []);
+
   useEffect(() => {
-    if (snapshot == null || wizardOpen) {
+    if (credentialSaveError != null || snapshot == null || wizardOpen) {
       // TODO: fix react-hooks/set-state-in-effect
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setShowSaveCredentials(false);
@@ -356,7 +396,9 @@ function StartSessionFromLauncher({
       shouldSaveCredentials
     ) {
       setShowSaveCredentials(true);
-    } else {
+    } else if (!shouldSaveCredentials) {
+      // A secrets refetch sets allDataFetched to false. Hiding the save screen
+      // then would unmount it before a failed patch can be reported.
       // TODO: fix react-hooks/set-state-in-effect
 
       setShowSaveCredentials(false);
@@ -374,6 +416,7 @@ function StartSessionFromLauncher({
       startSessionOptionsV2.repositoriesReady &&
       startSessionOptionsV2.sshKeysReady &&
       startSessionOptionsV2.userSecretsReady &&
+      !showSaveCredentials &&
       !sessionStarted
     ) {
       setSessionStarted(true);
@@ -383,6 +426,7 @@ function StartSessionFromLauncher({
     launcherResourcesError,
     needsCredentials,
     sessionStarted,
+    showSaveCredentials,
     shouldSaveCredentials,
     startSessionOptionsV2.dataConnectors,
     startSessionOptionsV2.dataConnectorsExpirationReady,
@@ -391,6 +435,7 @@ function StartSessionFromLauncher({
     startSessionOptionsV2.repositoriesReady,
     startSessionOptionsV2.sshKeysReady,
     startSessionOptionsV2.userSecretsReady,
+    credentialSaveError,
     launchRequested,
     snapshot,
     wizardOpen,
@@ -418,11 +463,25 @@ function StartSessionFromLauncher({
     return (
       <SaveCloudStorage
         launcher={launcher}
+        onSaveFailed={onCredentialSaveFailed}
         startSessionOptionsV2={startSessionOptionsV2}
       />
     );
 
-  if (sessionStarted)
+  if (credentialSaveError != null && !wizardOpen) {
+    return (
+      <div
+        className={cx(
+          progressBoxStyles.progressBoxSmall,
+          progressBoxStyles.progressBoxSmallSteps,
+        )}
+      >
+        <CredentialSaveFailure error={credentialSaveError} />
+      </div>
+    );
+  }
+
+  if (sessionStarted && credentialSaveError == null)
     return <SessionStarting launcher={launcher} project={project} />;
 
   return (
@@ -453,8 +512,16 @@ function StartSessionFromLauncher({
           isPendingResourceClass={isPendingResourceClass}
           launcher={launcher}
           launcherClassAvailable={launcherClassAvailable}
+          notice={
+            credentialSaveError != null ? (
+              <CredentialSaveFailure error={credentialSaveError} />
+            ) : null
+          }
           onCancel={() => navigate(projectUrl)}
-          onLaunch={() => setLaunchRequested(true)}
+          onLaunch={() => {
+            setCredentialSaveError(undefined);
+            setLaunchRequested(true);
+          }}
           onResourceClass={setResourceClass}
           project={project}
           repositories={repositories}

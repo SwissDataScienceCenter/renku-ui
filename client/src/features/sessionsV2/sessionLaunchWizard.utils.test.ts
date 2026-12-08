@@ -362,7 +362,9 @@ function sshLauncher(): SessionLauncher {
   } as SessionLauncher;
 }
 
-function repositoryNeedingPush(): GetRepositoriesApiResponse {
+function repositoryNeedingPush(): GetRepositoriesApiResponse & {
+  data: NonNullable<GetRepositoriesApiResponse["data"]>;
+} {
   return {
     data: {
       status: "valid",

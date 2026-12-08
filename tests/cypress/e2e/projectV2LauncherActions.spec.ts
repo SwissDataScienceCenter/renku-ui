@@ -676,7 +676,7 @@ describe("submit a job", () => {
     );
   });
 
-  it("continues the post when saving credentials fails", () => {
+  it("returns to the wizard when saving credentials fails", () => {
     fixtures
       .testCloudStorage()
       .listProjectDataConnectors()
@@ -690,14 +690,22 @@ describe("submit a job", () => {
       body: { error: { message: "Could not save credentials" } },
       delay: 500,
     }).as("patchDataConnectorSecretsFailed");
+    let posted = false;
+    cy.intercept("POST", "/api/data/sessions", () => {
+      posted = true;
+    }).as("createSession");
     revisitProjectSessions();
     openSubmitJob();
     cy.getDataCy("prerequisites-wizard-step-storageCredentials-panel").click();
     fillStorageCredentials(true);
-    submitJobAndSeeItListed(() => {
-      cy.getDataCy("prerequisites-wizard-submit").click();
-      cy.contains("Saving credentials").should("be.visible");
-      cy.wait("@patchDataConnectorSecretsFailed");
+    cy.getDataCy("prerequisites-wizard-submit").click();
+    cy.contains("Saving credentials").should("be.visible");
+    cy.wait("@patchDataConnectorSecretsFailed");
+    cy.getDataCy("prerequisites-wizard").should("be.visible");
+    cy.getDataCy("credential-save-error").should("be.visible");
+    cy.contains("Saving credentials").should("not.exist");
+    cy.then(() => {
+      expect(posted).to.equal(false);
     });
   });
 
