@@ -1,0 +1,24 @@
+[
+  {
+    "id": "01HYJE99XEKWNKPYN8WRB6QA9A",
+    "project_id": "01HYJE5FR1JV4CWFMBFJQFQ4RM",
+    "name": "Session-cluster",
+    "creation_date": "2026-12-03T09:59:59Z",
+    "environment": {
+      "id": "01JBXS0N2RESJP9W7ZWGZV3A2K",
+      "name": "Session-custom",
+      "creation_date": "2026-12-03T09:03:12.977947Z",
+      "container_image": "renku/renkulab-py:latest",
+      "default_url": "/jdbqksdgsahd/bsajhfdjhsdv/jasgdjhf/lab",
+      "uid": 1000,
+      "gid": 1000,
+      "working_directory": "/",
+      "mount_directory": "",
+      "port": 8080,
+      "environment_kind": "CUSTOM"
+    },
+    "resource_class_id": 21,
+    "env_variables": [],
+    "launcher_type": "interactive"
+  }
+]
