@@ -124,12 +124,12 @@ export function dataConnectorsHaveExpired(
 export function remotePoolNeedsAttention(
   missingEnvVariables: RemotePoolRequiredEnvVariable[],
   isImageCompatible: boolean | undefined,
-  needsIntegration = false,
+  needsIntegration?: boolean,
 ): boolean {
   return (
     missingEnvVariables.length > 0 ||
     isImageCompatible === false ||
-    needsIntegration
+    needsIntegration === true
   );
 }
 

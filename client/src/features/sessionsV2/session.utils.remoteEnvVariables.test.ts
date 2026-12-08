@@ -29,6 +29,7 @@ import {
   getResourcePoolRemoteKind,
   isEnvVariableSet,
   matchesRemotePool,
+  remotePoolNeedsConnection,
 } from "./session.utils";
 import { remotePoolNeedsAttention } from "./sessionLaunchValidation.utils";
 
@@ -251,5 +252,35 @@ describe("remotePoolNeedsAttention with integrations", () => {
   it("needs attention when the integration is not connected", () => {
     expect(remotePoolNeedsAttention([], true, true)).toBe(true);
     expect(remotePoolNeedsAttention([], true, false)).toBe(false);
+  });
+
+  it("does not block when the connection status is unknown", () => {
+    expect(remotePoolNeedsAttention([], true, undefined)).toBe(false);
+  });
+});
+
+describe("remotePoolNeedsConnection", () => {
+  it("is false when the pool does not require an integration", () => {
+    expect(remotePoolNeedsConnection(undefined, [])).toBe(false);
+    expect(remotePoolNeedsConnection(undefined, undefined)).toBe(false);
+  });
+
+  it("is unknown when the connections are not available", () => {
+    expect(remotePoolNeedsConnection("cscs.ch", undefined)).toBeUndefined();
+  });
+
+  it("is true unless the integration is connected", () => {
+    expect(remotePoolNeedsConnection("cscs.ch", [])).toBe(true);
+    expect(
+      remotePoolNeedsConnection("cscs.ch", [
+        { provider_id: "cscs.ch", status: "pending" },
+        { provider_id: "github.com", status: "connected" },
+      ]),
+    ).toBe(true);
+    expect(
+      remotePoolNeedsConnection("cscs.ch", [
+        { provider_id: "cscs.ch", status: "connected" },
+      ]),
+    ).toBe(false);
   });
 });

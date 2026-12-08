@@ -23,13 +23,16 @@ import {
   useGetOauth2ProvidersQuery,
 } from "../connectedServices/api/connectedServices.api";
 import type { ResourcePoolWithIdFiltered } from "./api/computeResources.api";
-import { getRemotePoolIntegrationId } from "./session.utils";
+import {
+  getRemotePoolIntegrationId,
+  remotePoolNeedsConnection,
+} from "./session.utils";
 
 export interface RemotePoolIntegration {
   providerId?: string;
   providerName: string;
   isLoading: boolean;
-  needsConnection: boolean;
+  needsConnection: boolean | undefined;
 }
 
 export default function useRemotePoolIntegration(
@@ -42,20 +45,11 @@ export default function useRemotePoolIntegration(
     useGetOauth2ConnectionsQuery(providerId ? undefined : skipToken);
 
   const provider = providers?.find(({ id }) => id === providerId);
-  const isConnected =
-    connections == null
-      ? undefined
-      : connections.some(
-          (connection) =>
-            connection.provider_id === providerId &&
-            connection.status === "connected",
-        );
-
   return {
     providerId,
     providerName: provider?.display_name ?? providerId ?? "remote",
     isLoading:
       providerId != null && (isLoadingProviders || isLoadingConnections),
-    needsConnection: providerId != null && isConnected === false,
+    needsConnection: remotePoolNeedsConnection(providerId, connections),
   };
 }

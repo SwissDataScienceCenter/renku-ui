@@ -20,6 +20,7 @@ import cx from "classnames";
 import { Alarm, Stopwatch } from "react-bootstrap-icons";
 
 import { dataConnectorsOverrideFromConfig } from "../cloudStorage/projectCloudStorage.utils";
+import type { Connection } from "../connectedServices/api/connectedServices.api";
 import { FaviconStatus } from "../display/display.types";
 import type {
   RemoteConfiguration,
@@ -656,6 +657,19 @@ export function getRemotePoolIntegrationId(
   return remote?.kind === "firecrest"
     ? (remote.provider_id ?? undefined)
     : undefined;
+}
+
+export function remotePoolNeedsConnection(
+  providerId: string | undefined,
+  connections: Pick<Connection, "provider_id" | "status">[] | undefined,
+): boolean | undefined {
+  if (providerId == null) return false;
+  if (connections == null) return undefined;
+  return !connections.some(
+    (connection) =>
+      connection.provider_id === providerId &&
+      connection.status === "connected",
+  );
 }
 
 /**
