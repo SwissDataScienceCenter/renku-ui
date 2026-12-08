@@ -121,7 +121,7 @@ $status-primary: var(--#{$prefix}primary);
 .current,
 .done {
   background-color: var(--#{$prefix}body-bg);
-  border: 1px solid $status-grey;
+  border: $connector-width solid $status-grey;
 }
 
 .notVisited {

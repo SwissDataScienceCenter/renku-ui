@@ -24,9 +24,11 @@ import type { SessionLauncher } from "./api/sessionLaunchersV2.api";
 import {
   applyLaunchSkips,
   buildSessionLaunchSnapshot,
+  buildSharedPrerequisiteSteps,
   countResolvedConnectors,
   countResolvedRepositories,
   countResolvedSecrets,
+  getResourceClassStepProgress,
   sessionLaunchSnapshotInput,
   withCredentialsSkipped,
   withExpiredConnectorsSkipped,
@@ -45,6 +47,83 @@ const emptyInput: SessionLaunchSnapshotInput = {
   sshRequired: false,
   credentials: [],
 };
+
+describe("getResourceClassStepProgress", () => {
+  const selected = {
+    diskValid: true,
+    hasResourceClass: true,
+    isCheckUnsettled: false,
+    warningCount: 0,
+    warningsSkipped: false,
+  };
+
+  it("stays required until a class is selected and the disk value is valid", () => {
+    expect(
+      getResourceClassStepProgress({ ...selected, hasResourceClass: false }),
+    ).toEqual({ state: "required" });
+    expect(
+      getResourceClassStepProgress({
+        ...selected,
+        diskValid: false,
+        warningCount: 2,
+      }),
+    ).toEqual({ state: "required" });
+  });
+
+  it("stays required while the remote pool check has no result yet", () => {
+    expect(
+      getResourceClassStepProgress({ ...selected, isCheckUnsettled: true }),
+    ).toEqual({ state: "checking" });
+    expect(
+      getResourceClassStepProgress({
+        ...selected,
+        isCheckUnsettled: true,
+        warningCount: 2,
+        warningsSkipped: true,
+      }),
+    ).toEqual({ state: "checking" });
+  });
+
+  it("counts each warning category while the class stays selected", () => {
+    expect(
+      getResourceClassStepProgress({ ...selected, warningCount: 1 }),
+    ).toEqual({ state: "pending", count: 1 });
+    expect(
+      getResourceClassStepProgress({ ...selected, warningCount: 2 }),
+    ).toEqual({ state: "pending", count: 2 });
+  });
+
+  it("is done when the selected class has no warnings", () => {
+    expect(getResourceClassStepProgress(selected)).toEqual({ state: "done" });
+  });
+
+  it("is done after the user skips the warnings for that class", () => {
+    expect(
+      getResourceClassStepProgress({
+        ...selected,
+        warningCount: 2,
+        warningsSkipped: true,
+      }),
+    ).toEqual({ state: "done" });
+  });
+});
+
+describe("buildSharedPrerequisiteSteps", () => {
+  it("keeps only the shared steps that need attention, in shared order", () => {
+    const steps = buildSharedPrerequisiteSteps({
+      repositories: [{ id: "https://example/repo.git", label: "repo" }],
+      expiredConnectors: [],
+      secrets: [{ id: "slot-1", label: "Token" }],
+      credentials: [{ id: "connector-1", label: "Storage" }],
+    });
+
+    expect(steps.map((step) => step.id)).toEqual([
+      "repositories",
+      "sessionSecrets",
+      "storageCredentials",
+    ]);
+  });
+});
 
 describe("buildSessionLaunchSnapshot", () => {
   it("keeps only the steps that need attention, in launch order", () => {

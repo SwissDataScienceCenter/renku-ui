@@ -16,22 +16,19 @@
  * limitations under the License.
  */
 
-import { useState } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 
-import {
-  buildSessionLaunchSnapshot,
-  type SessionLaunchSnapshot,
-  type SessionLaunchSnapshotInput,
-} from "./sessionLaunchWizard.utils";
-
-export default function useSessionLaunchSnapshot(
-  input: SessionLaunchSnapshotInput | null,
-): SessionLaunchSnapshot | null {
-  const [snapshot, setSnapshot] = useState<SessionLaunchSnapshot | null>(null);
-  if (snapshot == null && input != null) {
-    const next = buildSessionLaunchSnapshot(input);
-    setSnapshot(next);
-    return next;
+export default function useFrozenValue<Input, Value>(
+  input: Input | null,
+  build: (input: Input) => Value,
+): [Value | null, Dispatch<SetStateAction<Value | null>>] {
+  const [value, setValue] = useState<Value | null>(null);
+  if (value == null && input != null) {
+    const next = build(input);
+    if (next != null) {
+      setValue(next);
+      return [next, setValue];
+    }
   }
-  return snapshot;
+  return [value, setValue];
 }

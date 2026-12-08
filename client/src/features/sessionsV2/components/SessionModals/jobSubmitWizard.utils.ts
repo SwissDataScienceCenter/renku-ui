@@ -21,61 +21,17 @@ import type { GetRepositoriesApiResponse } from "../../../repositories/api/repos
 import {
   dataConnectorsNeedCredentials,
   dataConnectorsShouldSaveCredentials,
-  doesCloudStorageNeedCredentials,
-  isDataConnectorExpired,
 } from "../../sessionLaunchValidation.utils";
 import {
-  connectorItems,
-  repositoryItems,
-  secretItems,
-  type SessionLaunchSnapshotItem,
+  buildSharedPrerequisiteSteps,
+  sharedPrerequisiteStepItems,
+  type SharedPrerequisiteStep,
+  type SharedPrerequisiteStepsInput,
 } from "../../sessionLaunchWizard.utils";
 import type { SessionStartDataConnectorConfiguration } from "../../startSessionOptionsV2.types";
 
-export type JobSubmitStepId =
-  | "repositories"
-  | "expiredDataConnectors"
-  | "sessionSecrets"
-  | "storageCredentials";
-
-export interface JobSubmitSnapshotStep {
-  id: JobSubmitStepId;
-  items: SessionLaunchSnapshotItem[];
-}
-
 export interface JobSubmitSnapshot {
-  steps: JobSubmitSnapshotStep[];
-}
-
-export interface JobSubmitSnapshotInput {
-  repositories: SessionLaunchSnapshotItem[];
-  expiredConnectors: SessionLaunchSnapshotItem[];
-  secrets: SessionLaunchSnapshotItem[];
-  credentials: SessionLaunchSnapshotItem[];
-}
-
-const STEP_ORDER: JobSubmitStepId[] = [
-  "repositories",
-  "expiredDataConnectors",
-  "sessionSecrets",
-  "storageCredentials",
-];
-
-export function buildJobSubmitSnapshot(
-  input: JobSubmitSnapshotInput,
-): JobSubmitSnapshot {
-  const itemsByStep: Record<JobSubmitStepId, SessionLaunchSnapshotItem[]> = {
-    repositories: input.repositories,
-    expiredDataConnectors: input.expiredConnectors,
-    sessionSecrets: input.secrets,
-    storageCredentials: input.credentials,
-  };
-  return {
-    steps: STEP_ORDER.flatMap((id) => {
-      const items = itemsByStep[id];
-      return items.length > 0 ? [{ id, items }] : [];
-    }),
-  };
+  steps: SharedPrerequisiteStep[];
 }
 
 export interface JobSubmitSnapshotSource {
@@ -90,9 +46,15 @@ export interface JobSubmitSnapshotSource {
   settled: boolean;
 }
 
+export function buildJobSubmitSnapshot(
+  input: SharedPrerequisiteStepsInput,
+): JobSubmitSnapshot {
+  return { steps: buildSharedPrerequisiteSteps(input) };
+}
+
 export function jobSubmitSnapshotInput(
   source: JobSubmitSnapshotSource,
-): JobSubmitSnapshotInput | null {
+): SharedPrerequisiteStepsInput | null {
   if (
     !source.settled ||
     source.dataConnectors == null ||
@@ -100,24 +62,14 @@ export function jobSubmitSnapshotInput(
   ) {
     return null;
   }
-  return {
-    repositories: repositoryItems(
-      source.repositories,
-      source.hasWritePermission,
-    ),
-    expiredConnectors: connectorItems(
-      source.dataConnectors,
-      isDataConnectorExpired,
-    ),
-    secrets: secretItems(source.sessionSecretSlotsWithSecrets),
-    credentials: connectorItems(
-      source.dataConnectors,
-      doesCloudStorageNeedCredentials,
-    ),
-  };
+  return sharedPrerequisiteStepItems({
+    dataConnectors: source.dataConnectors,
+    hasWritePermission: source.hasWritePermission,
+    repositories: source.repositories,
+    sessionSecretSlotsWithSecrets: source.sessionSecretSlotsWithSecrets,
+  });
 }
 
-/** True once credentials are filled and at least one connector asked to save them. */
 export function jobCredentialsReadyToSave(
   configs: SessionStartDataConnectorConfiguration[] | undefined,
 ): boolean {

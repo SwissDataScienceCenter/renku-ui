@@ -29,18 +29,30 @@ import {
 } from "./sessionLaunchValidation.utils";
 import type { SessionStartDataConnectorConfiguration } from "./startSessionOptionsV2.types";
 
+export const SHARED_PREREQUISITE_STEP_IDS = [
+  "repositories",
+  "expiredDataConnectors",
+  "sessionSecrets",
+  "storageCredentials",
+] as const;
+
+export type SharedPrerequisiteStepId =
+  (typeof SHARED_PREREQUISITE_STEP_IDS)[number];
+
 export type SessionLaunchStepId =
   | "resourceClass"
   | "image"
-  | "repositories"
-  | "expiredDataConnectors"
-  | "sessionSecrets"
-  | "sshKey"
-  | "storageCredentials";
+  | SharedPrerequisiteStepId
+  | "sshKey";
 
 export interface SessionLaunchSnapshotItem {
   id: string;
   label: string;
+}
+
+export interface SharedPrerequisiteStep {
+  id: SharedPrerequisiteStepId;
+  items: SessionLaunchSnapshotItem[];
 }
 
 export interface SessionLaunchSnapshotStep {
@@ -52,18 +64,21 @@ export interface SessionLaunchSnapshot {
   steps: SessionLaunchSnapshotStep[];
 }
 
-export interface SessionLaunchSnapshotInput {
-  resourceClassRequired: boolean;
-  imageRequired: boolean;
-  imageLabel: string;
+export interface SharedPrerequisiteStepsInput {
   repositories: SessionLaunchSnapshotItem[];
   expiredConnectors: SessionLaunchSnapshotItem[];
   secrets: SessionLaunchSnapshotItem[];
-  sshRequired: boolean;
   credentials: SessionLaunchSnapshotItem[];
 }
 
-const STEP_ORDER: SessionLaunchStepId[] = [
+export interface SessionLaunchSnapshotInput extends SharedPrerequisiteStepsInput {
+  resourceClassRequired: boolean;
+  imageRequired: boolean;
+  imageLabel: string;
+  sshRequired: boolean;
+}
+
+const LAUNCH_STEP_ORDER: SessionLaunchStepId[] = [
   "resourceClass",
   "image",
   "repositories",
@@ -73,27 +88,46 @@ const STEP_ORDER: SessionLaunchStepId[] = [
   "storageCredentials",
 ];
 
+function stepsWithItems<StepId extends string>(
+  order: readonly StepId[],
+  itemsByStep: Record<StepId, SessionLaunchSnapshotItem[]>,
+): { id: StepId; items: SessionLaunchSnapshotItem[] }[] {
+  return order.flatMap((id) => {
+    const items = itemsByStep[id];
+    return items.length > 0 ? [{ id, items }] : [];
+  });
+}
+
+function sharedItemsByStep(
+  input: SharedPrerequisiteStepsInput,
+): Record<SharedPrerequisiteStepId, SessionLaunchSnapshotItem[]> {
+  return {
+    repositories: input.repositories,
+    expiredDataConnectors: input.expiredConnectors,
+    sessionSecrets: input.secrets,
+    storageCredentials: input.credentials,
+  };
+}
+
+export function buildSharedPrerequisiteSteps(
+  input: SharedPrerequisiteStepsInput,
+): SharedPrerequisiteStep[] {
+  return stepsWithItems(SHARED_PREREQUISITE_STEP_IDS, sharedItemsByStep(input));
+}
+
 export function buildSessionLaunchSnapshot(
   input: SessionLaunchSnapshotInput,
 ): SessionLaunchSnapshot {
-  const itemsByStep: Record<SessionLaunchStepId, SessionLaunchSnapshotItem[]> =
-    {
+  return {
+    steps: stepsWithItems(LAUNCH_STEP_ORDER, {
       resourceClass: input.resourceClassRequired
         ? [{ id: "resource-class", label: "Resource class" }]
         : [],
       image: input.imageRequired
         ? [{ id: "environment-image", label: input.imageLabel }]
         : [],
-      repositories: input.repositories,
-      expiredDataConnectors: input.expiredConnectors,
-      sessionSecrets: input.secrets,
+      ...sharedItemsByStep(input),
       sshKey: input.sshRequired ? [{ id: "ssh-key", label: "SSH key" }] : [],
-      storageCredentials: input.credentials,
-    };
-  return {
-    steps: STEP_ORDER.flatMap((id) => {
-      const items = itemsByStep[id];
-      return items.length > 0 ? [{ id, items }] : [];
     }),
   };
 }
@@ -162,15 +196,37 @@ export function sessionLaunchSnapshotInput(
       source.isExternalImageEnvironment &&
       source.sessionImageAccessible !== true,
     imageLabel: source.containerImage || "Environment image",
+    sshRequired: sshKeyNeedsAttention(source.launcher, source.sshKeys),
+    ...sharedPrerequisiteStepItems({
+      dataConnectors,
+      hasWritePermission: source.hasWritePermission,
+      repositories: source.repositories,
+      sessionSecretSlotsWithSecrets: source.sessionSecretSlotsWithSecrets,
+    }),
+  };
+}
+
+export function sharedPrerequisiteStepItems(source: {
+  dataConnectors: SessionStartDataConnectorConfiguration[];
+  hasWritePermission: boolean;
+  repositories: GetRepositoriesApiResponse[] | undefined;
+  sessionSecretSlotsWithSecrets:
+    | SessionSecretSlotWithSecret[]
+    | null
+    | undefined;
+}): SharedPrerequisiteStepsInput {
+  return {
     repositories: repositoryItems(
       source.repositories,
       source.hasWritePermission,
     ),
-    expiredConnectors: connectorItems(dataConnectors, isDataConnectorExpired),
+    expiredConnectors: connectorItems(
+      source.dataConnectors,
+      isDataConnectorExpired,
+    ),
     secrets: secretItems(source.sessionSecretSlotsWithSecrets),
-    sshRequired: sshKeyNeedsAttention(source.launcher, source.sshKeys),
     credentials: connectorItems(
-      dataConnectors,
+      source.dataConnectors,
       doesCloudStorageNeedCredentials,
     ),
   };
@@ -212,6 +268,38 @@ export function countResolvedSecrets(
       (slot) => slot.secretSlot.id === item.id && slot.secretId != null,
     ),
   ).length;
+}
+
+export interface ResourceClassStepProgressInput {
+  diskValid: boolean;
+  hasResourceClass: boolean;
+  isCheckUnsettled: boolean;
+  warningCount: number;
+  warningsSkipped: boolean;
+}
+
+export type ResourceClassStepProgress =
+  | { state: "required" }
+  | { state: "checking" }
+  | { state: "pending"; count: number }
+  | { state: "done" };
+
+export function getResourceClassStepProgress(
+  input: ResourceClassStepProgressInput,
+): ResourceClassStepProgress {
+  if (!input.hasResourceClass || !input.diskValid) {
+    return { state: "required" };
+  }
+  if (input.isCheckUnsettled) {
+    return { state: "checking" };
+  }
+  if (input.warningsSkipped) {
+    return { state: "done" };
+  }
+  if (input.warningCount > 0) {
+    return { state: "pending", count: input.warningCount };
+  }
+  return { state: "done" };
 }
 
 export function repositoryItems(

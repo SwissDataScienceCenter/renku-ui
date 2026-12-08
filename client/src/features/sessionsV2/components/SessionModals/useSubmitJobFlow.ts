@@ -19,6 +19,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Project } from "~/features/projectsV2/api/projectV2.api";
+import useFrozenValue from "~/utils/customHooks/useFrozenValue.hook";
 import type { SessionLauncher } from "../../api/sessionLaunchersV2.api";
 import { usePostSessionsMutation } from "../../api/sessionsV2.api";
 import {
@@ -32,7 +33,6 @@ import {
   buildJobSubmitSnapshot,
   jobCredentialsReadyToSave,
   jobSubmitSnapshotInput,
-  type JobSubmitSnapshot,
 } from "./jobSubmitWizard.utils";
 import type { SubmitJobForm } from "./useSubmitJobForm";
 
@@ -52,10 +52,6 @@ export default function useSubmitJobFlow({
   const [postSession, postSessionResult] = usePostSessionsMutation();
   const { reset: resetPostSession } = postSessionResult;
   const hasSubmittedRef = useRef(false);
-  const [dataConnectorConfigs, setDataConnectorConfigs] = useState<
-    SessionStartDataConnectorConfiguration[] | undefined
-  >();
-  const [snapshot, setSnapshot] = useState<JobSubmitSnapshot | null>(null);
   const [pendingSubmit, setPendingSubmit] = useState<SubmitJobForm | null>(
     null,
   );
@@ -71,26 +67,24 @@ export default function useSubmitJobFlow({
     (prerequisites.isLauncherResourcesError ||
       prerequisites.isReadyDataConnectorConfigs);
 
-  const settledConfigs = settled
-    ? prerequisites.dataConnectorConfigs
-    : undefined;
-  if (dataConnectorConfigs == null && settledConfigs != null) {
-    setDataConnectorConfigs(settledConfigs);
-  }
-
-  const snapshotInput = jobSubmitSnapshotInput({
-    dataConnectors: dataConnectorConfigs ?? settledConfigs,
-    hasWritePermission: prerequisites.hasWritePermission,
-    launcherResourcesError: prerequisites.launcherResourcesError,
-    repositories: prerequisites.repositories,
-    sessionSecretSlotsWithSecrets: prerequisites.sessionSecretSlotsWithSecrets,
-    settled,
-  });
-  let activeSnapshot = snapshot;
-  if (activeSnapshot == null && snapshotInput != null) {
-    activeSnapshot = buildJobSubmitSnapshot(snapshotInput);
-    setSnapshot(activeSnapshot);
-  }
+  const [dataConnectorConfigs, setDataConnectorConfigs] = useFrozenValue(
+    settled && prerequisites.dataConnectorConfigs != null
+      ? prerequisites.dataConnectorConfigs
+      : null,
+    (configs) => configs,
+  );
+  const [snapshot] = useFrozenValue(
+    jobSubmitSnapshotInput({
+      dataConnectors: dataConnectorConfigs ?? undefined,
+      hasWritePermission: prerequisites.hasWritePermission,
+      launcherResourcesError: prerequisites.launcherResourcesError,
+      repositories: prerequisites.repositories,
+      sessionSecretSlotsWithSecrets:
+        prerequisites.sessionSecretSlotsWithSecrets,
+      settled,
+    }),
+    buildJobSubmitSnapshot,
+  );
 
   const configs = dataConnectorConfigs ?? prerequisites.dataConnectorConfigs;
   const saveCredentials = jobCredentialsReadyToSave(configs);
@@ -178,7 +172,7 @@ export default function useSubmitJobFlow({
       setDataConnectorConfigs(nextConfigs);
       setSubmitRequested(true);
     },
-    [postSessionResult.isError, resetPostSession],
+    [postSessionResult.isError, resetPostSession, setDataConnectorConfigs],
   );
 
   const onSaveCredentialsComplete = useCallback(
@@ -199,7 +193,7 @@ export default function useSubmitJobFlow({
       setCredentialSaveError(undefined);
       setDataConnectorConfigs(nextConfigs);
     },
-    [],
+    [setDataConnectorConfigs],
   );
 
   const isSubmitting =
@@ -229,7 +223,7 @@ export default function useSubmitJobFlow({
     setDataConnectorConfigs,
     showSaveCredentials,
     hasWritePermission: prerequisites.hasWritePermission,
-    snapshot: activeSnapshot,
+    snapshot,
   };
 }
 

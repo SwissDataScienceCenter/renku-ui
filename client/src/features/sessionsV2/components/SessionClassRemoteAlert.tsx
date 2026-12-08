@@ -70,8 +70,9 @@ export default function SessionClassRemoteAlert({
         <code>{resourcePool.platform}</code>.
       </p>
       <ImagePlatformMismatchMessage
-        className="mt-1"
+        className="mt-2"
         compatibility={imageCompatibility}
+        variant="text"
       />
     </InfoAlert>
   );

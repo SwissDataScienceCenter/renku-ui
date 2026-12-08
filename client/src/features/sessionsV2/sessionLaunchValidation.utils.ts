@@ -121,15 +121,32 @@ export function dataConnectorsHaveExpired(
   return configs?.some(isDataConnectorExpired) ?? false;
 }
 
+/**
+ * Image mismatch, missing variables and a missing integration connection each
+ * count as one warning.
+ */
+export function countRemotePoolWarningCategories(
+  missingEnvVariables: readonly RemotePoolRequiredEnvVariable[],
+  isImageCompatible: boolean | undefined,
+  needsIntegration?: boolean,
+): number {
+  const missingVariables = missingEnvVariables.length > 0 ? 1 : 0;
+  const incompatibleImage = isImageCompatible === false ? 1 : 0;
+  const missingIntegration = needsIntegration === true ? 1 : 0;
+  return missingVariables + incompatibleImage + missingIntegration;
+}
+
 export function remotePoolNeedsAttention(
   missingEnvVariables: RemotePoolRequiredEnvVariable[],
   isImageCompatible: boolean | undefined,
   needsIntegration?: boolean,
 ): boolean {
   return (
-    missingEnvVariables.length > 0 ||
-    isImageCompatible === false ||
-    needsIntegration === true
+    countRemotePoolWarningCategories(
+      missingEnvVariables,
+      isImageCompatible,
+      needsIntegration,
+    ) > 0
   );
 }
 

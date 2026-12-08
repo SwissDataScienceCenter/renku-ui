@@ -35,16 +35,14 @@ import {
   countResolvedConnectors,
   countResolvedRepositories,
   countResolvedSecrets,
+  type SharedPrerequisiteStep,
+  type SharedPrerequisiteStepId,
 } from "../../sessionLaunchWizard.utils";
 import SessionRepositoriesModal from "../../SessionRepositoriesModal";
 import SessionSecretsModal from "../../SessionSecretsModal";
 import SessionStorageCredentials from "../../SessionStorageCredentials";
 import type { SessionStartDataConnectorConfiguration } from "../../startSessionOptionsV2.types";
-import type {
-  JobSubmitSnapshot,
-  JobSubmitSnapshotStep,
-  JobSubmitStepId,
-} from "./jobSubmitWizard.utils";
+import type { JobSubmitSnapshot } from "./jobSubmitWizard.utils";
 import { SubmitJobEnvironmentMeta } from "./SubmitJobEnvironmentSummary";
 import {
   submitJobErrorNotice,
@@ -54,7 +52,7 @@ import {
 import type { SubmitJobFlow } from "./useSubmitJobFlow";
 import type { SubmitJobForm } from "./useSubmitJobForm";
 
-const STEP_LABELS: Record<JobSubmitStepId, string> = {
+const SHARED_STEP_LABELS: Record<SharedPrerequisiteStepId, string> = {
   repositories: "Repositories",
   expiredDataConnectors: "Expired data connectors",
   sessionSecrets: "Session secrets",
@@ -95,14 +93,16 @@ export default function JobSubmitWizard({
   snapshot,
   submitJobFlow,
 }: JobSubmitWizardProps) {
-  const [skippedStepIds, setSkippedStepIds] = useState<JobSubmitStepId[]>([]);
+  const [skippedStepIds, setSkippedStepIds] = useState<
+    SharedPrerequisiteStepId[]
+  >([]);
   const [storageTesting, setStorageTesting] = useState(false);
   const onStorageTestingChange = useCallback((testing: boolean) => {
     setStorageTesting(testing);
   }, []);
 
   const skipStep = useCallback(
-    (stepId: JobSubmitStepId) => {
+    (stepId: SharedPrerequisiteStepId) => {
       setSkippedStepIds((current) =>
         current.includes(stepId) ? current : [...current, stepId],
       );
@@ -149,7 +149,7 @@ export default function JobSubmitWizard({
       onCancel={onCancel}
       onContinue={(stepId) => {
         if (stepId !== "review") {
-          skipStep(stepId as JobSubmitStepId);
+          skipStep(stepId as SharedPrerequisiteStepId);
         }
       }}
       onSubmit={submitJob}
@@ -233,18 +233,18 @@ interface StepProgress {
   hasWritePermission: boolean;
   repositories: GetRepositoriesApiResponse[] | undefined;
   sessionSecretSlotsWithSecrets: SessionSecretSlotWithSecret[];
-  skippedStepIds: JobSubmitStepId[];
+  skippedStepIds: SharedPrerequisiteStepId[];
 }
 
 function toPrerequisiteStep(
-  step: JobSubmitSnapshotStep,
+  step: SharedPrerequisiteStep,
   progress: StepProgress,
   content: ReactNode,
 ): WizardStep {
   return {
     id: step.id,
     kind: "multi",
-    label: STEP_LABELS[step.id],
+    label: SHARED_STEP_LABELS[step.id],
     resolved: resolvedItemCount(step, progress),
     total: step.items.length,
     content,
@@ -252,7 +252,7 @@ function toPrerequisiteStep(
 }
 
 function resolvedItemCount(
-  step: JobSubmitSnapshotStep,
+  step: SharedPrerequisiteStep,
   progress: StepProgress,
 ) {
   if (progress.skippedStepIds.includes(step.id)) {
@@ -300,7 +300,7 @@ function JobSubmitStepContent({
   project: Project;
   sessionSecretSlotsWithSecrets: SessionSecretSlotWithSecret[];
   skipped: boolean;
-  step: JobSubmitSnapshotStep;
+  step: SharedPrerequisiteStep;
 }) {
   if (step.id === "repositories") {
     return (

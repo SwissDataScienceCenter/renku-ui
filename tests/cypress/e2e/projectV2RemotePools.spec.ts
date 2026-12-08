@@ -21,6 +21,9 @@ import fixtures from "../support/renkulab-fixtures";
 const PROJECT_PATH = "/p/user1-uuid/test-2-v2-project";
 const CSCS_LAUNCHER_ID = "01HYJE99XEKWNKPYN8WRB6QA8Z";
 const CLUSTER_LAUNCHER_ID = "01HYJE99XEKWNKPYN8WRB6QA9A";
+const CSCS_LAUNCHER_URL = `${PROJECT_PATH}#launcher-${CSCS_LAUNCHER_ID}`;
+const CSCS_RESOURCE_CLASS_ID = 2;
+const CLUSTER_RESOURCE_CLASS_ID = 21;
 
 const CSCS_CONFIGURED_LAUNCHERS_FIXTURE =
   "projectV2/session-launchers-remote-cscs-slurm-account.json";
@@ -76,9 +79,9 @@ function remotePoolFixtures() {
 
 function visitProjectPage() {
   cy.visit(PROJECT_PATH);
-  cy.wait("@readProjectV2WithoutDocumentation");
-  cy.wait("@sessionLaunchers");
-  cy.wait("@getResourcePools");
+  cy.wait("@readProjectV2WithoutDocumentation", { timeout: 20000 });
+  cy.wait("@sessionLaunchers", { timeout: 20000 });
+  cy.wait("@getResourcePools", { timeout: 20000 });
 }
 
 function interceptCreateSession() {
@@ -89,11 +92,45 @@ function interceptCreateSession() {
 
 function selectResourceClass(name: string) {
   cy.getDataCy("session-class-select").children().first().click();
-  cy.contains(name).click();
+  cy.get("[role='listbox']").contains("span.text-break", name).click();
+}
+
+function assertCscsRequirementsInWizard() {
+  cy.getDataCy("prerequisites-wizard").should("be.visible");
+  cy.getDataCy("session-remote-pool-modal").should("not.exist");
+  cy.getDataCy("prerequisites-wizard-panel")
+    .find("ol > li")
+    .should("have.length", 1);
+  cy.getDataCy("prerequisites-wizard-step-resourceClass-panel")
+    .should("have.attr", "aria-current", "step")
+    .and("have.attr", "aria-label", "Resource class, 1 pending")
+    .and("contain.text", "1 pending");
+  cy.getDataCy("prerequisites-wizard-step-content").within(() => {
+    cy.contains(
+      "This session launcher uses a remote resource pool with requirements to review.",
+    ).should("be.visible");
+    cy.getDataCy("remote-pool-launch-notice").should("be.visible");
+    cy.getDataCy("session-class-remote-alert")
+      .should("contain.text", "through FirecREST")
+      .and("contain.text", "CSCS Eiger")
+      .and("contain.text", "linux/amd64");
+    cy.getDataCy("remote-pool-launch-env")
+      .should("contain.text", "SLURM_ACCOUNT")
+      .and("contain.text", "your CSCS project")
+      .and("contain.text", "g159")
+      .contains("a", "CSCS guide")
+      .should("have.attr", "href");
+    cy.getDataCy("image-platform-mismatch").should("not.exist");
+  });
+  cy.getDataCy("prerequisites-wizard-submit")
+    .should("be.enabled")
+    .and("contain.text", "Skip all and launch session");
 }
 
 function visitStartPage(launcherId: string, search = "") {
   cy.visit(`${PROJECT_PATH}/sessions/${launcherId}/start${search}`);
+  cy.wait("@getResourcePools");
+  cy.wait("@getResourceClass");
 }
 
 describe("remote resource pools - launcher card", () => {
@@ -255,9 +292,10 @@ describe("remote resource pools - launcher side panel", () => {
 
     cy.getDataCy("remote-pool-env-variables-alert")
       .should("contain.text", "SLURM_ACCOUNT")
-      .and("contain.text", "CSCS Eiger");
+      .and("contain.text", "CSCS Eiger")
+      .and("contain.text", "your CSCS project");
+    cy.getDataCy("remote-pool-open-launcher").should("not.exist");
 
-    // The edit button opens the variables modal with the requirements
     cy.getDataCy("remote-pool-env-variables-edit").click();
     cy.getDataCy("remote-pool-env-variables-info")
       .should("be.visible")
@@ -316,46 +354,40 @@ describe("remote resource pools - session launch", () => {
     remotePoolFixtures();
   });
 
-  it("asks to fix the missing variable before launching", () => {
+  it("asks to review the missing variable and still launches the CSCS class", () => {
     interceptCreateSession();
     visitStartPage(CSCS_LAUNCHER_ID);
 
-    cy.getDataCy("session-remote-pool-modal").should("be.visible");
-    cy.getDataCy("session-remote-pool-warning").should(
-      "contain.text",
-      "CSCS Eiger",
-    );
-    cy.getDataCy("session-remote-pool-env-variables").should(
-      "contain.text",
-      "SLURM_ACCOUNT",
-    );
-    cy.getDataCy("session-remote-pool-image").should("not.exist");
+    assertCscsRequirementsInWizard();
 
-    // Launching anyway starts the session
-    cy.getDataCy("session-remote-pool-modal-continue").click();
-    cy.wait("@createSession");
+    cy.getDataCy("prerequisites-wizard-submit").click();
+    cy.wait("@createSession")
+      .its("request.body")
+      .should((body) => {
+        expect(body.resource_class_id).to.equal(CSCS_RESOURCE_CLASS_ID);
+        expect(body.env_variable_overrides).to.deep.equal([]);
+      });
+    cy.getDataCy("prerequisites-wizard").should("not.exist");
     cy.url().should("match", /\/p\/.*\/sessions\/show\/.*/);
   });
 
   it("goes back to the project when cancelling", () => {
     visitStartPage(CSCS_LAUNCHER_ID);
 
-    cy.getDataCy("session-remote-pool-modal-cancel").click();
+    cy.getDataCy("prerequisites-wizard").should("be.visible");
+    cy.getDataCy("prerequisites-wizard-cancel").click();
     cy.location("pathname").should("eq", PROJECT_PATH);
   });
 
-  it("lets users edit the variables from the requirements modal", () => {
+  it("links to the launcher so the required variables can be edited", () => {
     visitStartPage(CSCS_LAUNCHER_ID);
 
-    cy.getDataCy("session-remote-pool-edit-env-variables").click();
-    cy.getDataCy("session-remote-pool-modal").should("not.exist");
-    cy.getDataCy("remote-pool-env-variables-info-SLURM_ACCOUNT").should(
-      "be.visible",
-    );
-
-    // Closing the variables modal shows the requirements again
-    cy.getDataCy("close-cancel-button").click();
-    cy.getDataCy("session-remote-pool-modal").should("be.visible");
+    assertCscsRequirementsInWizard();
+    cy.getDataCy("remote-pool-open-launcher")
+      .should("contain.text", "Open launcher")
+      .and("have.attr", "href", CSCS_LAUNCHER_URL)
+      .and("have.attr", "target", "_blank");
+    cy.getDataCy("prerequisites-wizard").should("be.visible");
   });
 
   it("launches directly when the launch link sets the variable", () => {
@@ -363,22 +395,79 @@ describe("remote resource pools - session launch", () => {
     visitStartPage(CSCS_LAUNCHER_ID, "?SLURM_ACCOUNT=g159");
 
     cy.wait("@createSession")
-      .its("request.body.env_variable_overrides")
-      .should("deep.include", { name: "SLURM_ACCOUNT", value: "g159" });
+      .its("request.body")
+      .should((body) => {
+        expect(body.resource_class_id).to.equal(CSCS_RESOURCE_CLASS_ID);
+        expect(body.env_variable_overrides).to.deep.include({
+          name: "SLURM_ACCOUNT",
+          value: "g159",
+        });
+      });
+    cy.getDataCy("prerequisites-wizard").should("not.exist");
     cy.getDataCy("session-remote-pool-modal").should("not.exist");
   });
 
-  it("warns about an incompatible image before launching", () => {
+  it("warns about an incompatible image and still launches", () => {
     fixtures.sessionLaunchers({ fixture: CSCS_CONFIGURED_LAUNCHERS_FIXTURE });
     fixtures.sessionImage({ platforms: ["linux/arm64"] });
+    interceptCreateSession();
     visitStartPage(CSCS_LAUNCHER_ID);
+    cy.wait("@getSessionImage");
 
-    cy.getDataCy("session-remote-pool-modal").should("be.visible");
-    cy.getDataCy("session-remote-pool-image")
-      .should("contain.text", "linux/amd64")
-      .find("[data-cy='image-platform-mismatch']")
-      .should("contain.text", "linux/arm64");
-    cy.getDataCy("session-remote-pool-env-variables").should("not.exist");
+    cy.getDataCy("prerequisites-wizard").should("be.visible");
+    cy.getDataCy("session-remote-pool-modal").should("not.exist");
+    cy.getDataCy("prerequisites-wizard-step-content").within(() => {
+      cy.getDataCy("session-class-remote-alert")
+        .should("be.visible")
+        .and("contain.text", "CSCS Eiger")
+        .and("contain.text", "linux/amd64");
+      cy.getDataCy("image-platform-mismatch")
+        .should("be.visible")
+        .and("contain.text", "linux/arm64");
+      cy.getDataCy("remote-pool-launch-env").should("not.exist");
+    });
+    cy.getDataCy("prerequisites-wizard-step-resourceClass-panel").should(
+      "have.attr",
+      "aria-label",
+      "Resource class, 1 pending",
+    );
+    cy.getDataCy("prerequisites-wizard-submit")
+      .should("be.enabled")
+      .and("contain.text", "Skip all and launch session")
+      .click();
+    cy.wait("@createSession")
+      .its("request.body.resource_class_id")
+      .should("eq", CSCS_RESOURCE_CLASS_ID);
+    cy.url().should("match", /\/p\/.*\/sessions\/show\/.*/);
+  });
+
+  it("counts an incompatible image and a missing variable as two pending warnings", () => {
+    fixtures.sessionImage({ platforms: ["linux/arm64"] });
+    interceptCreateSession();
+    visitStartPage(CSCS_LAUNCHER_ID);
+    cy.wait("@getSessionImage");
+
+    cy.getDataCy("prerequisites-wizard").should("be.visible");
+    cy.getDataCy("session-remote-pool-modal").should("not.exist");
+    cy.getDataCy("prerequisites-wizard-step-content").within(() => {
+      cy.getDataCy("image-platform-mismatch")
+        .should("be.visible")
+        .and("contain.text", "linux/arm64");
+      cy.getDataCy("remote-pool-launch-env").should(
+        "contain.text",
+        "SLURM_ACCOUNT",
+      );
+    });
+    cy.getDataCy("prerequisites-wizard-step-resourceClass-panel")
+      .should("have.attr", "aria-label", "Resource class, 2 pending")
+      .and("contain.text", "2 pending");
+    cy.getDataCy("prerequisites-wizard-submit")
+      .should("be.enabled")
+      .and("contain.text", "Skip all and launch session")
+      .click();
+    cy.wait("@createSession")
+      .its("request.body.resource_class_id")
+      .should("eq", CSCS_RESOURCE_CLASS_ID);
   });
 
   it("launches remote cluster sessions without requirements", () => {
@@ -386,8 +475,45 @@ describe("remote resource pools - session launch", () => {
     interceptCreateSession();
     visitStartPage(CLUSTER_LAUNCHER_ID);
 
-    cy.wait("@createSession");
+    cy.wait("@createSession")
+      .its("request.body.resource_class_id")
+      .should("eq", CLUSTER_RESOURCE_CLASS_ID);
+    cy.getDataCy("prerequisites-wizard").should("not.exist");
     cy.getDataCy("session-remote-pool-modal").should("not.exist");
     cy.url().should("match", /\/p\/.*\/sessions\/show\/.*/);
+  });
+
+  it("launches the resource class selected in the wizard", () => {
+    interceptCreateSession();
+    visitStartPage(CSCS_LAUNCHER_ID);
+
+    assertCscsRequirementsInWizard();
+
+    selectResourceClass("public class 1");
+    cy.getDataCy("remote-pool-launch-notice").should("not.exist");
+    cy.getDataCy("prerequisites-wizard-step-resourceClass-panel").should(
+      "have.attr",
+      "aria-label",
+      "Resource class, done",
+    );
+
+    selectResourceClass("cluster small");
+    cy.getDataCy("session-class-remote-alert")
+      .should("contain.text", "on a remote cluster")
+      .and("contain.text", "Remote cluster");
+    cy.getDataCy("remote-pool-launch-env").should("not.exist");
+    cy.getDataCy("prerequisites-wizard-step-resourceClass-panel").should(
+      "have.attr",
+      "aria-label",
+      "Resource class, done",
+    );
+    cy.getDataCy("prerequisites-wizard-submit")
+      .should("contain.text", "Launch session")
+      .and("not.contain.text", "Skip all");
+
+    cy.getDataCy("prerequisites-wizard-submit").click();
+    cy.wait("@createSession")
+      .its("request.body.resource_class_id")
+      .should("eq", CLUSTER_RESOURCE_CLASS_ID);
   });
 });

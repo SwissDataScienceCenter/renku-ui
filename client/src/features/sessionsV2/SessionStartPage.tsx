@@ -37,6 +37,7 @@ import ProgressStepsIndicator, {
 import { ABSOLUTE_ROUTES } from "../../routing/routes.constants";
 import useAppDispatch from "../../utils/customHooks/useAppDispatch.hook";
 import useAppSelector from "../../utils/customHooks/useAppSelector.hook";
+import useFrozenValue from "../../utils/customHooks/useFrozenValue.hook";
 import { dataConnectorsOverrideFromConfig } from "../cloudStorage/projectCloudStorage.utils";
 import { resetFavicon, setFavicon } from "../display/displaySlice";
 import type { Project } from "../projectsV2/api/projectV2.api";
@@ -61,17 +62,20 @@ import {
   UsageAvailable,
 } from "./session.utils";
 import {
+  countRemotePoolWarningCategories,
   dataConnectorsNeedCredentials,
   dataConnectorsShouldSaveCredentials,
 } from "./sessionLaunchValidation.utils";
 import SessionLaunchWizard from "./SessionLaunchWizard";
-import { sessionLaunchSnapshotInput } from "./sessionLaunchWizard.utils";
+import {
+  buildSessionLaunchSnapshot,
+  sessionLaunchSnapshotInput,
+} from "./sessionLaunchWizard.utils";
 import startSessionOptionsV2Slice from "./startSessionOptionsV2.slice";
 import type {
   SessionStartDataConnectorConfiguration,
   StartSessionOptionsV2,
 } from "./startSessionOptionsV2.types";
-import useSessionLaunchSnapshot from "./useSessionLaunchSnapshot.hook";
 import useSessionLaunchState from "./useSessionLaunchState.hook";
 
 import progressBoxStyles from "~/components/progress/ProgressBox.module.scss";
@@ -312,6 +316,7 @@ function StartSessionFromLauncher({
     repositories,
     sshKeys,
     isCheckingRemotePool,
+    isRemotePoolCheckUnsettled,
     remotePoolIssues,
   } = useSessionLaunchState({
     launcher,
@@ -343,7 +348,11 @@ function StartSessionFromLauncher({
     isFetchingSessionSecrets ||
     isFetchingSshKeys ||
     isLoadingSessionImage;
-  const snapshot = useSessionLaunchSnapshot(
+  const remotePoolWarningCount = countRemotePoolWarningCategories(
+    remotePoolIssues?.missingEnvVariables ?? [],
+    remotePoolIssues?.imageCompatibility.isCompatible,
+  );
+  const [snapshot] = useFrozenValue(
     sessionLaunchSnapshotInput({
       containerImage,
       dataConnectors: startSessionOptionsV2.dataConnectors,
@@ -361,6 +370,7 @@ function StartSessionFromLauncher({
       settled: !fetchingApi && isResourceClassSettled && !isLoadingPermissions,
       sshKeys,
     }),
+    buildSessionLaunchSnapshot,
   );
   const wizardOpen = (snapshot?.steps.length ?? 0) > 0 && !launchRequested;
 
@@ -510,6 +520,7 @@ function StartSessionFromLauncher({
           hasWritePermission={hasWritePermission}
           isCustomLaunch={hasCustomQuery}
           isPendingResourceClass={isPendingResourceClass}
+          isRemotePoolCheckUnsettled={isRemotePoolCheckUnsettled}
           launcher={launcher}
           launcherClassAvailable={launcherClassAvailable}
           notice={
@@ -524,6 +535,7 @@ function StartSessionFromLauncher({
           }}
           onResourceClass={setResourceClass}
           project={project}
+          remotePoolWarningCount={remotePoolWarningCount}
           repositories={repositories}
           sessionSecretSlotsWithSecrets={sessionSecretSlotsWithSecrets ?? []}
           snapshot={snapshot}

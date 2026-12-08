@@ -41,6 +41,7 @@ import {
   countResolvedConnectors,
   countResolvedRepositories,
   countResolvedSecrets,
+  getResourceClassStepProgress,
   type SessionLaunchSnapshot,
   type SessionLaunchSnapshotStep,
   type SessionLaunchStepId,
@@ -68,6 +69,7 @@ interface SessionLaunchWizardProps {
   image?: ImageToCheck;
   isCustomLaunch: boolean;
   isPendingResourceClass: boolean;
+  isRemotePoolCheckUnsettled: boolean;
   launcher: SessionLauncher;
   launcherClassAvailable: boolean;
   onCancel: () => void;
@@ -77,6 +79,7 @@ interface SessionLaunchWizardProps {
     diskStorage: number | undefined,
   ) => void;
   project: Project;
+  remotePoolWarningCount: number;
   repositories: GetRepositoriesApiResponse[] | undefined;
   notice?: ReactNode;
   sessionSecretSlotsWithSecrets: SessionSecretSlotWithSecret[];
@@ -88,6 +91,7 @@ export default function SessionLaunchWizard({
   image,
   isCustomLaunch,
   isPendingResourceClass,
+  isRemotePoolCheckUnsettled,
   launcher,
   launcherClassAvailable,
   onCancel,
@@ -95,6 +99,7 @@ export default function SessionLaunchWizard({
   notice,
   onResourceClass,
   project,
+  remotePoolWarningCount,
   repositories,
   sessionSecretSlotsWithSecrets,
   snapshot,
@@ -108,6 +113,9 @@ export default function SessionLaunchWizard({
     [options.dataConnectors],
   );
   const [resourceClassDiskValid, setResourceClassDiskValid] = useState(true);
+  const [skippedResourceClassId, setSkippedResourceClassId] = useState<
+    number | null
+  >(null);
   const [storageTesting, setStorageTesting] = useState(false);
   const onResourceClassDiskValidChange = useCallback((valid: boolean) => {
     setResourceClassDiskValid(valid);
@@ -149,20 +157,44 @@ export default function SessionLaunchWizard({
     [dispatch],
   );
 
+  const skipResourceClassWarnings = useCallback(() => {
+    if (
+      options.sessionClass === 0 ||
+      !resourceClassDiskValid ||
+      isRemotePoolCheckUnsettled
+    ) {
+      return;
+    }
+    setSkippedResourceClassId(options.sessionClass);
+  }, [
+    isRemotePoolCheckUnsettled,
+    options.sessionClass,
+    resourceClassDiskValid,
+  ]);
+
   const skipStep = useCallback(
     (stepId: SessionLaunchStepId) => {
+      if (stepId === "resourceClass") {
+        skipResourceClassWarnings();
+      }
       const nextConfigs = markStepReady(stepId, dataConnectors);
       if (nextConfigs !== dataConnectors) {
         storeCredentials(nextConfigs);
       }
     },
-    [dataConnectors, markStepReady, storeCredentials],
+    [
+      dataConnectors,
+      markStepReady,
+      skipResourceClassWarnings,
+      storeCredentials,
+    ],
   );
 
   const onSubmit = useCallback(() => {
-    if (storageTesting) {
+    if (storageTesting || isRemotePoolCheckUnsettled) {
       return;
     }
+    skipResourceClassWarnings();
     const nextConfigs = snapshot.steps.reduce(
       (configs, step) => markStepReady(step.id, configs),
       dataConnectors,
@@ -175,8 +207,10 @@ export default function SessionLaunchWizard({
   }, [
     dataConnectors,
     dispatch,
+    isRemotePoolCheckUnsettled,
     markStepReady,
     onLaunch,
+    skipResourceClassWarnings,
     snapshot.steps,
     storageTesting,
     storeCredentials,
@@ -185,10 +219,13 @@ export default function SessionLaunchWizard({
   const progress = {
     hasWritePermission,
     isPendingResourceClass,
+    isRemotePoolCheckUnsettled,
     options,
+    remotePoolWarningCount,
     repositories,
     resourceClassDiskValid,
     sessionSecretSlotsWithSecrets,
+    skippedResourceClassId,
   };
 
   return (
@@ -236,19 +273,7 @@ function toWizardStep(
 ): WizardStep {
   const label = STEP_LABELS[step.id];
   if (step.id === "resourceClass") {
-    const { isPendingResourceClass, options, resourceClassDiskValid } =
-      progress;
-    return {
-      id: step.id,
-      kind: "single",
-      label,
-      isRequired: true,
-      isSatisfied:
-        !isPendingResourceClass &&
-        options.sessionClass !== 0 &&
-        resourceClassDiskValid,
-      content,
-    };
+    return resourceClassWizardStep(step, progress, content, label);
   }
   return {
     id: step.id,
@@ -263,10 +288,62 @@ function toWizardStep(
 interface StepProgressArgs {
   hasWritePermission: boolean;
   isPendingResourceClass: boolean;
+  isRemotePoolCheckUnsettled: boolean;
   options: StartSessionOptionsV2;
+  remotePoolWarningCount: number;
   repositories: GetRepositoriesApiResponse[] | undefined;
   resourceClassDiskValid: boolean;
   sessionSecretSlotsWithSecrets: SessionSecretSlotWithSecret[];
+  skippedResourceClassId: number | null;
+}
+
+function resourceClassWizardStep(
+  step: SessionLaunchSnapshotStep,
+  progress: StepProgressArgs,
+  content: ReactNode,
+  label: string,
+): WizardStep {
+  const { options } = progress;
+  const stepProgress = getResourceClassStepProgress({
+    diskValid: progress.resourceClassDiskValid,
+    hasResourceClass:
+      !progress.isPendingResourceClass && options.sessionClass !== 0,
+    isCheckUnsettled: progress.isRemotePoolCheckUnsettled,
+    warningCount: progress.remotePoolWarningCount,
+    warningsSkipped:
+      progress.skippedResourceClassId != null &&
+      progress.skippedResourceClassId === options.sessionClass,
+  });
+  if (stepProgress.state === "checking") {
+    return {
+      id: step.id,
+      kind: "single",
+      label,
+      isRequired: true,
+      isSatisfied: false,
+      pendingText: "Checking",
+      content,
+    };
+  }
+  if (stepProgress.state === "pending") {
+    return {
+      id: step.id,
+      kind: "multi",
+      label,
+      isRequired: false,
+      resolved: 0,
+      total: stepProgress.count,
+      content,
+    };
+  }
+  return {
+    id: step.id,
+    kind: "single",
+    label,
+    isRequired: true,
+    isSatisfied: stepProgress.state === "done",
+    content,
+  };
 }
 
 function resolvedItemCount(

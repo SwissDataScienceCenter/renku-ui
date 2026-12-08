@@ -111,8 +111,9 @@ export default function useSessionResourceClass({
       return;
     }
 
-    if (initialSessionClass && !isCustomLaunch)
+    if (initialSessionClass && !isCustomLaunch && !hasSessionClassAssigned) {
       setResourceClass(initialSessionClass, launcher.disk_storage);
+    }
   }, [
     isCustomLaunch,
     isLoadingLauncherClass,

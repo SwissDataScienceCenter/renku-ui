@@ -20,15 +20,18 @@ import { describe, expect, it } from "vitest";
 
 import type { SessionSecretSlotWithSecret } from "../../../ProjectPageV2/ProjectPageContent/SessionSecrets/sessionSecrets.types";
 import type { GetRepositoriesApiResponse } from "../../../repositories/api/repositories.api";
+import {
+  buildSharedPrerequisiteSteps,
+  type SharedPrerequisiteStepsInput,
+} from "../../sessionLaunchWizard.utils";
 import type { SessionStartDataConnectorConfiguration } from "../../startSessionOptionsV2.types";
 import {
   buildJobSubmitSnapshot,
   jobCredentialsReadyToSave,
   jobSubmitSnapshotInput,
-  type JobSubmitSnapshotInput,
 } from "./jobSubmitWizard.utils";
 
-const emptyInput: JobSubmitSnapshotInput = {
+const emptyInput: SharedPrerequisiteStepsInput = {
   repositories: [],
   expiredConnectors: [],
   secrets: [],
@@ -36,19 +39,17 @@ const emptyInput: JobSubmitSnapshotInput = {
 };
 
 describe("buildJobSubmitSnapshot", () => {
-  it("keeps only the steps that need attention, in job order", () => {
-    const snapshot = buildJobSubmitSnapshot({
+  it("returns the shared prerequisite steps", () => {
+    const input: SharedPrerequisiteStepsInput = {
       ...emptyInput,
       repositories: [{ id: "https://example/repo.git", label: "repo" }],
       secrets: [{ id: "slot-1", label: "Token" }],
       credentials: [{ id: "connector-1", label: "Storage" }],
-    });
+    };
 
-    expect(snapshot.steps.map((step) => step.id)).toEqual([
-      "repositories",
-      "sessionSecrets",
-      "storageCredentials",
-    ]);
+    expect(buildJobSubmitSnapshot(input)).toEqual({
+      steps: buildSharedPrerequisiteSteps(input),
+    });
   });
 
   it("returns no steps when nothing needs attention", () => {

@@ -161,10 +161,6 @@ export default function SessionRemotePoolModal({
           {hasImageMismatch && (
             <ListGroupItem data-cy="session-remote-pool-image">
               <h3>Incompatible image</h3>
-              <p className="mb-2">
-                This resource pool requires an image compatible with{" "}
-                <code>{resourcePool.platform}</code>.
-              </p>
               <ImagePlatformMismatchMessage
                 compatibility={imageCompatibility}
               />

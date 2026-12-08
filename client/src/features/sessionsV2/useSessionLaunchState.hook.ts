@@ -155,6 +155,15 @@ export default function useSessionLauncherState({
     isLoadingSelectedResourcePool ||
     remotePoolImageCompatibility.isLoading ||
     remotePoolIntegration.isLoading;
+  // Unknown compatibility or connection while a request is in flight. A refetch
+  // that already has a result does not count, so a settled step does not flicker.
+  const isRemotePoolCheckUnsettled =
+    selectedSessionClass !== 0 &&
+    (isLoadingSelectedResourcePool ||
+      (isRemotePool &&
+        ((remotePoolImageCompatibility.isLoading &&
+          remotePoolImageCompatibility.isCompatible === undefined) ||
+          remotePoolIntegration.isLoading)));
   const remotePoolIssues = useMemo(
     () =>
       selectedResourcePool != null &&
@@ -311,6 +320,7 @@ export default function useSessionLauncherState({
     isLauncherResourcesError,
     isLoadingSessionImage,
     isCheckingRemotePool,
+    isRemotePoolCheckUnsettled,
     remotePoolIssues,
     isPendingResourceClass,
     isResourceClassSettled,

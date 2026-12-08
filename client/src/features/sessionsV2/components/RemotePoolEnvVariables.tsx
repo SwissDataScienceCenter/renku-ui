@@ -21,6 +21,7 @@ import { useRef } from "react";
 import {
   BoxArrowUpRight,
   ExclamationTriangleFill,
+  Pencil,
   Plus,
 } from "react-bootstrap-icons";
 import { Link } from "react-router";
@@ -186,7 +187,7 @@ export function RemotePoolEnvVariablesBadge({
 interface RemotePoolEnvVariablesAlertProps {
   className?: string;
   launcher: Pick<SessionLauncher, "env_variables" | "resource_class_id">;
-  launcherUrl?: string;
+  onEditEnvVariables?: () => void;
 }
 
 /**
@@ -195,7 +196,7 @@ interface RemotePoolEnvVariablesAlertProps {
 export function RemotePoolEnvVariablesAlert({
   className,
   launcher,
-  launcherUrl,
+  onEditEnvVariables,
 }: RemotePoolEnvVariablesAlertProps) {
   const { resourcePool } = useResourcePoolByClassId(launcher.resource_class_id);
   const missing = getMissingRequiredEnvVariables(launcher, resourcePool);
@@ -215,7 +216,18 @@ export function RemotePoolEnvVariablesAlert({
         missing={missing}
         resourcePoolName={resourcePool.name}
       />
-      <LauncherEnvEditHint className="mt-3" launcherUrl={launcherUrl} />
+      {onEditEnvVariables != null && (
+        <Button
+          className="mt-3"
+          color="outline-primary"
+          data-cy="remote-pool-env-variables-edit"
+          onClick={onEditEnvVariables}
+          size="sm"
+        >
+          <Pencil aria-hidden="true" className={cx("bi", "me-1")} />
+          Edit variables
+        </Button>
+      )}
     </WarnAlert>
   );
 }
