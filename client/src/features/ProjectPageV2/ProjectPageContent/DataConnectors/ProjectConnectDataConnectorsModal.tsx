@@ -23,6 +23,7 @@ import {
   Bullseye, // eslint-disable-line spellcheck/spell-checker
   CheckLg,
   Database,
+  Folder,
   Globe,
   Journals,
   Link45deg,
@@ -68,6 +69,7 @@ import {
   useGetSearchQueryQuery,
 } from "~/features/searchV2/api/searchV2Api.api";
 import { useGetUserQueryState } from "~/features/usersV2/api/users.api";
+import UserAvatar from "~/features/usersV2/show/UserAvatar";
 import { ABSOLUTE_ROUTES } from "~/routing/routes.constants";
 import { NEW_DOCS_DATA_CONNECTORS } from "~/utils/constants/NewDocs";
 import ModalHeader from "../../../../components/modal/ModalHeader";
@@ -848,12 +850,26 @@ function SearchResultListItem({
         "list-group-item-action",
         "py-1",
         highlight && ["bg-opacity-10", "bg-primary", "border-primary-subtle"],
+        !highlight &&
+          source === "existing" && [
+            "bg-opacity-10",
+            "bg-dark",
+            "border-dark-subtle",
+          ],
       )}
       data-cy="link-data-connector-list-item"
     >
       <Row className="g-3">
-        <Col className={cx("align-items-center", "d-flex")}>
-          {dataConnector.name}
+        <Col
+          className={cx(
+            "d-flex",
+            "flex-column",
+            "justify-content-center",
+            "min-w-0",
+          )}
+        >
+          <span className="fw-semibold">{dataConnector.name}</span>
+          <SearchResultOwner namespace={dataConnector.namespace} />
         </Col>
         <Col className={cx("align-items-center", "d-flex")} xs="auto">
           <DataConnectorSearchSourceBadge source={source} />
@@ -902,6 +918,39 @@ function SearchResultListItem({
         )}
       </Row>
     </ListGroupItem>
+  );
+}
+
+interface SearchResultOwnerProps {
+  namespace: SearchDataConnector["namespace"];
+}
+function SearchResultOwner({ namespace }: SearchResultOwnerProps) {
+  if (!namespace) return null;
+
+  const ownerName =
+    namespace.type === "User"
+      ? [namespace.firstName, namespace.lastName].filter(Boolean).join(" ") ||
+        `@${namespace.slug}`
+      : namespace.name;
+
+  return (
+    <div
+      className={cx(
+        "align-items-center",
+        "d-flex",
+        "gap-1",
+        "min-w-0",
+        namespace.type !== "Project" && "mb-1",
+      )}
+      data-cy="link-data-connector-owner"
+    >
+      {namespace.type === "Project" ? (
+        <Folder className={cx("bi", "flex-shrink-0")} />
+      ) : (
+        <UserAvatar namespace={namespace.path} size="xs" />
+      )}
+      <span className="text-truncate">{ownerName}</span>
+    </div>
   );
 }
 
