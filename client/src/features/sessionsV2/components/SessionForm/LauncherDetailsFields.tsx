@@ -160,7 +160,8 @@ export function LauncherDetailsFields({
         )}
         {!isLoadingResourcesPools &&
         resourcePools &&
-        resourcePools?.length > 0 ? (
+        resourcePools?.length > 0 &&
+        defaultSessionClass ? (
           <>
             <Controller
               control={control}
