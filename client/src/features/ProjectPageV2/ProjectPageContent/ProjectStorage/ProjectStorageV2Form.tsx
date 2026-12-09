@@ -16,9 +16,10 @@
  * limitations under the License.
  */
 
+import { skipToken } from "@reduxjs/toolkit/query";
 import cx from "classnames";
 import { useCallback, useContext, useEffect, useMemo } from "react";
-import { PlusLg, Send, XLg } from "react-bootstrap-icons";
+import { ExclamationTriangle, PlusLg, Send, XLg } from "react-bootstrap-icons";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import {
   Button,
@@ -44,6 +45,8 @@ import {
   ProjectConnectDataConnectorModeSwitch,
   type switchModeProps,
 } from "~/features/ProjectPageV2/ProjectPageContent/DataConnectors/ProjectConnectDataConnectorsModal";
+import type { StorageQuota } from "~/features/sessionsV2/api/computeResources.api";
+import { useGetStorageQuotasByStorageQuotaIdResourcesQuery } from "~/features/sessionsV2/api/computeResources.api";
 import AppContext from "~/utils/context/appContext";
 import { DEFAULT_APP_PARAMS } from "~/utils/context/appParams.constants";
 import {
@@ -192,6 +195,8 @@ function ProjectStorageV2FormInner({
     [resourcePoolsWithStorageQuotas, selectedStorageQuotaId],
   );
 
+  const selectedSize = useWatch({ control, name: "size" }) as number;
+
   const [postStorage, postStorageStatus] = usePostStoragesMutation();
   const [patchStorage, patchStorageStatus] =
     usePatchStoragesByStorageIdMutation();
@@ -254,14 +259,16 @@ function ProjectStorageV2FormInner({
             will have read-only access to this storage.
           </InfoAlert>
         )}
-        {/* // ? NOTE: the storage quota cannot be edited */}
-        {storage == null && (
+        {(storage == null || selectedStorageQuota) && (
           <div className="mb-3">
-            <StorageQuotaSelector
-              name="storageQuotaId"
-              control={control}
-              resourcePoolsWithStorageQuotas={resourcePoolsWithStorageQuotas}
-            />
+            {/* // ? NOTE: the storage quota cannot be edited */}
+            {storage == null && (
+              <StorageQuotaSelector
+                name="storageQuotaId"
+                control={control}
+                resourcePoolsWithStorageQuotas={resourcePoolsWithStorageQuotas}
+              />
+            )}
             {selectedStorageQuota && (
               <StorageQuotaResources
                 className="ps-1"
@@ -272,7 +279,16 @@ function ProjectStorageV2FormInner({
         )}
         {selectedStorageQuota ? (
           <div className="mb-3">
-            <Label for="project-storage-size">Storage size</Label>
+            <Label for="project-storage-size">
+              Storage size
+              {storage && (
+                <>
+                  {" "}
+                  (currently {storage.actual_size ?? storage.requested_size}
+                  &nbsp;GB)
+                </>
+              )}
+            </Label>
             <Controller
               control={control}
               name="size"
@@ -312,6 +328,11 @@ function ProjectStorageV2FormInner({
                     Minimum: {selectedStorageQuota.storage_flavor_min_size} GB,
                     maximum: {selectedStorageQuota.max_size} GB
                   </FormText>
+                  <StorageSizeCheckWithQuota
+                    selectedSize={selectedSize}
+                    selectedStorageQuota={selectedStorageQuota}
+                    storage={storage}
+                  />
                 </>
               )}
               rules={{
@@ -396,5 +417,51 @@ function ProjectStorageV2FormInner({
         </Button>
       </ModalFooter>
     </>
+  );
+}
+
+interface StorageSizeCheckWithQuotaProps {
+  selectedSize: number | undefined;
+  selectedStorageQuota: StorageQuota;
+  storage?: ProjectStorage;
+}
+
+function StorageSizeCheckWithQuota({
+  selectedSize,
+  selectedStorageQuota,
+  storage,
+}: StorageSizeCheckWithQuotaProps) {
+  const { data: resources } = useGetStorageQuotasByStorageQuotaIdResourcesQuery(
+    selectedSize
+      ? {
+          storageQuotaId: selectedStorageQuota.id,
+        }
+      : skipToken,
+  );
+
+  const existingSize = useMemo(
+    () => storage?.actual_size ?? storage?.requested_size,
+    [storage?.actual_size, storage?.requested_size],
+  );
+  const incrementSize = useMemo(
+    () =>
+      selectedSize && existingSize ? selectedSize - existingSize : selectedSize,
+    [existingSize, selectedSize],
+  );
+
+  if (
+    incrementSize == null ||
+    resources == null ||
+    incrementSize <= resources.free_size
+  ) {
+    return null;
+  }
+
+  return (
+    <div className={cx("text-danger")}>
+      <ExclamationTriangle className={cx("bi", "me-1")} />
+      It seems that you are requesting more storage ({incrementSize}&nbsp;GB)
+      than is available in the quota ({resources.free_size}&nbsp;GB).
+    </div>
   );
 }

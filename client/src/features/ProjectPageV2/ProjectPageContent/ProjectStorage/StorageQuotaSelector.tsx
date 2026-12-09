@@ -16,19 +16,33 @@
  * limitations under the License.
  */
 
+import cx from "classnames";
 import { useCallback, useEffect, useMemo } from "react";
+import { ChevronDown } from "react-bootstrap-icons";
 import {
   Controller,
   FieldValues,
   UseControllerProps,
   useWatch,
 } from "react-hook-form";
-import Select, { type GroupBase, type SingleValue } from "react-select";
+import Select, {
+  components,
+  type ClassNamesConfig,
+  type GroupBase,
+  type GroupHeadingProps,
+  type MenuListProps,
+  type OptionProps,
+  type SelectComponentsConfig,
+  type SingleValue,
+  type SingleValueProps,
+} from "react-select";
 import { Label } from "reactstrap";
 
 import type { StorageQuota } from "~/features/sessionsV2/api/computeResources.api";
 import StorageQuotaDocumentation from "./StorageQuotaDocumentation";
 import type { ResourcePoolWithStorageQuotas } from "./useGetStorageQuotasWithResourcePools.hook";
+
+import styles from "./StorageQuotaSelector.module.scss";
 
 interface StorageQuotaSelectorProps<
   T extends FieldValues,
@@ -158,18 +172,20 @@ function StorageQuotaSelect({
     <Select
       id="project-storage-quota-select"
       inputId="project-storage-quota-select-input"
-      name={name}
-      isClearable={false}
-      isSearchable={false}
-      options={options}
+      classNames={selectClassNames}
+      components={selectComponents}
+      defaultValue={defaultValue}
       getOptionLabel={(option) => option.storage_flavor_display_name}
       getOptionValue={(option) => option.id}
-      onChange={onChange}
-      onBlur={onBlur}
-      value={value}
+      isClearable={false}
       isDisabled={disabled}
-      defaultValue={defaultValue}
-      //   unstyled
+      isSearchable={false}
+      name={name}
+      onBlur={onBlur}
+      onChange={onChange}
+      options={options}
+      unstyled
+      value={value}
     />
   );
 }
@@ -188,3 +204,103 @@ function makeGroupedOptions(
     resourcePool,
   }));
 }
+
+const selectComponents: SelectComponentsConfig<
+  StorageQuota,
+  false,
+  OptionGroup
+> = {
+  DropdownIndicator: (props) => {
+    return (
+      <components.DropdownIndicator {...props}>
+        <ChevronDown className="bi" />
+      </components.DropdownIndicator>
+    );
+  },
+  Option: (props: OptionProps<StorageQuota, false, OptionGroup>) => {
+    const { data: storageQuota } = props;
+    return (
+      <components.Option {...props}>
+        <OptionOrSingleValueContent storageQuota={storageQuota} />
+      </components.Option>
+    );
+  },
+  SingleValue: (props: SingleValueProps<StorageQuota, false, OptionGroup>) => {
+    const { data: storageQuota } = props;
+
+    return (
+      <components.SingleValue {...props}>
+        <OptionOrSingleValueContent storageQuota={storageQuota} />
+      </components.SingleValue>
+    );
+  },
+  GroupHeading: (
+    props: GroupHeadingProps<StorageQuota, false, OptionGroup>,
+  ) => {
+    return (
+      <components.GroupHeading {...props}>
+        <span className={cx("text-uppercase", "me-1")}>{props.data.label}</span>
+      </components.GroupHeading>
+    );
+  },
+  MenuList: (props: MenuListProps<StorageQuota, false, OptionGroup>) => {
+    return (
+      <components.MenuList
+        {...props}
+        innerProps={{
+          ...props.innerProps,
+          onClick: (e) => {
+            e.stopPropagation();
+          },
+        }}
+      />
+    );
+  },
+};
+
+const selectClassNames: ClassNamesConfig<StorageQuota, false, OptionGroup> = {
+  control: ({ menuIsOpen }) =>
+    cx(
+      menuIsOpen ? "rounded-top" : "rounded",
+      "bg-white",
+      "border",
+      "cursor-pointer",
+    ),
+  dropdownIndicator: () => cx("pe-2"),
+  groupHeading: () => cx("px-2", styles.groupHeading),
+  menu: () => cx("bg-white", "rounded-bottom", "border", "border-top-0"),
+  menuList: () => cx("d-grid", "gap-2"),
+  option: ({ isFocused, isSelected }) =>
+    cx(
+      "d-grid",
+      "gap-1",
+      "p-2",
+      styles.option,
+      isFocused && styles.optionIsFocused,
+      !isFocused && isSelected && styles.optionIsSelected,
+    ),
+  placeholder: () => cx("px-2"),
+  singleValue: () => cx("d-grid", "gap-1", "px-2", styles.singleValue),
+};
+
+interface OptionOrSingleValueContentProps {
+  storageQuota: StorageQuota;
+}
+
+const OptionOrSingleValueContent = ({
+  storageQuota,
+}: OptionOrSingleValueContentProps) => {
+  const labelClassName = cx("text-wrap", "text-break", styles.label);
+  const detailClassName = cx(styles.detail);
+  return (
+    <>
+      <span className={labelClassName}>
+        {storageQuota.storage_flavor_display_name}
+      </span>{" "}
+      <span className={detailClassName}>
+        {storageQuota.storage_flavor_min_size}&ndash;{storageQuota.max_size}
+        &nbsp;GB
+      </span>
+    </>
+  );
+};
