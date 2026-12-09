@@ -111,7 +111,7 @@ export default function SessionCard({
               </Col>
               <Col
                 xs="auto"
-                className={cx("mt-0", "ms-0", "ms-xl-3", "d-flex")}
+                className={cx("mt-0", "ms-0", "ms-xl-3", "d-flex", "mw-100")}
               >
                 <SessionStatusV2Description
                   session={session}

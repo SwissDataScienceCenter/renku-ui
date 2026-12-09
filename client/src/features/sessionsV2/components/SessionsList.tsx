@@ -94,10 +94,7 @@ export function SessionRowResourceRequests({
         ))}
       </div>
       {quota != null && (
-        <div
-          className="text-nowrap"
-          data-cy="session-view-resource-class-availability"
-        >
+        <div data-cy="session-view-resource-class-availability">
           <UsageAvailable quota={quota} />
         </div>
       )}
