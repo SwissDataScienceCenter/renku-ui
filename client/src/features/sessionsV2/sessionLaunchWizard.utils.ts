@@ -237,13 +237,16 @@ export function countResolvedRepositories(
   repositories: GetRepositoriesApiResponse[] | undefined,
   hasWritePermission: boolean,
 ): number {
-  return items.filter(
-    (item) =>
-      !repositoriesNeedAttention(
-        repositories?.filter((repository) => repository.url === item.id),
-        hasWritePermission,
-      ),
-  ).length;
+  return items.filter((item) => {
+    const matches = repositories?.filter(
+      (repository) => repository.url === item.id,
+    );
+    return (
+      matches != null &&
+      matches.length > 0 &&
+      !repositoriesNeedAttention(matches, hasWritePermission)
+    );
+  }).length;
 }
 
 export function countResolvedConnectors(
@@ -255,7 +258,7 @@ export function countResolvedConnectors(
     const config = configs?.find(
       (candidate) => candidate.dataConnector.id === item.id,
     );
-    return config == null || !needsAttention(config);
+    return config != null && !needsAttention(config);
   }).length;
 }
 
@@ -380,6 +383,51 @@ export function secretItems(
       id: slot.secretSlot.id,
       label: slot.secretSlot.name,
     }));
+}
+
+function sameFieldNames(
+  left: readonly string[],
+  right: readonly string[],
+): boolean {
+  if (left.length !== right.length) {
+    return false;
+  }
+  const rightNames = new Set(right);
+  return left.every((name) => rightNames.has(name));
+}
+
+export function mergeConnectorServerFields(
+  current: SessionStartDataConnectorConfiguration[],
+  incoming: readonly SessionStartDataConnectorConfiguration[],
+): SessionStartDataConnectorConfiguration[] {
+  let changed = false;
+  const next = current.map((config) => {
+    const fresh = incoming.find(
+      (candidate) => candidate.dataConnector.id === config.dataConnector.id,
+    );
+    if (fresh == null) {
+      return config;
+    }
+    const sameExpiry =
+      config.dataConnector.expires_at === fresh.dataConnector.expires_at;
+    const sameSaved = sameFieldNames(
+      config.savedCredentialFields,
+      fresh.savedCredentialFields,
+    );
+    if (sameExpiry && sameSaved) {
+      return config;
+    }
+    changed = true;
+    return {
+      ...config,
+      dataConnector: {
+        ...config.dataConnector,
+        expires_at: fresh.dataConnector.expires_at,
+      },
+      savedCredentialFields: fresh.savedCredentialFields,
+    };
+  });
+  return changed ? next : current;
 }
 
 export function withExpiredConnectorsSkipped(

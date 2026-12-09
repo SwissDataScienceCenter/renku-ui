@@ -18,6 +18,12 @@
 
 import { useState, type Dispatch, type SetStateAction } from "react";
 
+/**
+ * Captures `build(input)` the first time both are non-null, then ignores later
+ * inputs. Session launch and job submit use this so the wizard snapshot is
+ * taken once prerequisites have settled and later query updates do not rebuild
+ * the steps while the dialog is open. Pass `null` while data is still loading.
+ */
 export default function useFrozenValue<Input, Value>(
   input: Input | null,
   build: (input: Input) => Value,

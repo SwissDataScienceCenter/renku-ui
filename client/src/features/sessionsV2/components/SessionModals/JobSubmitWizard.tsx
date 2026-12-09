@@ -105,6 +105,13 @@ export default function JobSubmitWizard({
         return;
       }
       const stepIds = snapshot.steps.map((step) => step.id);
+      setSkippedStepIds((current) => {
+        const next = new Set(current);
+        for (const stepId of stepIds) {
+          next.add(stepId);
+        }
+        return [...next];
+      });
       onSubmit(data, applyLaunchSkips(dataConnectorConfigs, stepIds));
     })();
   }, [

@@ -59,12 +59,14 @@ interface UseSessionLaunchPrerequisitesArgs {
   launcherId: string;
   project: Project;
   autoMarkSecretsReady?: boolean;
+  refetchOnFocus?: boolean;
 }
 
 export default function useSessionLaunchPrerequisites({
   launcherId,
   project,
   autoMarkSecretsReady = false,
+  refetchOnFocus = false,
 }: UseSessionLaunchPrerequisitesArgs) {
   const projectId = project.id;
   const repositoryUrls = project.repositories ?? [];
@@ -75,6 +77,7 @@ export default function useSessionLaunchPrerequisites({
     isLoading: isLoadingDataConnectorLinks,
   } = useGetProjectsByProjectIdDataConnectorLinksQuery(
     projectId ? { projectId } : skipToken,
+    { refetchOnFocus },
   );
   const { data: user } = useGetUserQueryState();
   const isUserLoggedIn = !!user?.isLoggedIn;
@@ -130,6 +133,7 @@ export default function useSessionLaunchPrerequisites({
     includedDataConnectorIds != undefined
       ? { dataConnectorIds: includedDataConnectorIds }
       : skipToken,
+    { refetchOnFocus },
   );
 
   const dataConnectors = useMemo(() => {
@@ -139,18 +143,23 @@ export default function useSessionLaunchPrerequisites({
     return Object.values(dataConnectorsMap);
   }, [dataConnectorsMap, includedDataConnectorIds]);
   const { dataConnectorConfigs, isReadyDataConnectorConfigs } =
-    useDataConnectorConfiguration({ dataConnectors });
+    useDataConnectorConfiguration({ dataConnectors, refetchOnFocus });
 
   const {
     data: repositories,
     error: repositoriesQueryError,
     isError: isRepositoriesError,
     isFetching: isFetchingRepositories,
-  } = useGetRepositoriesQuery(repositoryUrls ? repositoryUrls : skipToken);
+  } = useGetRepositoriesQuery(repositoryUrls ? repositoryUrls : skipToken, {
+    refetchOnFocus,
+  });
   const repositoriesError: FetchBaseQueryError | SerializedError | undefined =
     isRepositoriesError ? repositoriesQueryError : undefined;
 
-  const projectPermissions = useProjectPermissions({ projectId });
+  const projectPermissions = useProjectPermissions({
+    projectId,
+    refetchOnFocus,
+  });
 
   const {
     isFetching: isFetchingSessionSecrets,
@@ -159,10 +168,13 @@ export default function useSessionLaunchPrerequisites({
     projectId,
     autoMarkReady: autoMarkSecretsReady,
     excludedSecretSlotIds,
+    refetchOnFocus,
   });
 
   const { data: sshKeys, isFetching: isFetchingSshKeys } =
-    useGetUserSshKeysQuery(isUserLoggedIn ? undefined : skipToken);
+    useGetUserSshKeysQuery(isUserLoggedIn ? undefined : skipToken, {
+      refetchOnFocus,
+    });
 
   const isFetchingOrLoadingDataConnectors =
     isFetchingDataConnectorLinks ||

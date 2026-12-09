@@ -31,6 +31,7 @@ export interface ImagePlatformCompatibility {
 export default function useImagePlatformCompatibility(
   image: ImageToCheck | undefined,
   platform: string | undefined,
+  refetchOnFocus = false,
 ): ImagePlatformCompatibility {
   const containerImage =
     image &&
@@ -41,6 +42,7 @@ export default function useImagePlatformCompatibility(
       : undefined;
   const { data, isFetching } = useGetSessionsImagesQuery(
     containerImage && platform ? { imageUrl: containerImage } : skipToken,
+    { refetchOnFocus },
   );
 
   const isBuild = image && "platforms" in image;

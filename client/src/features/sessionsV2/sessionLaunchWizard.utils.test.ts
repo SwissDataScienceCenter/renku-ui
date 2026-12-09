@@ -30,6 +30,7 @@ import {
   countResolvedSecrets,
   countResolvedSharedStep,
   getResourceClassStepProgress,
+  mergeConnectorServerFields,
   sessionLaunchSnapshotInput,
   withCredentialsSkipped,
   withExpiredConnectorsSkipped,
@@ -329,6 +330,46 @@ describe("countResolvedSharedStep", () => {
         progress,
       ),
     ).toBe(1);
+  });
+});
+
+describe("solved connector status", () => {
+  it("does not count a repository or connector that is missing from the latest data as resolved", () => {
+    expect(
+      countResolvedRepositories(
+        [{ id: "https://example.com/missing.git", label: "Missing" }],
+        [],
+        true,
+      ),
+    ).toBe(0);
+    expect(
+      countResolvedConnectors(
+        [{ id: "missing", label: "Missing" }],
+        [],
+        () => false,
+      ),
+    ).toBe(0);
+  });
+
+  it("keeps typed connector values when server fields change", () => {
+    const current = connector({
+      id: "kept",
+      sensitiveFieldValues: { token: "typed" },
+    });
+    current.skip = true;
+    const incoming = connector({
+      id: "kept",
+      expires_at: "2000-01-01T00:00:00Z",
+    });
+    incoming.savedCredentialFields = ["token"];
+    const merged = mergeConnectorServerFields([current], [incoming]);
+
+    expect(merged[0]).toMatchObject({
+      skip: true,
+      savedCredentialFields: ["token"],
+      sensitiveFieldValues: { token: "typed" },
+    });
+    expect(merged[0]?.dataConnector.expires_at).toBe("2000-01-01T00:00:00Z");
   });
 });
 

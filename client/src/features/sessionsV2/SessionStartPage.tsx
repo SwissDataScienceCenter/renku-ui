@@ -71,6 +71,7 @@ import SessionLaunchWizard from "./SessionLaunchWizard";
 import {
   buildSessionLaunchSnapshot,
   sessionLaunchSnapshotInput,
+  type SessionLaunchStepId,
 } from "./sessionLaunchWizard.utils";
 import { resolveLaunchScreen } from "./sessionStartFlow.utils";
 import startSessionOptionsV2Slice from "./startSessionOptionsV2.slice";
@@ -328,6 +329,9 @@ function StartSessionFromLauncher({
   const [credentialSaveError, setCredentialSaveError] = useState<
     CredentialSaveError | undefined
   >(undefined);
+  const [skippedLaunchStepIds, setSkippedLaunchStepIds] = useState<
+    SessionLaunchStepId[]
+  >([]);
   const navigate = useNavigate();
   const projectUrl = generatePath(ABSOLUTE_ROUTES.v2.projects.show.root, {
     namespace: project.namespace,
@@ -414,6 +418,11 @@ function StartSessionFromLauncher({
     }),
     buildSessionLaunchSnapshot,
   );
+  const skipLaunchStep = useCallback((stepId: SessionLaunchStepId) => {
+    setSkippedLaunchStepIds((current) =>
+      current.includes(stepId) ? current : [...current, stepId],
+    );
+  }, []);
   const wizardOpen = (snapshot?.steps.length ?? 0) > 0 && !launchRequested;
   const launchScreen = resolveLaunchScreen({
     allDataFetched: Boolean(allDataFetched),
@@ -520,6 +529,7 @@ function StartSessionFromLauncher({
       {wizardOpen && snapshot != null && (
         <SessionLaunchWizard
           hasWritePermission={hasWritePermission}
+          imageResolved={sessionImage?.accessible === true}
           isCustomLaunch={hasCustomQuery}
           isPendingResourceClass={isPendingResourceClass}
           isRemotePoolCheckUnsettled={isRemotePoolCheckUnsettled}
@@ -536,11 +546,14 @@ function StartSessionFromLauncher({
             setLaunchRequested(true);
           }}
           onResourceClass={setResourceClass}
+          onSkipStep={skipLaunchStep}
           project={project}
           remotePoolWarningCount={remotePoolWarningCount}
           repositories={repositories}
           sessionSecretSlotsWithSecrets={sessionSecretSlotsWithSecrets ?? []}
+          skippedStepIds={skippedLaunchStepIds}
           snapshot={snapshot}
+          sshKeys={sshKeys}
           image={getLauncherImageToCheck(launcher)}
         />
       )}
@@ -558,6 +571,7 @@ export default function SessionStartPage() {
     error: projectError,
   } = useGetNamespacesByNamespaceProjectsAndSlugQuery(
     namespace && slug ? { namespace, slug } : skipToken,
+    { refetchOnFocus: true },
   );
   const projectId = project?.id ?? "";
 
@@ -565,13 +579,17 @@ export default function SessionStartPage() {
     data: launchers,
     isLoading: isLoadingLaunchers,
     error: launchersError,
-  } = useGetProjectSessionLaunchersQuery(projectId ? { projectId } : skipToken);
+  } = useGetProjectSessionLaunchersQuery(
+    projectId ? { projectId } : skipToken,
+    { refetchOnFocus: true },
+  );
 
   const isLoading = isLoadingProject || isLoadingLaunchers;
-  // A failed refresh keeps the last launcher list. Treating that error as
-  // fatal would unmount the wizard and drop the frozen steps.
+  // A failed refresh keeps the last project and launcher list. Treating that
+  // error as fatal would unmount the wizard and drop the frozen steps.
   const error =
-    projectError ?? (launchers == null ? launchersError : undefined);
+    (project == null ? projectError : undefined) ??
+    (launchers == null ? launchersError : undefined);
 
   const launcher = useMemo(
     () => launchers?.find(({ id }) => id === launcherId),

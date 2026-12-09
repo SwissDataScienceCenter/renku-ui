@@ -26,11 +26,13 @@ import type { DataConnectorConfiguration } from "../dataConnectorsV2/components/
 import type { SessionSecretSlotWithSecret } from "../ProjectPageV2/ProjectPageContent/SessionSecrets/sessionSecrets.types";
 import type { Project } from "../projectsV2/api/projectV2.api";
 import type { GetRepositoriesApiResponse } from "../repositories/api/repositories.api";
+import type { SshKey } from "../usersV2/api/users.api";
 import type { ResourceClassWithId } from "./api/computeResources.api";
 import type { SessionLauncher } from "./api/sessionLaunchersV2.api";
 import { SelectResourceClassModal } from "./components/SessionModals/SelectResourceClass";
 import { buildLauncherPageUrl } from "./session.utils";
 import SessionImageModal from "./SessionImageModal";
+import { sshKeyNeedsAttention } from "./sessionLaunchValidation.utils";
 import {
   applyLaunchSkips,
   countResolvedSharedStep,
@@ -38,7 +40,6 @@ import {
   type SessionLaunchSnapshot,
   type SessionLaunchSnapshotStep,
   type SessionLaunchStepId,
-  type SharedPrerequisiteStepId,
 } from "./sessionLaunchWizard.utils";
 import SessionSshKeyRequiredModal from "./SessionSshKeyRequiredModal";
 import type { ImageToCheck } from "./sessionsV2.types";
@@ -57,6 +58,7 @@ const LAUNCH_ONLY_STEP_LABELS = {
 interface SessionLaunchWizardProps {
   hasWritePermission: boolean;
   image?: ImageToCheck;
+  imageResolved: boolean;
   isCustomLaunch: boolean;
   isPendingResourceClass: boolean;
   isRemotePoolCheckUnsettled: boolean;
@@ -68,17 +70,21 @@ interface SessionLaunchWizardProps {
     resourceClass: ResourceClassWithId,
     diskStorage: number | undefined,
   ) => void;
+  onSkipStep: (stepId: SessionLaunchStepId) => void;
   project: Project;
   remotePoolWarningCount: number;
   repositories: GetRepositoriesApiResponse[] | undefined;
   notice?: ReactNode;
   sessionSecretSlotsWithSecrets: SessionSecretSlotWithSecret[];
+  skippedStepIds: readonly SessionLaunchStepId[];
   snapshot: SessionLaunchSnapshot;
+  sshKeys: SshKey[] | undefined;
 }
 
 export default function SessionLaunchWizard({
   hasWritePermission,
   image,
+  imageResolved,
   isCustomLaunch,
   isPendingResourceClass,
   isRemotePoolCheckUnsettled,
@@ -88,11 +94,14 @@ export default function SessionLaunchWizard({
   onLaunch,
   notice,
   onResourceClass,
+  onSkipStep,
   project,
   remotePoolWarningCount,
   repositories,
   sessionSecretSlotsWithSecrets,
+  skippedStepIds,
   snapshot,
+  sshKeys,
 }: SessionLaunchWizardProps) {
   const dispatch = useAppDispatch();
   const options = useAppSelector(
@@ -164,6 +173,7 @@ export default function SessionLaunchWizard({
 
   const skipStep = useCallback(
     (stepId: SessionLaunchStepId) => {
+      onSkipStep(stepId);
       if (stepId === "resourceClass") {
         skipResourceClassWarnings();
       }
@@ -175,6 +185,7 @@ export default function SessionLaunchWizard({
     [
       dataConnectors,
       markStepReady,
+      onSkipStep,
       skipResourceClassWarnings,
       storeCredentials,
     ],
@@ -185,6 +196,9 @@ export default function SessionLaunchWizard({
       return;
     }
     skipResourceClassWarnings();
+    for (const step of snapshot.steps) {
+      onSkipStep(step.id);
+    }
     const nextConfigs = snapshot.steps.reduce(
       (configs, step) => markStepReady(step.id, configs),
       dataConnectors,
@@ -200,6 +214,7 @@ export default function SessionLaunchWizard({
     isRemotePoolCheckUnsettled,
     markStepReady,
     onLaunch,
+    onSkipStep,
     skipResourceClassWarnings,
     snapshot.steps,
     storageTesting,
@@ -208,6 +223,7 @@ export default function SessionLaunchWizard({
 
   const progress = {
     hasWritePermission,
+    imageResolved,
     isPendingResourceClass,
     isRemotePoolCheckUnsettled,
     options,
@@ -216,6 +232,8 @@ export default function SessionLaunchWizard({
     resourceClassDiskValid,
     sessionSecretSlotsWithSecrets,
     skippedResourceClassId,
+    skippedStepIds,
+    sshReady: !sshKeyNeedsAttention(launcher, sshKeys),
   };
 
   return (
@@ -270,10 +288,10 @@ function toWizardStep(
     );
   }
   if (step.id === "image" || step.id === "sshKey") {
+    const skipped = progress.skippedStepIds.includes(step.id);
     const ready =
-      step.id === "image"
-        ? progress.options.imageReady
-        : progress.options.sshKeysReady;
+      skipped ||
+      (step.id === "image" ? progress.imageResolved : progress.sshReady);
     return {
       id: step.id,
       kind: "multi",
@@ -291,30 +309,15 @@ function toWizardStep(
       hasWritePermission: progress.hasWritePermission,
       repositories: progress.repositories,
       sessionSecretSlotsWithSecrets: progress.sessionSecretSlotsWithSecrets,
-      skipped: sharedStepWasSkipped(step.id, progress.options),
+      skipped: progress.skippedStepIds.includes(step.id),
     }),
     content,
   );
 }
 
-function sharedStepWasSkipped(
-  stepId: SharedPrerequisiteStepId,
-  options: StartSessionOptionsV2,
-): boolean {
-  if (stepId === "repositories") {
-    return options.repositoriesReady;
-  }
-  if (stepId === "expiredDataConnectors") {
-    return options.dataConnectorsExpirationReady;
-  }
-  if (stepId === "sessionSecrets") {
-    return options.userSecretsReady;
-  }
-  return false;
-}
-
 interface StepProgressArgs {
   hasWritePermission: boolean;
+  imageResolved: boolean;
   isPendingResourceClass: boolean;
   isRemotePoolCheckUnsettled: boolean;
   options: StartSessionOptionsV2;
@@ -323,6 +326,8 @@ interface StepProgressArgs {
   resourceClassDiskValid: boolean;
   sessionSecretSlotsWithSecrets: SessionSecretSlotWithSecret[];
   skippedResourceClassId: number | null;
+  skippedStepIds: readonly SessionLaunchStepId[];
+  sshReady: boolean;
 }
 
 function resourceClassWizardStep(

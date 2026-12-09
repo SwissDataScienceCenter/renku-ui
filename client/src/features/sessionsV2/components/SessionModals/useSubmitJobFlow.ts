@@ -16,9 +16,10 @@
  * limitations under the License.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Project } from "~/features/projectsV2/api/projectV2.api";
+import { useGetNamespacesByNamespaceProjectsAndSlugQuery } from "~/features/projectsV2/api/projectV2.enhanced-api";
 import useFrozenValue from "~/utils/customHooks/useFrozenValue.hook";
 import type { SessionLauncher } from "../../api/sessionLaunchersV2.api";
 import { usePostSessionsMutation } from "../../api/sessionsV2.api";
@@ -27,7 +28,10 @@ import {
   type CredentialSaveResult,
 } from "../../SaveCloudStorageCredentials";
 import { buildJobSessionPostRequest } from "../../session.utils";
-import { buildSharedPrerequisiteSteps } from "../../sessionLaunchWizard.utils";
+import {
+  buildSharedPrerequisiteSteps,
+  mergeConnectorServerFields,
+} from "../../sessionLaunchWizard.utils";
 import type { SessionStartDataConnectorConfiguration } from "../../startSessionOptionsV2.types";
 import useSessionLaunchPrerequisites from "../../useSessionLaunchPrerequisites.hook";
 import {
@@ -45,9 +49,16 @@ export default function useSubmitJobFlow({
   launcher,
   project,
 }: UseSubmitJobFlowArgs) {
+  const { currentData: refreshedProject } =
+    useGetNamespacesByNamespaceProjectsAndSlugQuery(
+      { namespace: project.namespace, slug: project.slug },
+      { refetchOnFocus: true },
+    );
+  const currentProject = refreshedProject ?? project;
   const prerequisites = useSessionLaunchPrerequisites({
     launcherId: launcher.id,
-    project,
+    project: currentProject,
+    refetchOnFocus: true,
   });
   const [postSession, postSessionResult] = usePostSessionsMutation();
   const { reset: resetPostSession } = postSessionResult;
@@ -61,21 +72,37 @@ export default function useSubmitJobFlow({
   );
   const [credentialSaveError, setCredentialSaveError] =
     useState<CredentialSaveResult["error"]>(undefined);
+  const [dataConnectorConfigs, setDataConnectorConfigs] = useState<
+    SessionStartDataConnectorConfiguration[] | null
+  >(null);
 
   const settled =
     !prerequisites.isInitialLoading &&
     (prerequisites.isLauncherResourcesError ||
       prerequisites.isReadyDataConnectorConfigs);
 
-  const [dataConnectorConfigs, setDataConnectorConfigs] = useFrozenValue(
+  const incomingConnectorConfigs =
     settled && prerequisites.dataConnectorConfigs != null
       ? prerequisites.dataConnectorConfigs
-      : null,
-    (configs) => configs,
-  );
+      : null;
+  const nextConnectorConfigs = useMemo(() => {
+    if (dataConnectorConfigs == null) {
+      return incomingConnectorConfigs;
+    }
+    if (incomingConnectorConfigs == null) {
+      return dataConnectorConfigs;
+    }
+    return mergeConnectorServerFields(
+      dataConnectorConfigs,
+      incomingConnectorConfigs,
+    );
+  }, [dataConnectorConfigs, incomingConnectorConfigs]);
+  if (nextConnectorConfigs !== dataConnectorConfigs) {
+    setDataConnectorConfigs(nextConnectorConfigs);
+  }
   const [snapshot] = useFrozenValue(
     jobSubmitSnapshotInput({
-      dataConnectors: dataConnectorConfigs ?? undefined,
+      dataConnectors: nextConnectorConfigs ?? dataConnectorConfigs ?? undefined,
       hasWritePermission: prerequisites.hasWritePermission,
       launcherResourcesError: prerequisites.launcherResourcesError,
       repositories: prerequisites.repositories,
@@ -87,7 +114,7 @@ export default function useSubmitJobFlow({
     (input) => ({ steps: buildSharedPrerequisiteSteps(input) }),
   );
 
-  const configs = dataConnectorConfigs ?? prerequisites.dataConnectorConfigs;
+  const configs = nextConnectorConfigs ?? prerequisites.dataConnectorConfigs;
   const saveCredentials = jobCredentialsReadyToSave(configs);
   const showSaveCredentials = submitRequested && saveCredentials;
 
