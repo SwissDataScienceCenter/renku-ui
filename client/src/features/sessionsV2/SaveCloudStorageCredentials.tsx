@@ -83,7 +83,7 @@ export function CredentialSaveFailure({
         </p>
       </WarnAlert>
       {error != null && (
-        <RtkOrDataServicesError dismissible={false} error={error as never} />
+        <RtkOrDataServicesError dismissible={false} error={error} />
       )}
     </div>
   );
@@ -263,10 +263,7 @@ export default function SaveCloudStorageCredentials({
       )}
     >
       {failedError != null && (
-        <RtkOrDataServicesError
-          dismissible={false}
-          error={failedError as never}
-        />
+        <RtkOrDataServicesError dismissible={false} error={failedError} />
       )}
       <ProgressStepsIndicator
         description="Saving credentials..."

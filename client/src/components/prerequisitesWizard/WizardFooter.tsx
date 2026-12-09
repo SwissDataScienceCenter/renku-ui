@@ -86,7 +86,7 @@ export default function WizardFooter({
             getStepPendingCount(currentStep) > 0 ? "outline-primary" : "primary"
           }
           data-cy="prerequisites-wizard-continue"
-          disabled={isSubmitting}
+          disabled={isSubmitting || currentStep.isContinueDisabled}
           onClick={onContinue}
         >
           {getContinueLabel(currentStep, nextStep)}

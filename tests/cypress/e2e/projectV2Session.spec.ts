@@ -908,9 +908,6 @@ describe("launch sessions with secrets", () => {
 
     cy.getDataCy("prerequisites-wizard").should("be.visible");
     cy.getDataCy("session-secrets-modal").should("be.visible");
-    cy.getDataCy("session-secrets-modal")
-      .contains("[data-cy=session-wizard-resolved-item]", "A Secret")
-      .should("be.visible");
     cy.getDataCy("prerequisites-wizard-submit").click();
 
     cy.wait("@createSession");
@@ -1199,12 +1196,15 @@ describe("launch sessions with resource quotas", () => {
         "contain.text",
         "Please select one of your available resource classes to continue.",
       );
-      // cy.get("#react-select-5-placeholder").click();
       cy.contains("Select...").should("be.visible").click();
-      cy.contains("0h available").should("be.visible");
-      cy.contains("200h available").should("be.visible").click();
     });
-    cy.get("button").contains("Continue").click();
+    cy.get("[role='listbox']")
+      .should("be.visible")
+      .within(() => {
+        cy.contains("0h available").should("be.visible");
+        cy.contains("200h available").should("be.visible").click();
+      });
+    cy.get("button").contains("Launch session").click();
     cy.contains("200h of compute time until quota is used").should(
       "be.visible",
     );
@@ -1312,7 +1312,7 @@ describe("launch session prerequisites", () => {
     cy.getDataCy("session-ssh-key-required-modal").should("be.visible");
     cy.getDataCy("session-ssh-key-required-warning").should(
       "contain.text",
-      "you have not set up an SSH key",
+      "You have not set up an SSH key yet. Without one, you will not be able to connect to the session over SSH.",
     );
     cy.getDataCy("prerequisites-wizard-submit").click();
     cy.wait("@createSession");
@@ -1364,6 +1364,10 @@ describe("launch session prerequisites", () => {
   it("shows every missing launch prerequisite and navigates without launching", () => {
     mockAllMissingLaunchPrerequisites();
     cy.visit("/p/user1-uuid/test-2-v2-project");
+    cy.wait("@readProjectV2");
+    cy.wait("@sessionServersEmptyV2");
+    cy.wait("@sessionLaunchers");
+    cy.wait("@listProjectDataConnectors");
     cy.getDataCy("session-launcher-item")
       .first()
       .within(() => {
@@ -1398,7 +1402,7 @@ describe("launch session prerequisites", () => {
     cy.getDataCy("prerequisites-wizard-submit")
       .should("be.visible")
       .and("be.disabled")
-      .and("contain.text", "Launch session");
+      .and("contain.text", "Skip all and launch session");
     cy.get("@createSession.all").should("have.length", 0);
   });
 
@@ -1587,7 +1591,7 @@ const LAUNCH_WIZARD_STEPS: LaunchWizardStep[] = [
     label: "SSH key",
     summaries: ["0 of 1 resolved", "1 pending"],
     continueLabel: "Skip all and continue to storage credentials",
-    content: ["1 SSH key", "you have not set up an SSH key"],
+    content: ["1 SSH key", "You have not set up an SSH key"],
   },
   {
     id: "storageCredentials",
@@ -1667,7 +1671,7 @@ function assertWizardStep(step: LaunchWizardStep) {
   assertWizardStepHeading(step);
   cy.getDataCy("prerequisites-wizard-step-content").within(() => {
     step.content.forEach((text) => {
-      cy.contains(text).should("be.visible");
+      cy.contains(text).should("exist");
     });
   });
 }

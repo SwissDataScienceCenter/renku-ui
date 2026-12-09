@@ -1,0 +1,123 @@
+/*!
+ * Copyright 2026 - Swiss Data Science Center (SDSC)
+ * A partnership between École Polytechnique Fédérale de Lausanne (EPFL) and
+ * Eidgenössische Technische Hochschule Zürich (ETHZ).
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import type { ReactNode } from "react";
+
+import type { WizardStep } from "~/components/prerequisitesWizard/prerequisitesWizard.types";
+import type { DataConnectorConfiguration } from "../dataConnectorsV2/components/useDataConnectorConfiguration.hook";
+import type { SessionSecretSlotWithSecret } from "../ProjectPageV2/ProjectPageContent/SessionSecrets/sessionSecrets.types";
+import type { Project } from "../projectsV2/api/projectV2.api";
+import SessionExpiredDataConnectorsModal from "./SessionExpiredDataConnectorsModal";
+import type {
+  SharedPrerequisiteStep,
+  SharedPrerequisiteStepId,
+} from "./sessionLaunchWizard.utils";
+import SessionRepositoriesModal from "./SessionRepositoriesModal";
+import SessionSecretsModal from "./SessionSecretsModal";
+import SessionStorageCredentials from "./SessionStorageCredentials";
+
+const SHARED_PREREQUISITE_STEP_LABELS: Record<
+  SharedPrerequisiteStepId,
+  string
+> = {
+  repositories: "Repositories",
+  expiredDataConnectors: "Expired data connectors",
+  sessionSecrets: "Session secrets",
+  storageCredentials: "Storage credentials",
+};
+
+export function sharedPrerequisiteWizardStep(
+  step: SharedPrerequisiteStep,
+  resolved: number,
+  content: ReactNode,
+): WizardStep {
+  return {
+    id: step.id,
+    kind: "multi",
+    label: SHARED_PREREQUISITE_STEP_LABELS[step.id],
+    resolved,
+    total: step.items.length,
+    content,
+  };
+}
+
+interface SharedPrerequisiteStepContentProps {
+  dataConnectorConfigs: DataConnectorConfiguration[];
+  onCredentialsResolved: (configs: DataConnectorConfiguration[]) => void;
+  onStorageTestingChange: (testing: boolean) => void;
+  project: Project;
+  repositoriesReady: boolean;
+  repositoryWarningIntro?: string;
+  secretRequirement?: string;
+  sessionSecretSlotsWithSecrets: SessionSecretSlotWithSecret[];
+  step: SharedPrerequisiteStep;
+  storageContext?: "job";
+  userSecretsReady: boolean;
+}
+
+export default function SharedPrerequisiteStepContent({
+  dataConnectorConfigs,
+  onCredentialsResolved,
+  onStorageTestingChange,
+  project,
+  repositoriesReady,
+  repositoryWarningIntro,
+  secretRequirement,
+  sessionSecretSlotsWithSecrets,
+  step,
+  storageContext,
+  userSecretsReady,
+}: SharedPrerequisiteStepContentProps) {
+  if (step.id === "repositories") {
+    return (
+      <SessionRepositoriesModal
+        project={project}
+        repositoriesReady={repositoriesReady}
+        visibleItems={step.items}
+        warningIntro={repositoryWarningIntro}
+      />
+    );
+  }
+  if (step.id === "expiredDataConnectors") {
+    return (
+      <SessionExpiredDataConnectorsModal
+        dataConnectors={dataConnectorConfigs}
+        visibleItems={step.items}
+      />
+    );
+  }
+  if (step.id === "sessionSecrets") {
+    return (
+      <SessionSecretsModal
+        project={project}
+        requires={secretRequirement}
+        sessionSecretSlotsWithSecrets={sessionSecretSlotsWithSecrets}
+        userSecretsReady={userSecretsReady}
+        visibleItems={step.items}
+      />
+    );
+  }
+  return (
+    <SessionStorageCredentials
+      context={storageContext}
+      dataConnectorConfigs={dataConnectorConfigs}
+      onCredentialResolved={onCredentialsResolved}
+      onTestingChange={onStorageTestingChange}
+    />
+  );
+}

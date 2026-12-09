@@ -20,27 +20,18 @@ import { useCallback, useState, type ReactNode } from "react";
 
 import PrerequisitesWizard from "~/components/prerequisitesWizard/PrerequisitesWizard";
 import type { WizardStep } from "~/components/prerequisitesWizard/prerequisitesWizard.types";
-import type { DataConnectorConfiguration } from "../../../dataConnectorsV2/components/useDataConnectorConfiguration.hook";
-import type { SessionSecretSlotWithSecret } from "../../../ProjectPageV2/ProjectPageContent/SessionSecrets/sessionSecrets.types";
-import type { Project } from "../../../projectsV2/api/projectV2.api";
-import type { GetRepositoriesApiResponse } from "../../../repositories/api/repositories.api";
+import type { SessionSecretSlotWithSecret } from "~/features/ProjectPageV2/ProjectPageContent/SessionSecrets/sessionSecrets.types";
+import type { Project } from "~/features/projectsV2/api/projectV2.api";
+import type { GetRepositoriesApiResponse } from "~/features/repositories/api/repositories.api";
 import type { SessionLauncher } from "../../api/sessionLaunchersV2.api";
-import SessionExpiredDataConnectorsModal from "../../SessionExpiredDataConnectorsModal";
-import {
-  doesCloudStorageNeedCredentials,
-  isDataConnectorExpired,
-} from "../../sessionLaunchValidation.utils";
 import {
   applyLaunchSkips,
-  countResolvedConnectors,
-  countResolvedRepositories,
-  countResolvedSecrets,
-  type SharedPrerequisiteStep,
+  countResolvedSharedStep,
   type SharedPrerequisiteStepId,
 } from "../../sessionLaunchWizard.utils";
-import SessionRepositoriesModal from "../../SessionRepositoriesModal";
-import SessionSecretsModal from "../../SessionSecretsModal";
-import SessionStorageCredentials from "../../SessionStorageCredentials";
+import SharedPrerequisiteStepContent, {
+  sharedPrerequisiteWizardStep,
+} from "../../SharedPrerequisiteStep";
 import type { SessionStartDataConnectorConfiguration } from "../../startSessionOptionsV2.types";
 import type { JobSubmitSnapshot } from "./jobSubmitWizard.utils";
 import { SubmitJobEnvironmentMeta } from "./SubmitJobEnvironmentSummary";
@@ -51,13 +42,6 @@ import {
 } from "./SubmitJobFormModal";
 import type { SubmitJobFlow } from "./useSubmitJobFlow";
 import type { SubmitJobForm } from "./useSubmitJobForm";
-
-const SHARED_STEP_LABELS: Record<SharedPrerequisiteStepId, string> = {
-  repositories: "Repositories",
-  expiredDataConnectors: "Expired data connectors",
-  sessionSecrets: "Session secrets",
-  storageCredentials: "Storage credentials",
-};
 
 interface JobSubmitWizardProps {
   dataConnectorConfigs: SessionStartDataConnectorConfiguration[];
@@ -132,14 +116,6 @@ export default function JobSubmitWizard({
     storageTesting,
   ]);
 
-  const progress = {
-    dataConnectorConfigs,
-    hasWritePermission,
-    repositories,
-    sessionSecretSlotsWithSecrets,
-    skippedStepIds,
-  };
-
   return (
     <PrerequisitesWizard
       isOpen
@@ -165,21 +141,32 @@ export default function JobSubmitWizard({
             submitJobFlow={submitJobFlow}
           />,
         ),
-        ...snapshot.steps.map((step) =>
-          toPrerequisiteStep(
+        ...snapshot.steps.map((step) => {
+          const skipped = skippedStepIds.includes(step.id);
+          return sharedPrerequisiteWizardStep(
             step,
-            progress,
-            <JobSubmitStepContent
+            countResolvedSharedStep(step, {
+              dataConnectors: dataConnectorConfigs,
+              hasWritePermission,
+              repositories,
+              sessionSecretSlotsWithSecrets,
+              skipped,
+            }),
+            <SharedPrerequisiteStepContent
               dataConnectorConfigs={dataConnectorConfigs}
-              onCredentialsFinished={onDataConnectorsChange}
+              onCredentialsResolved={onDataConnectorsChange}
               onStorageTestingChange={onStorageTestingChange}
               project={project}
+              repositoriesReady={skipped}
+              repositoryWarningIntro="your attention before submitting the job"
+              secretRequirement="a value before submitting the job"
               sessionSecretSlotsWithSecrets={sessionSecretSlotsWithSecrets}
-              skipped={skippedStepIds.includes(step.id)}
               step={step}
+              storageContext="job"
+              userSecretsReady={skipped}
             />,
-          ),
-        ),
+          );
+        }),
       ]}
       submitDisabledReason={reviewSubmitReason(review, storageTesting)}
       submitLabel="Submit job"
@@ -226,117 +213,4 @@ function toReviewStep(isSatisfied: boolean, content: ReactNode): WizardStep {
       "Check how this job will run. You can customize it before submitting.",
     content,
   };
-}
-
-interface StepProgress {
-  dataConnectorConfigs: SessionStartDataConnectorConfiguration[];
-  hasWritePermission: boolean;
-  repositories: GetRepositoriesApiResponse[] | undefined;
-  sessionSecretSlotsWithSecrets: SessionSecretSlotWithSecret[];
-  skippedStepIds: SharedPrerequisiteStepId[];
-}
-
-function toPrerequisiteStep(
-  step: SharedPrerequisiteStep,
-  progress: StepProgress,
-  content: ReactNode,
-): WizardStep {
-  return {
-    id: step.id,
-    kind: "multi",
-    label: SHARED_STEP_LABELS[step.id],
-    resolved: resolvedItemCount(step, progress),
-    total: step.items.length,
-    content,
-  };
-}
-
-function resolvedItemCount(
-  step: SharedPrerequisiteStep,
-  progress: StepProgress,
-) {
-  if (progress.skippedStepIds.includes(step.id)) {
-    return step.items.length;
-  }
-  if (step.id === "repositories") {
-    return countResolvedRepositories(
-      step.items,
-      progress.repositories,
-      progress.hasWritePermission,
-    );
-  }
-  if (step.id === "expiredDataConnectors") {
-    return countResolvedConnectors(
-      step.items,
-      progress.dataConnectorConfigs,
-      isDataConnectorExpired,
-    );
-  }
-  if (step.id === "sessionSecrets") {
-    return countResolvedSecrets(
-      step.items,
-      progress.sessionSecretSlotsWithSecrets,
-    );
-  }
-  return countResolvedConnectors(
-    step.items,
-    progress.dataConnectorConfigs,
-    doesCloudStorageNeedCredentials,
-  );
-}
-
-function JobSubmitStepContent({
-  dataConnectorConfigs,
-  onCredentialsFinished,
-  onStorageTestingChange,
-  project,
-  sessionSecretSlotsWithSecrets,
-  skipped,
-  step,
-}: {
-  dataConnectorConfigs: SessionStartDataConnectorConfiguration[];
-  onCredentialsFinished: (configs: DataConnectorConfiguration[]) => void;
-  onStorageTestingChange: (testing: boolean) => void;
-  project: Project;
-  sessionSecretSlotsWithSecrets: SessionSecretSlotWithSecret[];
-  skipped: boolean;
-  step: SharedPrerequisiteStep;
-}) {
-  if (step.id === "repositories") {
-    return (
-      <SessionRepositoriesModal
-        project={project}
-        repositoriesReady={skipped}
-        visibleItems={step.items}
-        warningIntro="your attention before submitting the job"
-      />
-    );
-  }
-  if (step.id === "expiredDataConnectors") {
-    return (
-      <SessionExpiredDataConnectorsModal
-        dataConnectors={dataConnectorConfigs}
-        visibleItems={step.items}
-      />
-    );
-  }
-  if (step.id === "sessionSecrets") {
-    return (
-      <SessionSecretsModal
-        project={project}
-        requires="a value before submitting the job"
-        sessionSecretSlotsWithSecrets={sessionSecretSlotsWithSecrets}
-        userSecretsReady={skipped}
-        visibleItems={step.items}
-      />
-    );
-  }
-  return (
-    <SessionStorageCredentials
-      context="job"
-      dataConnectorConfigs={dataConnectorConfigs}
-      onCredentialResolved={onCredentialsFinished}
-      onTestingChange={onStorageTestingChange}
-    />
-  );
 }

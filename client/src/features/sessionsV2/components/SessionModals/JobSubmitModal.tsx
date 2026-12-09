@@ -19,6 +19,7 @@
 import { useEffect, useRef } from "react";
 import { Button, Modal, ModalBody, ModalFooter, ModalHeader } from "reactstrap";
 
+import RtkOrDataServicesError from "~/components/errors/RtkOrDataServicesError";
 import { Loader } from "~/components/Loader";
 import useRenkuToast from "~/components/toast/useRenkuToast";
 import type { Project } from "~/features/projectsV2/api/projectV2.api";
@@ -103,6 +104,37 @@ function JobSubmitModalOpen({
             title={`Submitting job ${launcher.name}`}
           />
         </ModalBody>
+      </Modal>
+    );
+  }
+
+  if (submitJobFlow.repositoriesError != null) {
+    return (
+      <Modal
+        backdrop="static"
+        centered
+        data-cy="submit-job-modal"
+        isOpen
+        toggle={toggle}
+      >
+        <ModalHeader tag="h2" toggle={toggle}>
+          Review and submit job
+        </ModalHeader>
+        <ModalBody data-cy="submit-job-repositories-error">
+          <p>
+            An error occurred while checking the project repositories. You can
+            try to reload the page.
+          </p>
+          <RtkOrDataServicesError
+            dismissible={false}
+            error={submitJobFlow.repositoriesError}
+          />
+        </ModalBody>
+        <ModalFooter>
+          <Button color="outline-primary" onClick={toggle}>
+            Cancel
+          </Button>
+        </ModalFooter>
       </Modal>
     );
   }

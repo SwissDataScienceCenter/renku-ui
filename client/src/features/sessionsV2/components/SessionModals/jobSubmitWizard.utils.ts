@@ -16,14 +16,13 @@
  * limitations under the License.
  */
 
-import type { SessionSecretSlotWithSecret } from "../../../ProjectPageV2/ProjectPageContent/SessionSecrets/sessionSecrets.types";
-import type { GetRepositoriesApiResponse } from "../../../repositories/api/repositories.api";
+import type { SessionSecretSlotWithSecret } from "~/features/ProjectPageV2/ProjectPageContent/SessionSecrets/sessionSecrets.types";
+import type { GetRepositoriesApiResponse } from "~/features/repositories/api/repositories.api";
 import {
   dataConnectorsNeedCredentials,
   dataConnectorsShouldSaveCredentials,
 } from "../../sessionLaunchValidation.utils";
 import {
-  buildSharedPrerequisiteSteps,
   sharedPrerequisiteStepItems,
   type SharedPrerequisiteStep,
   type SharedPrerequisiteStepsInput,
@@ -39,17 +38,12 @@ export interface JobSubmitSnapshotSource {
   hasWritePermission: boolean;
   launcherResourcesError: unknown;
   repositories: GetRepositoriesApiResponse[] | undefined;
+  repositoriesError: unknown;
   sessionSecretSlotsWithSecrets:
     | SessionSecretSlotWithSecret[]
     | null
     | undefined;
   settled: boolean;
-}
-
-export function buildJobSubmitSnapshot(
-  input: SharedPrerequisiteStepsInput,
-): JobSubmitSnapshot {
-  return { steps: buildSharedPrerequisiteSteps(input) };
 }
 
 export function jobSubmitSnapshotInput(
@@ -58,7 +52,8 @@ export function jobSubmitSnapshotInput(
   if (
     !source.settled ||
     source.dataConnectors == null ||
-    source.launcherResourcesError != null
+    source.launcherResourcesError != null ||
+    source.repositoriesError != null
   ) {
     return null;
   }

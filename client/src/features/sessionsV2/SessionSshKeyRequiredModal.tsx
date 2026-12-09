@@ -16,6 +16,7 @@
  * limitations under the License.
  */
 
+import cx from "classnames";
 import { FiletypeKey } from "react-bootstrap-icons"; // eslint-disable-line spellcheck/spell-checker
 import { Link } from "react-router";
 import { Button } from "reactstrap";
@@ -31,7 +32,7 @@ export default function SessionSshKeyRequiredModal() {
         yet. Without one, you will not be able to connect to the session over
         SSH.
       </p>
-      <div className="d-flex justify-content-end mt-3">
+      <div className={cx("d-flex", "justify-content-end", "mt-3")}>
         <Button
           color="primary"
           data-cy="session-ssh-key-required-setup"

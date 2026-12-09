@@ -27,10 +27,10 @@ import {
   type CredentialSaveResult,
 } from "../../SaveCloudStorageCredentials";
 import { buildJobSessionPostRequest } from "../../session.utils";
+import { buildSharedPrerequisiteSteps } from "../../sessionLaunchWizard.utils";
 import type { SessionStartDataConnectorConfiguration } from "../../startSessionOptionsV2.types";
 import useSessionLaunchPrerequisites from "../../useSessionLaunchPrerequisites.hook";
 import {
-  buildJobSubmitSnapshot,
   jobCredentialsReadyToSave,
   jobSubmitSnapshotInput,
 } from "./jobSubmitWizard.utils";
@@ -79,11 +79,12 @@ export default function useSubmitJobFlow({
       hasWritePermission: prerequisites.hasWritePermission,
       launcherResourcesError: prerequisites.launcherResourcesError,
       repositories: prerequisites.repositories,
+      repositoriesError: prerequisites.repositoriesError,
       sessionSecretSlotsWithSecrets:
         prerequisites.sessionSecretSlotsWithSecrets,
       settled,
     }),
-    buildJobSubmitSnapshot,
+    (input) => ({ steps: buildSharedPrerequisiteSteps(input) }),
   );
 
   const configs = dataConnectorConfigs ?? prerequisites.dataConnectorConfigs;
@@ -217,6 +218,7 @@ export default function useSubmitJobFlow({
     permissionsError: prerequisites.permissionsError,
     postSessionResult,
     repositories: prerequisites.repositories,
+    repositoriesError: prerequisites.repositoriesError,
     requestSubmit,
     submissionId: pendingSubmit?.submissionId,
     sessionSecretSlotsWithSecrets: prerequisites.sessionSecretSlotsWithSecrets,

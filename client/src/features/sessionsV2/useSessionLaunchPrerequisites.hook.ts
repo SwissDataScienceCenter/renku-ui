@@ -141,8 +141,14 @@ export default function useSessionLaunchPrerequisites({
   const { dataConnectorConfigs, isReadyDataConnectorConfigs } =
     useDataConnectorConfiguration({ dataConnectors });
 
-  const { data: repositories, isFetching: isFetchingRepositories } =
-    useGetRepositoriesQuery(repositoryUrls ? repositoryUrls : skipToken);
+  const {
+    data: repositories,
+    error: repositoriesQueryError,
+    isError: isRepositoriesError,
+    isFetching: isFetchingRepositories,
+  } = useGetRepositoriesQuery(repositoryUrls ? repositoryUrls : skipToken);
+  const repositoriesError: FetchBaseQueryError | SerializedError | undefined =
+    isRepositoriesError ? repositoriesQueryError : undefined;
 
   const projectPermissions = useProjectPermissions({ projectId });
 
@@ -176,7 +182,9 @@ export default function useSessionLaunchPrerequisites({
     (launcherSecrets == null && !isLauncherSecretsError) ||
     dataConnectorLinks == null ||
     (includedDataConnectorIds != null && dataConnectorsMap == null) ||
-    (repositoryUrls.length > 0 && repositories == null) ||
+    (repositoryUrls.length > 0 &&
+      repositories == null &&
+      !isRepositoriesError) ||
     (sessionSecretSlotsWithSecrets == null && !isLauncherSecretsError);
 
   const hasWritePermission =
@@ -233,6 +241,7 @@ export default function useSessionLaunchPrerequisites({
     needsCredentials,
     permissionsError: projectPermissions.permissionsError,
     repositories,
+    repositoriesError,
     repositoriesNeedAttention: repositoriesNeedAttentionFlag,
     secretsNeedAttention: secretsNeedAttentionFlag,
     sessionSecretSlotsWithSecrets,

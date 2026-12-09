@@ -270,6 +270,51 @@ export function countResolvedSecrets(
   ).length;
 }
 
+export interface SharedStepProgress {
+  dataConnectors: SessionStartDataConnectorConfiguration[] | undefined;
+  hasWritePermission: boolean;
+  repositories: GetRepositoriesApiResponse[] | undefined;
+  sessionSecretSlotsWithSecrets:
+    | SessionSecretSlotWithSecret[]
+    | null
+    | undefined;
+  skipped: boolean;
+}
+
+export function countResolvedSharedStep(
+  step: SharedPrerequisiteStep,
+  progress: SharedStepProgress,
+): number {
+  if (progress.skipped) {
+    return step.items.length;
+  }
+  if (step.id === "repositories") {
+    return countResolvedRepositories(
+      step.items,
+      progress.repositories,
+      progress.hasWritePermission,
+    );
+  }
+  if (step.id === "expiredDataConnectors") {
+    return countResolvedConnectors(
+      step.items,
+      progress.dataConnectors,
+      isDataConnectorExpired,
+    );
+  }
+  if (step.id === "sessionSecrets") {
+    return countResolvedSecrets(
+      step.items,
+      progress.sessionSecretSlotsWithSecrets,
+    );
+  }
+  return countResolvedConnectors(
+    step.items,
+    progress.dataConnectors,
+    doesCloudStorageNeedCredentials,
+  );
+}
+
 export interface ResourceClassStepProgressInput {
   diskValid: boolean;
   hasResourceClass: boolean;

@@ -24,6 +24,7 @@ interface WizardStepBase {
   id: string;
   label: string;
   isRequired?: boolean; // Blocks submit and skip-all until the step is complete.
+  isContinueDisabled?: boolean;
   description?: ReactNode;
   content: ReactNode;
 }

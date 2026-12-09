@@ -25,6 +25,7 @@ import {
   useParams,
   useSearchParams,
 } from "react-router";
+import { Button } from "reactstrap";
 
 import RtkOrDataServicesError from "../../components/errors/RtkOrDataServicesError";
 import PageLoader from "../../components/PageLoader";
@@ -71,6 +72,7 @@ import {
   buildSessionLaunchSnapshot,
   sessionLaunchSnapshotInput,
 } from "./sessionLaunchWizard.utils";
+import { resolveLaunchScreen } from "./sessionStartFlow.utils";
 import startSessionOptionsV2Slice from "./startSessionOptionsV2.slice";
 import type {
   SessionStartDataConnectorConfiguration,
@@ -130,6 +132,46 @@ function SaveCloudStorage({
       onComplete={onComplete}
       title={`Launching session ${launcher.name}`}
     />
+  );
+}
+
+function CredentialSaveRecovery({
+  error,
+  onCancel,
+  onRetry,
+}: {
+  error: CredentialSaveError;
+  onCancel: () => void;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="mt-3" data-cy="credential-save-recovery">
+      <CredentialSaveFailure error={error} />
+      <div
+        className={cx(
+          "d-flex",
+          "flex-wrap",
+          "gap-2",
+          "justify-content-center",
+          "mt-3",
+        )}
+      >
+        <Button
+          color="outline-primary"
+          data-cy="credential-save-cancel"
+          onClick={onCancel}
+        >
+          Cancel
+        </Button>
+        <Button
+          color="primary"
+          data-cy="credential-save-retry"
+          onClick={onRetry}
+        >
+          Try again
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -280,8 +322,8 @@ function StartSessionFromLauncher({
   const hasCustomQuery = !!+(
     searchParams.get(CUSTOM_LAUNCH_SEARCH_PARAM) ?? ""
   );
+  const [saveScreenHeld, setSaveScreenHeld] = useState(false);
   const [sessionStarted, setSessionStarted] = useState(false);
-  const [showSaveCredentials, setShowSaveCredentials] = useState(false);
   const [launchRequested, setLaunchRequested] = useState(false);
   const [credentialSaveError, setCredentialSaveError] = useState<
     CredentialSaveError | undefined
@@ -373,6 +415,30 @@ function StartSessionFromLauncher({
     buildSessionLaunchSnapshot,
   );
   const wizardOpen = (snapshot?.steps.length ?? 0) > 0 && !launchRequested;
+  const launchScreen = resolveLaunchScreen({
+    allDataFetched: Boolean(allDataFetched),
+    dataConnectorsPresent: startSessionOptionsV2.dataConnectors != null,
+    launchBlocked:
+      credentialSaveError != null || snapshot == null || wizardOpen,
+    launcherResourcesError: launcherResourcesError != null,
+    needsCredentials,
+    prerequisitesReady:
+      startSessionOptionsV2.dataConnectorsExpirationReady &&
+      startSessionOptionsV2.imageReady &&
+      startSessionOptionsV2.remotePoolReady &&
+      startSessionOptionsV2.repositoriesReady &&
+      startSessionOptionsV2.sshKeysReady &&
+      startSessionOptionsV2.userSecretsReady,
+    saveScreenHeld,
+    shouldSaveCredentials,
+  });
+  if (launchScreen.saveScreenHeld !== saveScreenHeld) {
+    setSaveScreenHeld(launchScreen.saveScreenHeld);
+  }
+  if (!sessionStarted && launchScreen.canStartSession) {
+    setSessionStarted(true);
+  }
+  const showSaveCredentials = launchScreen.showSaveCredentials;
 
   // set favicon during session launch
   useEffect(() => {
@@ -388,68 +454,10 @@ function StartSessionFromLauncher({
   const onCredentialSaveFailed = useCallback((error: CredentialSaveError) => {
     setCredentialSaveError(error);
     setLaunchRequested(false);
-    setShowSaveCredentials(false);
   }, []);
-
-  useEffect(() => {
-    if (credentialSaveError != null || snapshot == null || wizardOpen) {
-      // TODO: fix react-hooks/set-state-in-effect
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setShowSaveCredentials(false);
-      return;
-    }
-    // Handle all data fetched and no credentials needed
-    if (
-      allDataFetched &&
-      !needsCredentials &&
-      startSessionOptionsV2.dataConnectors &&
-      shouldSaveCredentials
-    ) {
-      setShowSaveCredentials(true);
-    } else if (!shouldSaveCredentials) {
-      // A secrets refetch sets allDataFetched to false. Hiding the save screen
-      // then would unmount it before a failed patch can be reported.
-      // TODO: fix react-hooks/set-state-in-effect
-
-      setShowSaveCredentials(false);
-    }
-
-    if (
-      launcherResourcesError == null &&
-      allDataFetched &&
-      !needsCredentials &&
-      !shouldSaveCredentials &&
-      startSessionOptionsV2.dataConnectors &&
-      startSessionOptionsV2.dataConnectorsExpirationReady &&
-      startSessionOptionsV2.imageReady &&
-      startSessionOptionsV2.remotePoolReady &&
-      startSessionOptionsV2.repositoriesReady &&
-      startSessionOptionsV2.sshKeysReady &&
-      startSessionOptionsV2.userSecretsReady &&
-      !showSaveCredentials &&
-      !sessionStarted
-    ) {
-      setSessionStarted(true);
-    }
-  }, [
-    allDataFetched,
-    launcherResourcesError,
-    needsCredentials,
-    sessionStarted,
-    showSaveCredentials,
-    shouldSaveCredentials,
-    startSessionOptionsV2.dataConnectors,
-    startSessionOptionsV2.dataConnectorsExpirationReady,
-    startSessionOptionsV2.imageReady,
-    startSessionOptionsV2.remotePoolReady,
-    startSessionOptionsV2.repositoriesReady,
-    startSessionOptionsV2.sshKeysReady,
-    startSessionOptionsV2.userSecretsReady,
-    credentialSaveError,
-    launchRequested,
-    snapshot,
-    wizardOpen,
-  ]);
+  const retryCredentialSave = useCallback(() => {
+    setCredentialSaveError(undefined);
+  }, []);
 
   const { data: resourcePools } = useGetResourcePoolsQuery({});
   const resourceClass = resourcePools
@@ -478,19 +486,6 @@ function StartSessionFromLauncher({
       />
     );
 
-  if (credentialSaveError != null && !wizardOpen) {
-    return (
-      <div
-        className={cx(
-          progressBoxStyles.progressBoxSmall,
-          progressBoxStyles.progressBoxSmallSteps,
-        )}
-      >
-        <CredentialSaveFailure error={credentialSaveError} />
-      </div>
-    );
-  }
-
   if (sessionStarted && credentialSaveError == null)
     return <SessionStarting launcher={launcher} project={project} />;
 
@@ -515,6 +510,13 @@ function StartSessionFromLauncher({
           )
         }
       />
+      {credentialSaveError != null && !wizardOpen && (
+        <CredentialSaveRecovery
+          error={credentialSaveError}
+          onCancel={() => navigate(projectUrl)}
+          onRetry={retryCredentialSave}
+        />
+      )}
       {wizardOpen && snapshot != null && (
         <SessionLaunchWizard
           hasWritePermission={hasWritePermission}
@@ -566,7 +568,10 @@ export default function SessionStartPage() {
   } = useGetProjectSessionLaunchersQuery(projectId ? { projectId } : skipToken);
 
   const isLoading = isLoadingProject || isLoadingLaunchers;
-  const error = projectError ?? launchersError;
+  // A failed refresh keeps the last launcher list. Treating that error as
+  // fatal would unmount the wizard and drop the frozen steps.
+  const error =
+    projectError ?? (launchers == null ? launchersError : undefined);
 
   const launcher = useMemo(
     () => launchers?.find(({ id }) => id === launcherId),
@@ -596,5 +601,11 @@ export default function SessionStartPage() {
     return <PageLoader />;
   }
 
-  return <StartSessionFromLauncher launcher={launcher} project={project} />;
+  return (
+    <StartSessionFromLauncher
+      key={launcher.id}
+      launcher={launcher}
+      project={project}
+    />
+  );
 }

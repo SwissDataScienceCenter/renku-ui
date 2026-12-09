@@ -30,39 +30,29 @@ import type { ResourceClassWithId } from "./api/computeResources.api";
 import type { SessionLauncher } from "./api/sessionLaunchersV2.api";
 import { SelectResourceClassModal } from "./components/SessionModals/SelectResourceClass";
 import { buildLauncherPageUrl } from "./session.utils";
-import SessionExpiredDataConnectorsModal from "./SessionExpiredDataConnectorsModal";
 import SessionImageModal from "./SessionImageModal";
 import {
-  doesCloudStorageNeedCredentials,
-  isDataConnectorExpired,
-} from "./sessionLaunchValidation.utils";
-import {
   applyLaunchSkips,
-  countResolvedConnectors,
-  countResolvedRepositories,
-  countResolvedSecrets,
+  countResolvedSharedStep,
   getResourceClassStepProgress,
   type SessionLaunchSnapshot,
   type SessionLaunchSnapshotStep,
   type SessionLaunchStepId,
+  type SharedPrerequisiteStepId,
 } from "./sessionLaunchWizard.utils";
-import SessionRepositoriesModal from "./SessionRepositoriesModal";
-import SessionSecretsModal from "./SessionSecretsModal";
 import SessionSshKeyRequiredModal from "./SessionSshKeyRequiredModal";
-import SessionStorageCredentials from "./SessionStorageCredentials";
 import type { ImageToCheck } from "./sessionsV2.types";
+import SharedPrerequisiteStepContent, {
+  sharedPrerequisiteWizardStep,
+} from "./SharedPrerequisiteStep";
 import startSessionOptionsV2Slice from "./startSessionOptionsV2.slice";
 import type { StartSessionOptionsV2 } from "./startSessionOptionsV2.types";
 
-const STEP_LABELS: Record<SessionLaunchStepId, string> = {
+const LAUNCH_ONLY_STEP_LABELS = {
   resourceClass: "Resource class",
   image: "Environment image",
-  repositories: "Repositories",
-  expiredDataConnectors: "Expired data connectors",
-  sessionSecrets: "Session secrets",
   sshKey: "SSH key",
-  storageCredentials: "Storage credentials",
-};
+} as const;
 
 interface SessionLaunchWizardProps {
   hasWritePermission: boolean;
@@ -271,18 +261,56 @@ function toWizardStep(
   progress: StepProgressArgs,
   content: ReactNode,
 ): WizardStep {
-  const label = STEP_LABELS[step.id];
   if (step.id === "resourceClass") {
-    return resourceClassWizardStep(step, progress, content, label);
+    return resourceClassWizardStep(
+      step,
+      progress,
+      content,
+      LAUNCH_ONLY_STEP_LABELS.resourceClass,
+    );
   }
-  return {
-    id: step.id,
-    kind: "multi",
-    label,
-    resolved: resolvedItemCount(step, progress),
-    total: step.items.length,
+  if (step.id === "image" || step.id === "sshKey") {
+    const ready =
+      step.id === "image"
+        ? progress.options.imageReady
+        : progress.options.sshKeysReady;
+    return {
+      id: step.id,
+      kind: "multi",
+      label: LAUNCH_ONLY_STEP_LABELS[step.id],
+      resolved: ready ? step.items.length : 0,
+      total: step.items.length,
+      content,
+    };
+  }
+  const sharedStep = { id: step.id, items: step.items };
+  return sharedPrerequisiteWizardStep(
+    sharedStep,
+    countResolvedSharedStep(sharedStep, {
+      dataConnectors: progress.options.dataConnectors,
+      hasWritePermission: progress.hasWritePermission,
+      repositories: progress.repositories,
+      sessionSecretSlotsWithSecrets: progress.sessionSecretSlotsWithSecrets,
+      skipped: sharedStepWasSkipped(step.id, progress.options),
+    }),
     content,
-  };
+  );
+}
+
+function sharedStepWasSkipped(
+  stepId: SharedPrerequisiteStepId,
+  options: StartSessionOptionsV2,
+): boolean {
+  if (stepId === "repositories") {
+    return options.repositoriesReady;
+  }
+  if (stepId === "expiredDataConnectors") {
+    return options.dataConnectorsExpirationReady;
+  }
+  if (stepId === "sessionSecrets") {
+    return options.userSecretsReady;
+  }
+  return false;
 }
 
 interface StepProgressArgs {
@@ -321,6 +349,7 @@ function resourceClassWizardStep(
       label,
       isRequired: true,
       isSatisfied: false,
+      isContinueDisabled: true,
       pendingText: "Checking",
       content,
     };
@@ -344,51 +373,6 @@ function resourceClassWizardStep(
     isSatisfied: stepProgress.state === "done",
     content,
   };
-}
-
-function resolvedItemCount(
-  step: SessionLaunchSnapshotStep,
-  {
-    hasWritePermission,
-    options,
-    repositories,
-    sessionSecretSlotsWithSecrets,
-  }: StepProgressArgs,
-): number {
-  if (step.id === "repositories") {
-    if (options.repositoriesReady) return step.items.length;
-    return countResolvedRepositories(
-      step.items,
-      repositories,
-      hasWritePermission,
-    );
-  }
-  if (step.id === "expiredDataConnectors") {
-    if (options.dataConnectorsExpirationReady) return step.items.length;
-    return countResolvedConnectors(
-      step.items,
-      options.dataConnectors,
-      isDataConnectorExpired,
-    );
-  }
-  if (step.id === "sessionSecrets") {
-    if (options.userSecretsReady) return step.items.length;
-    return countResolvedSecrets(step.items, sessionSecretSlotsWithSecrets);
-  }
-  if (step.id === "image") {
-    return options.imageReady ? step.items.length : 0;
-  }
-  if (step.id === "sshKey") {
-    return options.sshKeysReady ? step.items.length : 0;
-  }
-  if (step.id !== "storageCredentials") {
-    return 0;
-  }
-  return countResolvedConnectors(
-    step.items,
-    options.dataConnectors,
-    doesCloudStorageNeedCredentials,
-  );
 }
 
 function SessionLaunchStepContent({
@@ -441,41 +425,19 @@ function SessionLaunchStepContent({
   if (step.id === "image") {
     return <SessionImageModal launcher={launcher} />;
   }
-  if (step.id === "repositories") {
-    return (
-      <SessionRepositoriesModal
-        project={project}
-        repositoriesReady={options.repositoriesReady}
-        visibleItems={step.items}
-      />
-    );
-  }
-  if (step.id === "expiredDataConnectors") {
-    return (
-      <SessionExpiredDataConnectorsModal
-        dataConnectors={dataConnectors}
-        visibleItems={step.items}
-      />
-    );
-  }
-  if (step.id === "sessionSecrets") {
-    return (
-      <SessionSecretsModal
-        project={project}
-        sessionSecretSlotsWithSecrets={sessionSecretSlotsWithSecrets}
-        userSecretsReady={options.userSecretsReady}
-        visibleItems={step.items}
-      />
-    );
-  }
   if (step.id === "sshKey") {
     return <SessionSshKeyRequiredModal />;
   }
   return (
-    <SessionStorageCredentials
+    <SharedPrerequisiteStepContent
       dataConnectorConfigs={dataConnectors}
-      onCredentialResolved={onCredentialsResolved}
-      onTestingChange={onStorageTestingChange}
+      onCredentialsResolved={onCredentialsResolved}
+      onStorageTestingChange={onStorageTestingChange}
+      project={project}
+      repositoriesReady={options.repositoriesReady}
+      sessionSecretSlotsWithSecrets={sessionSecretSlotsWithSecrets}
+      step={{ id: step.id, items: step.items }}
+      userSecretsReady={options.userSecretsReady}
     />
   );
 }

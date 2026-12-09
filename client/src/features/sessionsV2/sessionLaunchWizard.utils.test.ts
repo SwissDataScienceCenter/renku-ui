@@ -28,6 +28,7 @@ import {
   countResolvedConnectors,
   countResolvedRepositories,
   countResolvedSecrets,
+  countResolvedSharedStep,
   getResourceClassStepProgress,
   sessionLaunchSnapshotInput,
   withCredentialsSkipped,
@@ -287,6 +288,46 @@ describe("resolved prerequisite counts", () => {
           secretSlot: { id: "ready", name: "Ready" },
         } as SessionSecretSlotWithSecret,
       ]),
+    ).toBe(1);
+  });
+});
+
+describe("countResolvedSharedStep", () => {
+  const progress = {
+    dataConnectors: [
+      connector({ id: "missing", sensitiveFieldValues: { token: "" } }),
+      connector({ id: "ready", sensitiveFieldValues: { token: "saved" } }),
+    ],
+    hasWritePermission: true,
+    repositories: [] as GetRepositoriesApiResponse[],
+    sessionSecretSlotsWithSecrets: [],
+    skipped: false,
+  };
+
+  it("counts a skipped step as resolved", () => {
+    expect(
+      countResolvedSharedStep(
+        {
+          id: "repositories",
+          items: [{ id: "https://example/repo.git", label: "repo" }],
+        },
+        { ...progress, skipped: true },
+      ),
+    ).toBe(1);
+  });
+
+  it("counts storage credentials that no longer need attention", () => {
+    expect(
+      countResolvedSharedStep(
+        {
+          id: "storageCredentials",
+          items: [
+            { id: "missing", label: "Missing" },
+            { id: "ready", label: "Ready" },
+          ],
+        },
+        progress,
+      ),
     ).toBe(1);
   });
 });

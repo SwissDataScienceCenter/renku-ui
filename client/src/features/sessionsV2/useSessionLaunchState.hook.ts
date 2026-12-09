@@ -24,7 +24,10 @@ import useAppDispatch from "~/utils/customHooks/useAppDispatch.hook";
 import useAppSelector from "~/utils/customHooks/useAppSelector.hook";
 import type { Project } from "../projectsV2/api/projectV2.api";
 import { useGetResourcePoolsQuery } from "./api/computeResources.api";
-import type { SessionLauncher } from "./api/sessionLaunchersV2.api";
+import {
+  useGetProjectsByProjectIdSessionLaunchersQuery,
+  type SessionLauncher,
+} from "./api/sessionLaunchersV2.api";
 import { useGetSessionsImagesQuery } from "./api/sessionsV2.api";
 import { DEFAULT_URL } from "./session.constants";
 import {
@@ -45,6 +48,8 @@ import useRemotePoolIntegration from "./useRemotePoolIntegration.hook";
 import useResourcePoolByClassId from "./useResourcePoolByClassId.hook";
 import useSessionLaunchPrerequisites from "./useSessionLaunchPrerequisites.hook";
 import useSessionResourceClass from "./useSessionResourceClass.hook";
+
+const PROJECT_LAUNCHERS_POLL_INTERVAL_MS = 1_000;
 
 interface StartSessionFromLauncherProps {
   launcher: SessionLauncher;
@@ -138,6 +143,20 @@ export default function useSessionLauncherState({
           )
         : [],
     [isRemotePool, launcher.env_variables, searchParams, selectedResourcePool],
+  );
+  // The start page already subscribes to this query and freezes the wizard
+  // steps. Polling updates that cache, so variables saved in another tab
+  // refresh the existing resource-class step: the warning clears and the
+  // step is marked done. Polling continues in the background, and focusing
+  // this tab loads the launcher list again immediately.
+  useGetProjectsByProjectIdSessionLaunchersQuery(
+    missingRemotePoolEnvVariables.length > 0
+      ? { projectId: project.id }
+      : skipToken,
+    {
+      pollingInterval: PROJECT_LAUNCHERS_POLL_INTERVAL_MS,
+      refetchOnFocus: true,
+    },
   );
   const launcherImage = useMemo(
     () => getLauncherImageToCheck(launcher),

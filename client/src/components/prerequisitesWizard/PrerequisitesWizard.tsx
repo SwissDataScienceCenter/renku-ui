@@ -168,7 +168,10 @@ function PrerequisitesWizardContent({
         titleId={titleId}
       />
       {notice != null && (
-        <div className="px-3 py-3" data-cy="prerequisites-wizard-notice">
+        <div
+          className={cx("px-3", "py-3")}
+          data-cy="prerequisites-wizard-notice"
+        >
           {notice}
         </div>
       )}

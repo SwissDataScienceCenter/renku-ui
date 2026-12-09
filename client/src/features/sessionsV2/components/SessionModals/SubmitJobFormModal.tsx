@@ -40,7 +40,9 @@ import {
 } from "reactstrap";
 
 import { WarnAlert } from "~/components/Alert";
-import RtkOrDataServicesError from "~/components/errors/RtkOrDataServicesError";
+import RtkOrDataServicesError, {
+  isRtkQueryError,
+} from "~/components/errors/RtkOrDataServicesError";
 import { Loader } from "~/components/Loader";
 import {
   useGetResourcePoolsQuery,
@@ -275,7 +277,7 @@ function SubmitJobSubmitError({
       {submitJobFlow.postSessionResult.error != null && (
         <RtkOrDataServicesError
           dismissible={false}
-          error={submitJobFlow.postSessionResult.error as never}
+          error={submitJobFlow.postSessionResult.error}
         />
       )}
     </div>
@@ -309,12 +311,15 @@ export function SubmitJobReviewFields({
   const sessions = launcherSessions ?? [];
 
   if (isPermissionsError) {
-    return submitJobFlow.permissionsError != null ? (
-      <RtkOrDataServicesError
-        dismissible={false}
-        error={submitJobFlow.permissionsError as never}
-      />
-    ) : (
+    if (isRtkQueryError(submitJobFlow.permissionsError)) {
+      return (
+        <RtkOrDataServicesError
+          dismissible={false}
+          error={submitJobFlow.permissionsError}
+        />
+      );
+    }
+    return (
       <WarnAlert dismissible={false}>
         <p className="mb-0">
           Unable to load project permissions. Please try again later.
@@ -331,7 +336,7 @@ export function SubmitJobReviewFields({
         submitJobFlow.launcherResourcesError != null && (
           <RtkOrDataServicesError
             dismissible={false}
-            error={submitJobFlow.launcherResourcesError as never}
+            error={submitJobFlow.launcherResourcesError}
           />
         )}
       {isFormLoading ? (

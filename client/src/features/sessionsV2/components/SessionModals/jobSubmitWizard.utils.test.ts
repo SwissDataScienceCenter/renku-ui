@@ -18,44 +18,13 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { SessionSecretSlotWithSecret } from "../../../ProjectPageV2/ProjectPageContent/SessionSecrets/sessionSecrets.types";
-import type { GetRepositoriesApiResponse } from "../../../repositories/api/repositories.api";
-import {
-  buildSharedPrerequisiteSteps,
-  type SharedPrerequisiteStepsInput,
-} from "../../sessionLaunchWizard.utils";
+import type { SessionSecretSlotWithSecret } from "~/features/ProjectPageV2/ProjectPageContent/SessionSecrets/sessionSecrets.types";
+import type { GetRepositoriesApiResponse } from "~/features/repositories/api/repositories.api";
 import type { SessionStartDataConnectorConfiguration } from "../../startSessionOptionsV2.types";
 import {
-  buildJobSubmitSnapshot,
   jobCredentialsReadyToSave,
   jobSubmitSnapshotInput,
 } from "./jobSubmitWizard.utils";
-
-const emptyInput: SharedPrerequisiteStepsInput = {
-  repositories: [],
-  expiredConnectors: [],
-  secrets: [],
-  credentials: [],
-};
-
-describe("buildJobSubmitSnapshot", () => {
-  it("returns the shared prerequisite steps", () => {
-    const input: SharedPrerequisiteStepsInput = {
-      ...emptyInput,
-      repositories: [{ id: "https://example/repo.git", label: "repo" }],
-      secrets: [{ id: "slot-1", label: "Token" }],
-      credentials: [{ id: "connector-1", label: "Storage" }],
-    };
-
-    expect(buildJobSubmitSnapshot(input)).toEqual({
-      steps: buildSharedPrerequisiteSteps(input),
-    });
-  });
-
-  it("returns no steps when nothing needs attention", () => {
-    expect(buildJobSubmitSnapshot(emptyInput).steps).toEqual([]);
-  });
-});
 
 describe("jobSubmitSnapshotInput", () => {
   it("waits until prerequisites have settled", () => {
@@ -65,6 +34,7 @@ describe("jobSubmitSnapshotInput", () => {
         hasWritePermission: true,
         launcherResourcesError: null,
         repositories: [],
+        repositoriesError: null,
         sessionSecretSlotsWithSecrets: [],
         settled: false,
       }),
@@ -83,6 +53,7 @@ describe("jobSubmitSnapshotInput", () => {
       hasWritePermission: true,
       launcherResourcesError: null,
       repositories: [repositoryNeedingPush()],
+      repositoriesError: null,
       sessionSecretSlotsWithSecrets: [
         {
           secretId: null,
@@ -100,6 +71,20 @@ describe("jobSubmitSnapshotInput", () => {
     ]);
     expect(input?.secrets.map((item) => item.id)).toEqual(["slot-1"]);
     expect(input?.credentials.map((item) => item.id)).toEqual(["missing"]);
+  });
+
+  it("waits when the repository check failed", () => {
+    expect(
+      jobSubmitSnapshotInput({
+        dataConnectors: [],
+        hasWritePermission: true,
+        launcherResourcesError: null,
+        repositories: undefined,
+        repositoriesError: new Error("unavailable"),
+        sessionSecretSlotsWithSecrets: [],
+        settled: true,
+      }),
+    ).toBeNull();
   });
 });
 
