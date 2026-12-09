@@ -29,8 +29,10 @@ import {
   UncontrolledTooltip,
 } from "reactstrap";
 
-import { useGetProjectsByProjectIdStorageQuery } from "~/features/cloudStorage/api/projectCloudStorage.api";
-import { type ProjectStorage } from "~/features/cloudStorage/api/projectCloudStorage.generated-api";
+import {
+  useGetStoragesQuery,
+  type ProjectStorage,
+} from "~/features/cloudStorage/api/projectCloudStorage.api";
 import {
   type DataConnectorToProjectLink,
   type GetProjectsByProjectIdDataConnectorLinksApiResponse,
@@ -49,7 +51,7 @@ import DataConnectorBoxListDisplay, {
 import PermissionsGuard from "../../../permissionsV2/PermissionsGuard";
 import type { Project } from "../../../projectsV2/api/projectV2.api";
 import useProjectPermissions from "../../utils/useProjectPermissions.hook";
-import ProjectStorageLinkDisplay from "../ProjectStorage/ProjectStorageLinkDisplay";
+import ProjectStorageV2LinkDisplay from "../ProjectStorage/ProjectStorageV2LinkDisplay";
 import ProjectConnectDataConnectorsModal from "./ProjectConnectDataConnectorsModal";
 
 interface DataConnectorListDisplayProps {
@@ -72,17 +74,17 @@ export default function ProjectDataConnectorsBox({
   });
 
   const {
-    data: projectStorageData,
-    error: projectStorageError,
-    isLoading: projectStorageIsLoading,
-  } = useGetProjectsByProjectIdStorageQuery({
-    projectId: project.id,
+    data: projectStoragesV2,
+    error: projectStoragesV2Error,
+    isLoading: isLoadingProjectStoragesV2,
+  } = useGetStoragesQuery({
+    params: { project_id: project.id },
   });
 
   if (
     isLoading ||
     inaccessibleDataConnectorsIsLoading ||
-    projectStorageIsLoading
+    isLoadingProjectStoragesV2
   )
     return <DataConnectorLoadingBoxContent />;
 
@@ -107,10 +109,14 @@ export default function ProjectDataConnectorsBox({
         inaccessibleDataConnectorsCount={
           inaccessibleDataConnectorsData?.count || 0
         }
-        projectStorageData={projectStorageData}
+        projectStoragesV2={projectStoragesV2}
       />
-      {projectStorageError && (
-        <RtkOrDataServicesError className="mt-2" error={projectStorageError} />
+      {projectStoragesV2Error && (
+        <RtkOrDataServicesError
+          className="mt-2"
+          dismissible={false}
+          error={projectStoragesV2Error}
+        />
       )}
     </>
   );
@@ -119,20 +125,20 @@ export default function ProjectDataConnectorsBox({
 interface ProjectDataConnectorBoxContentProps extends DataConnectorListDisplayProps {
   data: GetProjectsByProjectIdDataConnectorLinksApiResponse;
   inaccessibleDataConnectorsCount: number;
-  projectStorageData?: ProjectStorage[];
+  projectStoragesV2: ProjectStorage[] | undefined;
 }
 function ProjectDataConnectorBoxContent({
   data,
   project,
   inaccessibleDataConnectorsCount,
-  projectStorageData,
+  projectStoragesV2,
 }: ProjectDataConnectorBoxContentProps) {
   const [isModalOpen, setModalOpen] = useState(false);
   const toggleOpen = useCallback(() => {
     setModalOpen((open) => !open);
   }, []);
   const accessibleDataConnectorsCount =
-    data.length + (projectStorageData?.length ?? 0);
+    data.length + (projectStoragesV2?.length ?? 0);
 
   return (
     <div className={cx("d-flex", "flex-column", "gap-3")}>
@@ -161,10 +167,13 @@ function ProjectDataConnectorBoxContent({
               ))}
             </ListGroup>
           )}
-          {projectStorageData && projectStorageData.length > 0 && (
+          {projectStoragesV2 && projectStoragesV2.length > 0 && (
             <ListGroup flush>
-              {projectStorageData.map((ps) => (
-                <ProjectStorageLinkDisplay key={ps.id} projectStorage={ps} />
+              {projectStoragesV2.map((storage) => (
+                <ProjectStorageV2LinkDisplay
+                  key={storage.id}
+                  storage={storage}
+                />
               ))}
             </ListGroup>
           )}

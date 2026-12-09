@@ -1,6 +1,7 @@
 import fixtures from "../support/renkulab-fixtures";
 
 const projectFullSlug = "user1-uuid/test-2-v2-project";
+const projectId = "THEPROJECTULID26CHARACTERS";
 
 describe("Add project storage in a project page by project owner", () => {
   beforeEach(() => {
@@ -8,6 +9,7 @@ describe("Add project storage in a project page by project owner", () => {
       .config()
       .versions()
       .userTest()
+      .resourcePoolsTest()
       .getProjectV2Permissions()
       .listProjectV2Members()
       .readProjectV2WithoutDocumentation({
@@ -17,48 +19,51 @@ describe("Add project storage in a project page by project owner", () => {
       .getDataConnector();
   });
 
-  it("do not show add button if project is not in allow list", () => {
+  it("show add project storage but has no storage quota", () => {
     fixtures
-      .getProjectStorageAllow({ allowed: false })
-      .listProjectStorage({ hasProjectStorage: false });
+      .listProjectStorages({ projectId, hasProjectStorage: false })
+      .listStorageQuotas({ visible: false });
 
     cy.visit(`/p/${projectFullSlug}`);
     cy.getDataCy("add-data-connector").click();
     cy.getDataCy("project-data-connector-connect-header").should("be.visible");
-    cy.getDataCy("project-data-controller-mode-add-storage").should(
-      "not.exist",
-    );
+    cy.getDataCy("project-data-controller-mode-add-storage-v2").click();
+    cy.getDataCy("project-storage-body").should("be.visible");
+    cy.getDataCy("project-storage-body")
+      .find(".alert")
+      .contains("You don't have access to a resource pool that offers storage.")
+      .should("be.visible");
   });
 
-  it("show add button to project owner if project is in allow list and no project storage setup & add storage", () => {
+  it("can add project storage", () => {
     fixtures
-      .getProjectStorageAllow({ allowed: true })
-      .listProjectStorage({ hasProjectStorage: false })
+      .listProjectStorages({ projectId, hasProjectStorage: false })
+      .listStorageQuotas()
+      .getStorageQuotaResources()
       .postProjectStorage();
 
     cy.visit(`/p/${projectFullSlug}`);
     cy.getDataCy("add-data-connector").click();
-    cy.getDataCy("project-data-controller-mode-add-storage").should(
-      "be.visible",
-    );
-    cy.getDataCy("project-data-controller-mode-add-storage").click();
+    cy.getDataCy("project-data-connector-connect-header").should("be.visible");
+    cy.getDataCy("project-data-controller-mode-add-storage-v2").click();
     cy.getDataCy("project-storage-body").should("be.visible");
-    cy.getDataCy("project-storage-form-size-input").clear().type("5");
-    cy.getDataCy("project-storage-form-mount-point-input").clear().type("test");
+    cy.getDataCy("project-storage-quota-select").should("be.visible");
+    cy.getDataCy("project-storage-form-size-input").clear().type("10");
+    cy.getDataCy("project-storage-form-mount-point-input")
+      .clear()
+      .type("projectData");
     cy.getDataCy("project-storage-form-submit-button").click();
     cy.wait("@postProjectStorage");
     cy.getDataCy("project-storage-body").should("not.exist");
   });
 
-  it("do not show add button to project owner if project is in allow list and project storage already setup", () => {
-    fixtures
-      .getProjectStorageAllow({ allowed: true })
-      .listProjectStorage({ hasProjectStorage: true });
+  it("does not show add project storage if existing", () => {
+    fixtures.listProjectStorages({ projectId, hasProjectStorage: true });
 
     cy.visit(`/p/${projectFullSlug}`);
     cy.getDataCy("add-data-connector").click();
     cy.getDataCy("project-data-connector-connect-header").should("be.visible");
-    cy.getDataCy("project-data-controller-mode-add-storage").should(
+    cy.getDataCy("project-data-controller-mode-add-storage-v2").should(
       "not.exist",
     );
   });
@@ -70,6 +75,7 @@ describe("Manage project storage in project page and side panel by project owner
       .config()
       .versions()
       .userTest()
+      .resourcePoolsTest()
       .getProjectV2Permissions()
       .listProjectV2Members()
       .readProjectV2WithoutDocumentation({
@@ -77,8 +83,9 @@ describe("Manage project storage in project page and side panel by project owner
       })
       .listProjectDataConnectors()
       .getDataConnector()
-      .getProjectStorageAllow({ allowed: true })
-      .listProjectStorage({ hasProjectStorage: true })
+      .listProjectStorages({ projectId, hasProjectStorage: true })
+      .listStorageQuotas()
+      .getStorageQuotaResources()
       .patchProjectStorage()
       .deleteProjectStorage();
 
@@ -94,10 +101,8 @@ describe("Manage project storage in project page and side panel by project owner
   it("edit project storage in project page", () => {
     cy.getDataCy("project-storage-edit").click();
     cy.getDataCy("project-storage-body").should("be.visible");
-    cy.getDataCy("project-storage-form-size-input").clear().type("5");
-    cy.getDataCy("project-storage-form-mount-point-input")
-      .clear()
-      .type("test1");
+    cy.getDataCy("project-storage-form-size-input").clear().type("16");
+    cy.getDataCy("project-storage-form-mount-point-input").clear().type("test");
     cy.getDataCy("project-storage-form-submit-button").click();
     cy.wait("@patchProjectStorage");
     cy.getDataCy("project-storage-body").should("not.exist");
@@ -110,10 +115,8 @@ describe("Manage project storage in project page and side panel by project owner
       cy.getDataCy("project-storage-edit").click();
     });
     cy.getDataCy("project-storage-body").should("be.visible");
-    cy.getDataCy("project-storage-form-size-input").clear().type("5");
-    cy.getDataCy("project-storage-form-mount-point-input")
-      .clear()
-      .type("test2");
+    cy.getDataCy("project-storage-form-size-input").clear().type("16");
+    cy.getDataCy("project-storage-form-mount-point-input").clear().type("test");
     cy.getDataCy("project-storage-form-submit-button").click();
     cy.wait("@patchProjectStorage");
     cy.getDataCy("project-storage-body").should("not.exist");
@@ -123,6 +126,7 @@ describe("Manage project storage in project page and side panel by project owner
     cy.getDataCy("project-storage-menu-dropdown").click();
     cy.getDataCy("project-storage-delete").click();
     cy.getDataCy("project-storage-delete-confirm-button").should("be.visible");
+    fixtures.listProjectStorages({ projectId, hasProjectStorage: false });
     cy.getDataCy("project-storage-delete-confirm-button").click();
     cy.wait("@deleteProjectStorage");
     cy.getDataCy("project-storage-delete-confirm-button").should("not.exist");
@@ -135,10 +139,11 @@ describe("Manage project storage in project page and side panel by project owner
       cy.getDataCy("project-storage-delete").click();
     });
     cy.getDataCy("project-storage-delete-confirm-button").should("be.visible");
+    fixtures.listProjectStorages({ projectId, hasProjectStorage: false });
     cy.getDataCy("project-storage-delete-confirm-button").click();
     cy.wait("@deleteProjectStorage");
     cy.getDataCy("project-storage-delete-confirm-button").should("not.exist");
-    cy.getDataCy("project-storage-view").should("not.be.visible");
+    cy.getDataCy("project-storage-view").should("not.exist");
   });
 });
 
@@ -168,8 +173,7 @@ describe("View project storage for project editor / viewer", () => {
       })
       .listProjectDataConnectors()
       .getDataConnector()
-      .getProjectStorageAllow({ allowed: true })
-      .listProjectStorage({ hasProjectStorage: true });
+      .listProjectStorages({ projectId, hasProjectStorage: true });
   });
 
   [
@@ -199,8 +203,7 @@ describe("View project storage for public project when not logged in", () => {
       })
       .listProjectDataConnectors()
       .getDataConnector()
-      .getProjectStorageAllow({ allowed: true })
-      .listProjectStorage({ hasProjectStorage: true });
+      .listProjectStorages({ projectId, hasProjectStorage: true });
 
     cy.visit(`/p/${projectFullSlug}`);
   });
