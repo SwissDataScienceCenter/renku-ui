@@ -36,7 +36,7 @@ const withFixedEndpoints = projectCloudStorageGeneratedApi.injectEndpoints({
 });
 
 // Adds tag handling for cache management
-const projectCloudStorageApi = withFixedEndpoints.enhanceEndpoints({
+export const projectCloudStorageApi = withFixedEndpoints.enhanceEndpoints({
   addTagTypes: ["CloudStorageSchema", "ProjectStorageV2"],
   endpoints: {
     getStorageSchema: {
