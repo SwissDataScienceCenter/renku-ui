@@ -99,16 +99,14 @@ function UpdateResourcePoolUsageLimitsModal({
   const { control, handleSubmit, reset } =
     useForm<UpdateResourcePoolUsageLimitsForm>({
       defaultValues: {
-        user: usageLimits?.user_limit,
-        total: usageLimits?.total_limit,
+        user: usageLimits?.user_limit.limit,
       },
     });
 
   useEffect(() => {
     if (isOpen) {
       reset({
-        user: usageLimits?.user_limit,
-        total: usageLimits?.total_limit,
+        user: usageLimits?.user_limit.limit,
       });
     }
   }, [isOpen, reset, usageLimits]);
@@ -118,7 +116,6 @@ function UpdateResourcePoolUsageLimitsModal({
         resourcePoolId: id,
         resourcePoolLimitPut: {
           user_limit: data.user,
-          total_limit: data.total,
         },
       });
     },
@@ -165,28 +162,6 @@ function UpdateResourcePoolUsageLimitsModal({
               )}
             />
           </div>
-
-          <div className="mb-3">
-            <Label
-              className="form-label"
-              for={`UpdateResourcePoolUsageLimitsTotal-${id}`}
-            >
-              Total limit (credits)
-            </Label>
-            <Controller
-              control={control}
-              name="total"
-              render={({ field }) => (
-                <Input
-                  id={`UpdateResourcePoolUsageLimitsTotal-${id}`}
-                  type="number"
-                  min={0}
-                  step={1}
-                  {...field}
-                />
-              )}
-            />
-          </div>
         </Form>
       </ModalBody>
       <ModalFooter>
@@ -214,5 +189,4 @@ function UpdateResourcePoolUsageLimitsModal({
 
 interface UpdateResourcePoolUsageLimitsForm {
   user: number;
-  total: number;
 }

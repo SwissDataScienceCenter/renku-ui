@@ -22,6 +22,10 @@ import { Alarm, Stopwatch } from "react-bootstrap-icons";
 import { TimeCaption } from "../../components/TimeCaption";
 import { dataConnectorsOverrideFromConfig } from "../cloudStorage/projectCloudStorage.utils";
 import { FaviconStatus } from "../display/display.types";
+import {
+  quotaPercentLeft,
+  type PoolQuota,
+} from "../resourceUsage/resourceUsage.utils";
 import type {
   ResourceClassWithId,
   ResourcePoolWithId,
@@ -726,42 +730,32 @@ export function isImageCompatibleWith(
   return imagePlatforms.some((p) => p === platform);
 }
 
-export function usageAvailableString(
-  usageAvailableHours: number | undefined,
-  short = false,
-): string | null {
-  if (usageAvailableHours == null) return null;
-  if (short) return `${usageAvailableHours}h available`;
-  return `${usageAvailableHours}h of compute time`;
-}
-
-export function UsageAvailable({
-  usageAvailableHours,
-  usageResetAt,
-}: {
-  usageAvailableHours: number;
-  usageResetAt?: string;
-}) {
-  const resetCaption = usageResetAt && (
+export function UsageAvailable({ quota }: { quota: PoolQuota }) {
+  const quotaName =
+    quota.scope === "user" ? "your weekly quota" : "this pool's shared quota";
+  const resetCaption = quota.resetsAt ? (
     <>
       {" "}
       (
       <TimeCaption
-        datetime={usageResetAt}
+        datetime={quota.resetsAt}
         enableTooltip
         noCaption
         prefix="resets"
       />
       )
     </>
+  ) : (
+    " (does not reset)"
   );
 
-  if (usageAvailableHours <= 0)
+  if (quota.remaining <= 0)
     return (
       <>
         <Alarm fontSize={16} className={cx("flex-shrink-0", "me-2")} />
         <span>
-          Usage quota for this resource pool <strong>has been reached</strong>
+          You have <strong>used all of {quotaName}</strong> for this resource
+          pool
           {resetCaption}
         </span>
       </>
@@ -771,13 +765,13 @@ export function UsageAvailable({
     <>
       <Stopwatch fontSize={16} className={cx("flex-shrink-0", "me-2")} />
       <span>
-        <strong>{usageAvailableString(usageAvailableHours, false)}</strong>{" "}
-        until quota is used
+        <strong>{quotaPercentLeft(quota)}</strong> of {quotaName} left
         {resetCaption}
       </span>
     </>
   );
 }
+
 export function getLaunchActionTooltip(
   projectWritePermission: boolean,
   imageStatus: ImageStatus,

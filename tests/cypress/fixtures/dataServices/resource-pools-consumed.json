@@ -22,9 +22,7 @@
         "default_storage": 5,
         "default": true,
         "matching": false,
-        "quota_enforced": false,
-        "usage_hours_remaining": 0,
-        "usage_hours_reset_at": "2026-11-23T00:00:00Z"
+        "quota_enforced": false
       },
       {
         "id": 2,
@@ -36,9 +34,7 @@
         "default_storage": 5,
         "default": false,
         "matching": true,
-        "quota_enforced": true,
-        "usage_hours_remaining": 0,
-        "usage_hours_reset_at": "2026-11-23T00:00:00Z"
+        "quota_enforced": true
       }
     ]
   },
@@ -67,9 +63,7 @@
         "default_storage": 10,
         "default": false,
         "matching": true,
-        "quota_enforced": true,
-        "usage_hours_remaining": 200,
-        "usage_hours_reset_at": "2026-11-23T00:00:00Z"
+        "quota_enforced": true
       },
       {
         "id": 4,
@@ -81,9 +75,7 @@
         "default_storage": 10,
         "default": false,
         "matching": true,
-        "quota_enforced": true,
-        "usage_hours_remaining": 100,
-        "usage_hours_reset_at": "2026-11-23T00:00:00Z"
+        "quota_enforced": true
       },
       {
         "id": 5,
@@ -95,9 +87,7 @@
         "default_storage": 10,
         "default": false,
         "matching": true,
-        "quota_enforced": true,
-        "usage_hours_remaining": 50,
-        "usage_hours_reset_at": "2026-11-23T00:00:00Z"
+        "quota_enforced": true
       },
       {
         "id": 6,
@@ -109,9 +99,7 @@
         "default_storage": 10,
         "default": false,
         "matching": true,
-        "quota_enforced": true,
-        "usage_hours_remaining": 25,
-        "usage_hours_reset_at": "2026-11-23T00:00:00Z"
+        "quota_enforced": true
       }
     ]
   }

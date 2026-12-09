@@ -43,7 +43,10 @@ import {
 import AppContext from "~/utils/context/appContext";
 import { DEFAULT_APP_PARAMS } from "~/utils/context/appParams.constants";
 import { toHumanDuration } from "~/utils/helpers/DurationUtils";
-import { usageAvailableString } from "../session.utils";
+import {
+  quotaPercentLeft,
+  useResourceClassQuota,
+} from "../../resourceUsage/resourceUsage.utils";
 
 import styles from "./SessionClassSelector.module.scss";
 
@@ -274,10 +277,9 @@ interface OptionOrSingleValueContentProps {
 const OptionOrSingleValueContent = ({
   sessionClass,
 }: OptionOrSingleValueContentProps) => {
+  const quota = useResourceClassQuota(sessionClass.id);
   const canBeUsed =
-    sessionClass.matching &&
-    (sessionClass.usage_hours_remaining == null ||
-      sessionClass.usage_hours_remaining > 0);
+    sessionClass.matching && (quota == null || quota.remaining > 0);
   const labelClassName = cx(
     "text-wrap",
     "text-break",
@@ -291,9 +293,9 @@ const OptionOrSingleValueContent = ({
     <>
       <span className={labelClassName}>
         <FontAwesomeIcon icon={icon} /> {sessionClass.name}{" "}
-        <span className="text-muted">
-          {usageAvailableString(sessionClass.usage_hours_remaining, true)}
-        </span>
+        {quota != null && (
+          <span className="text-muted">{quotaPercentLeft(quota)} left</span>
+        )}
       </span>{" "}
       <span className={detailValueClassName}>{sessionClass.cpu}</span>{" "}
       <span className={detailLabelClassName}>CPUs</span>{" "}

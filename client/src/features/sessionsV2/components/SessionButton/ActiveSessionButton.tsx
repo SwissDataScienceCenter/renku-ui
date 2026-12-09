@@ -47,6 +47,7 @@ import SessionLogsModal from "~/features/logsDisplay/SessionLogsModal";
 import StopJobContent from "~/features/sessionsV2/components/SessionModals/StopJobContent";
 import { useGetUserQueryState } from "~/features/usersV2/api/users.api";
 import { NOTIFICATION_TOPICS } from "~/notifications/Notifications.constants";
+import { useResourceClassQuota } from "../../../resourceUsage/resourceUsage.utils";
 import {
   useGetResourcePoolsQuery,
   type ResourceClassWithId,
@@ -106,10 +107,11 @@ export default function ActiveSessionButton({
         .find(({ id }) => id === session.resource_class_id),
     [resourcePools, session.resource_class_id],
   );
+  const quota = useResourceClassQuota(session.resource_class_id);
   const isUsageQuotaReached =
     currentResourceClass?.quota_enforced === true &&
-    currentResourceClass.usage_hours_remaining != null &&
-    currentResourceClass.usage_hours_remaining <= 0;
+    quota != null &&
+    quota.remaining <= 0;
 
   const [showLogsModal, setShowLogsModal] = useState<boolean>(false);
   const toggleLogsModal = useCallback(() => {

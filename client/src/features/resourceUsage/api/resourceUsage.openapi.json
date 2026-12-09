@@ -13,7 +13,7 @@
   "paths": {
     "/resource_pools/{resource_pool_id}/usage": {
       "get": {
-        "summary": "Get usage and limits of the supplied pool. If a `start_date`\nis not given, the usage of the current week is returned.\n\nA query parameter `user_id` can be specified and the current\nuser is used if this is not present. This endpoint requires\nadmin privileges, if the `user_id` query parameter is not the\ncurrent user.\n",
+        "summary": "Get usage of the supplied pool. If `start_date` and `end_date`\nare not provided, the usage for the entire history is returned. A query\nparameter `user_id` can be specified to include a specific user's usage.\nWhen the user_id query is omitted it specifies the usage for the user that sent the request.\nOnly admins can request the usage of another user.\n",
         "parameters": [
           {
             "in": "path",
@@ -29,7 +29,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "format": "date"
+              "format": "date-time"
             }
           },
           {
@@ -38,7 +38,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "format": "date"
+              "format": "date-time"
             }
           },
           {
@@ -52,7 +52,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Return the pool limits and current usage.",
+            "description": "Return the pool usage.",
             "content": {
               "application/json": {
                 "schema": {
@@ -80,7 +80,7 @@
     },
     "/resource_pools/{resource_pool_id}/limits": {
       "get": {
-        "summary": "Get resource pool limits",
+        "summary": "Get resource pool limits and the corresponding usage. \nIf the user_id in the query is omitted the usage for the user limit is for the user that sent the request.\nOnly admins can use the user_id query to ask about the usage of other users.\n",
         "parameters": [
           {
             "in": "path",
@@ -88,6 +88,14 @@
             "required": true,
             "schema": {
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -97,7 +105,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResourcePoolLimits"
+                  "$ref": "#/components/schemas/ResourcePoolLimitsWithUsage"
                 }
               }
             }
@@ -199,152 +207,6 @@
         },
         "tags": ["resource-usage"]
       }
-    },
-    "/resource_pools/{resource_pool_id}/classes/{class_id}/cost": {
-      "get": {
-        "summary": "Get resource class costs.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "resource_pool_id",
-            "required": true,
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "in": "path",
-            "name": "class_id",
-            "required": true,
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Return the resource class costs.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResourceClassCost"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The pool/class does not exist",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": ["resource-usage"]
-      },
-      "put": {
-        "summary": "Update resource class costs.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "resource_pool_id",
-            "required": true,
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "in": "path",
-            "name": "class_id",
-            "required": true,
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ResourceClassCostPut"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The input cost that has been set.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResourceClassCostPut"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The class does not exist.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": ["resource-usage"]
-      },
-      "delete": {
-        "summary": "Delete resource class costs.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "resource_pool_id",
-            "required": true,
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "in": "path",
-            "name": "class_id",
-            "required": true,
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No content on success."
-          },
-          "404": {
-            "description": "The pool/class does not exist.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": ["resource-usage"]
-      }
     }
   },
   "components": {
@@ -354,72 +216,40 @@
         "additionalProperties": false,
         "properties": {
           "total_usage": {
-            "$ref": "#/components/schemas/ResourceUsageSummary"
+            "type": "number",
+            "format": "double",
+            "description": "The total compute usage of the resource pool in the specified period, in credits."
           },
           "user_usage": {
-            "$ref": "#/components/schemas/ResourceUsageSummary"
-          },
-          "pool_limits": {
-            "$ref": "#/components/schemas/ResourcePoolLimits"
-          }
-        },
-        "required": ["total_usage", "user_usage", "pool_limits"]
-      },
-      "ResourceUsageSummary": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "runtime": {
             "type": "number",
-            "format": "double"
+            "format": "double",
+            "description": "The compute usage of a specific user within the resource pool in the specified period, in credits."
           },
-          "cost": {
-            "type": "integer"
+          "start_date": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The start date of the usage period, in ISO 8601 format, if unset or None means from beginning of time."
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The end date of the usage period, in ISO 8601 format, if unset or None means now."
           }
         },
-        "required": ["runtime", "cost"]
+        "required": ["total_usage"]
       },
       "ResourcePoolLimitPut": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "total_limit": {
-            "type": "integer"
-          },
           "user_limit": {
-            "type": "integer"
-          }
-        },
-        "required": ["total_limit", "user_limit"]
-      },
-      "ResourceClassCostPut": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "cost": {
             "type": "integer",
-            "description": "The cost of a resource class is an integer that specifies\nthe effective cost of a session using this class running\nfor one hour.\n"
+            "description": "Credit limit per week, per user.\nA negative value means unlimited usage, zero means no allowance for this pool\nand a positive value indicates the number of available credits.\n"
           }
         },
-        "required": ["cost"]
+        "required": ["user_limit"]
       },
-      "ResourceClassCost": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "resource_pool_id": {
-            "type": "integer"
-          },
-          "resource_class_id": {
-            "type": "integer"
-          },
-          "cost": {
-            "type": "integer"
-          }
-        },
-        "required": ["resource_pool_id", "resource_class_id", "cost"]
-      },
-      "ResourcePoolLimits": {
+      "ResourcePoolLimitsWithUsage": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
@@ -427,23 +257,76 @@
             "type": "integer"
           },
           "total_limit": {
-            "type": "integer"
-          },
-          "total_limit_expiry": {
-            "type": "string",
-            "format": "date-time",
-            "description": "The date when the total limit expires and potentially resets.\nIf undefined the limit does not reset or there is simply no limit.\n"
+            "$ref": "#/components/schemas/ResourceLimitWithUsage",
+            "description": "The total limit in credits for all users.\nA negative value means unlimited usage, zero means no allowance for this pool\nand a positive value indicates the number of available credits.\n"
           },
           "user_limit": {
-            "type": "integer"
-          },
-          "user_limit_expiry": {
-            "type": "string",
-            "format": "date-time",
-            "description": "The date when the user limit expires and potentially resets.\nIf undefined the limit does not reset or there is simply no limit.\n"
+            "$ref": "#/components/schemas/ResourceLimitWithUsage",
+            "description": "Credit limit per week, per user.\nA negative value means unlimited usage, zero means no allowance for this pool\nand a positive value indicates the number of available credits.\n"
           }
         },
         "required": ["pool_id", "total_limit", "user_limit"]
+      },
+      "ResourceLimit": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "type": "number",
+            "format": "double",
+            "description": "The limit in credits for compute usage.\nA negative value means unlimited usage, zero means no allowance\nand a positive value indicates the number of available credits.\n"
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The start date for the usage and limit period.\nIf undefined it indicates the beginning of time.\n"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The date when the total limit expires and potentially resets.\nIf undefined the limit does not reset.\n"
+          }
+        },
+        "required": ["limit"]
+      },
+      "ResourceLimitWithUsage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ResourceLimit"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "usage": {
+                "type": "number",
+                "format": "double",
+                "description": "The credits used for the corresponding period and quota.\nNot set if the usage is not known, e.g. for the per-user limit when no user is specified.\n"
+              }
+            }
+          }
+        ]
+      },
+      "ResourceUsage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "usage": {
+            "type": "number",
+            "format": "double",
+            "description": "The compute usage in credits.\n"
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The start date for the usage and limit period.\nIf undefined it indicates the beginning of time.\n"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The date for the period of usage.\nIf undefined it is up to the current moment.\n"
+          }
+        },
+        "required": ["usage"]
       },
       "ErrorResponse": {
         "type": "object",

@@ -16,6 +16,7 @@
  * limitations under the License.
  */
 
+import { useResourceClassQuota } from "../../resourceUsage/resourceUsage.utils";
 import { UsageAvailable } from "../session.utils";
 import type { SessionLauncherResourceUsageLimit } from "../sessionsV2.types";
 
@@ -42,6 +43,8 @@ export function SessionRowResourceRequests({
   resourceRequests,
   usageLimit,
 }: SessionRowResourceRequestsProps) {
+  const quota = useResourceClassQuota(usageLimit?.resourceClass?.id);
+
   if (!resourceRequests) {
     return null;
   }
@@ -90,15 +93,12 @@ export function SessionRowResourceRequests({
           </span>
         ))}
       </div>
-      {usageLimit?.resourceClass?.usage_hours_remaining != null && (
+      {quota != null && (
         <div
           className="text-nowrap"
           data-cy="session-view-resource-class-availability"
         >
-          <UsageAvailable
-            usageAvailableHours={usageLimit.resourceClass.usage_hours_remaining}
-            usageResetAt={usageLimit.resourceClass.usage_hours_reset_at}
-          />
+          <UsageAvailable quota={quota} />
         </div>
       )}
     </>

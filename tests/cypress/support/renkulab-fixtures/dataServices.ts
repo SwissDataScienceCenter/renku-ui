@@ -48,7 +48,6 @@ interface PutResourcePoolLimitsFixture extends Omit<
   "fixture"
 > {
   resourcePoolId: number;
-  totalLimit: number;
   userLimit: number;
 }
 
@@ -142,7 +141,7 @@ export function DataServices<T extends FixturesConstructor>(Parent: T) {
         resourcePoolId = 1,
       } = args ?? {};
       cy.fixture(fixture).then((limits) => {
-        limits = { ...limits, resource_pool_id: resourcePoolId };
+        limits = { ...limits, pool_id: resourcePoolId };
         cy.intercept(
           "GET",
           `/api/data/resource_pools/${resourcePoolId}/limits`,
@@ -156,15 +155,13 @@ export function DataServices<T extends FixturesConstructor>(Parent: T) {
       const {
         name = "putResourcePoolLimits",
         resourcePoolId = 1,
-        totalLimit,
         userLimit,
       } = args ?? {};
-      const limits = { total_limit: totalLimit, user_limit: userLimit };
+      const limits = { user_limit: userLimit };
       cy.intercept(
         "PUT",
         `/api/data/resource_pools/${resourcePoolId}/limits`,
         (req) => {
-          expect(req.body.total_limit).to.equal(totalLimit);
           expect(req.body.user_limit).to.equal(userLimit);
           req.reply({ body: limits });
         },

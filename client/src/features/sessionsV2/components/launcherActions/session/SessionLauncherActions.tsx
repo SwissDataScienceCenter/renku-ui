@@ -27,6 +27,7 @@ import { useGetResourcePoolsQuery } from "~/features/sessionsV2/api/computeResou
 import { isTruthy } from "~/features/sessionsV2/session.utils";
 import useLauncherEnvironmentReadiness from "~/features/sessionsV2/useLauncherEnvironmentReadiness.hook";
 import { ABSOLUTE_ROUTES } from "~/routing/routes.constants";
+import { useResourceClassQuota } from "../../../../resourceUsage/resourceUsage.utils";
 import { CUSTOM_LAUNCH_SEARCH_PARAM } from "../../../session.constants";
 import BuildLauncherButtons, {
   RebuildLauncherDropdownItem,
@@ -106,10 +107,11 @@ export default function SessionLauncherActions({
         .find(({ id }) => id === launcher.resource_class_id),
     [launcher.resource_class_id, resourcePools],
   );
+  const quota = useResourceClassQuota(launcher.resource_class_id);
   const isUsageQuotaReached =
     resourceClass?.quota_enforced === true &&
-    resourceClass.usage_hours_remaining != null &&
-    resourceClass.usage_hours_remaining <= 0;
+    quota != null &&
+    quota.remaining <= 0;
 
   const startUrl = generatePath(
     ABSOLUTE_ROUTES.v2.projects.show.sessions.start,

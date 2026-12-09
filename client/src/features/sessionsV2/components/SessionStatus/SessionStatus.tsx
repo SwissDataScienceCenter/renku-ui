@@ -43,7 +43,7 @@ import {
 } from "~/features/sessionsV2/session.utils";
 import { Loader } from "../../../../components/Loader";
 import { TimeCaption } from "../../../../components/TimeCaption";
-import { useGetResourcePoolsQuery } from "../../api/computeResources.api";
+import { useResourceClassQuota } from "../../../resourceUsage/resourceUsage.utils";
 import type { SessionLauncher } from "../../api/sessionLaunchersV2.api";
 import { UsageAvailable } from "../../session.utils";
 import {
@@ -712,23 +712,12 @@ function SessionStatusV2TextQuotaInformation({
 }: {
   resourceClassId: SessionStatusV2TextProps["resourceClassId"];
 }) {
-  const pollingInterval = 60 * 1000; // 1 minute
-  const { data: resourcePools } = useGetResourcePoolsQuery(
-    {},
-    { pollingInterval },
-  );
-  const resourceClass = resourcePools
-    ?.flatMap((pool) => pool.classes)
-    .find((cls) => cls.id === resourceClassId);
-  if (!resourceClass || resourceClass.usage_hours_remaining == null)
-    return null;
+  const quota = useResourceClassQuota(resourceClassId);
+  if (quota == null) return null;
 
   return (
     <span className="text-muted">
-      <UsageAvailable
-        usageAvailableHours={resourceClass.usage_hours_remaining}
-        usageResetAt={resourceClass.usage_hours_reset_at}
-      />
+      <UsageAvailable quota={quota} />
     </span>
   );
 }

@@ -872,12 +872,8 @@ export type QuotaWithId = {
   gpu: Gpu;
   id: Name;
 };
-export type UsageHoursRemaining = number;
-export type UsageHoursResetAt = string;
 export type ResourceClassWithIdFiltered = ResourceClassWithId & {
   matching?: boolean;
-  usage_hours_remaining?: UsageHoursRemaining;
-  usage_hours_reset_at?: UsageHoursResetAt;
 };
 export type PublicFlag = boolean;
 export type RemoteConfigurationFirecrestProviderId = string;
@@ -904,7 +900,6 @@ export type IdleThreshold = number;
 export type HibernationThreshold = number;
 export type HibernationWarningPeriod = number;
 export type RuntimePlatform = "linux/amd64" | "linux/arm64";
-export type CreditsUsed = number;
 export type CpuLimitFactor = number;
 export type ResourcePoolWithIdFiltered = {
   quota?: QuotaWithId;
@@ -919,7 +914,6 @@ export type ResourcePoolWithIdFiltered = {
   hibernation_warning_period?: HibernationWarningPeriod;
   cluster_id?: Ulid;
   platform: RuntimePlatform;
-  credits_used?: CreditsUsed;
   cpu_limit_factor?: CpuLimitFactor;
 };
 export type ResourcePoolsWithIdFiltered = ResourcePoolWithIdFiltered[];

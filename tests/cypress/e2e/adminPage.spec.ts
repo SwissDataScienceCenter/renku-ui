@@ -277,7 +277,6 @@ describe("admin page", () => {
       .resourcePoolLimits({ resourcePoolId: 2 })
       .putResourcePoolLimits({
         resourcePoolId: 2,
-        totalLimit: 100,
         userLimit: 10,
       })
       .adminResourcePoolUsers()
@@ -302,16 +301,6 @@ describe("admin page", () => {
       });
     cy.get("button[type='submit']").should("be.visible").click();
     cy.wait("@putResourcePoolLimits");
-    cy.get(".card")
-      .contains(".card", "Special pool")
-      .within(() => {
-        cy.getDataCy("update-resource-class-cost-button")
-          .first()
-          .should("be.visible")
-          .click();
-      });
-    cy.get("#UpdateResourceClassCost-2").type("2");
-    cy.contains("5.00 hours / user").should("be.visible");
   });
 
   it("should add members via the batch flow", () => {

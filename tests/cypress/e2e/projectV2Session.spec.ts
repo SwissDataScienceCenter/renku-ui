@@ -1214,6 +1214,11 @@ describe("launch sessions with resource quotas", () => {
       .resourcePoolsTest({
         fixture: "dataServices/resource-pools-consumed.json",
       })
+      .resourcePoolLimits({
+        resourcePoolId: 1,
+        fixture: "dataServices/resource-pool-limits-consumed.json",
+      })
+      .resourcePoolLimits({ resourcePoolId: 2 })
       .sessionServersEmptyV2();
     cy.visit("/p/user1-uuid/test-2-v2-project");
     cy.wait("@readProjectV2");
@@ -1234,7 +1239,7 @@ describe("launch sessions with resource quotas", () => {
       .click();
     cy.getDataCy("session-view-resource-class-availability").should(
       "contain.text",
-      "Usage quota for this resource pool has been reached",
+      "You have used all of your weekly quota for this resource pool",
     );
     cy.getDataCy("session-launcher-close-offcanvas-button").click();
 
@@ -1261,13 +1266,11 @@ describe("launch sessions with resource quotas", () => {
       );
       // cy.get("#react-select-5-placeholder").click();
       cy.contains("Select...").should("be.visible").click();
-      cy.contains("0h available").should("be.visible");
-      cy.contains("200h available").should("be.visible").click();
+      cy.contains("0% left").should("be.visible");
+      cy.contains("80% left").should("be.visible").click();
     });
     cy.get("button").contains("Continue").click();
-    cy.contains("200h of compute time until quota is used").should(
-      "be.visible",
-    );
+    cy.contains("80% of your weekly quota left").should("be.visible");
   });
 
   it("resume session with resource quota consumed", () => {
@@ -1275,6 +1278,11 @@ describe("launch sessions with resource quotas", () => {
       .resourcePoolsTest({
         fixture: "dataServices/resource-pools-consumed.json",
       })
+      .resourcePoolLimits({
+        resourcePoolId: 1,
+        fixture: "dataServices/resource-pool-limits-consumed.json",
+      })
+      .resourcePoolLimits({ resourcePoolId: 2 })
       .getSessionsV2({ fixture: "sessions/sessionsV2Paused.json" });
     cy.visit("/p/user1-uuid/test-2-v2-project");
     cy.wait("@readProjectV2");

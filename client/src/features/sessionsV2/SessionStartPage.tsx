@@ -43,7 +43,7 @@ import { resetFavicon, setFavicon } from "../display/displaySlice";
 import type { SessionSecretSlotWithSecret } from "../ProjectPageV2/ProjectPageContent/SessionSecrets/sessionSecrets.types";
 import type { Project } from "../projectsV2/api/projectV2.api";
 import { useGetNamespacesByNamespaceProjectsAndSlugQuery } from "../projectsV2/api/projectV2.enhanced-api";
-import { useGetResourcePoolsQuery } from "./api/computeResources.generated-api";
+import { useResourceClassQuota } from "../resourceUsage/resourceUsage.utils";
 import type { SessionLauncher } from "./api/sessionLaunchersV2.api";
 import { useGetProjectsByProjectIdSessionLaunchersQuery as useGetProjectSessionLaunchersQuery } from "./api/sessionLaunchersV2.api";
 import {
@@ -204,10 +204,7 @@ function SessionStarting({ launcher, project }: StartSessionFromLauncherProps) {
     ]);
   }, [error, isLoadingStartSession, startSessionOptionsV2]);
 
-  const { data: resourcePools } = useGetResourcePoolsQuery({});
-  const resourceClass = resourcePools
-    ?.flatMap((pool) => pool.classes)
-    .find((cls) => cls.id === startSessionOptionsV2.sessionClass);
+  const quota = useResourceClassQuota(startSessionOptionsV2.sessionClass);
 
   return (
     <div>
@@ -225,14 +222,7 @@ function SessionStarting({ launcher, project }: StartSessionFromLauncherProps) {
           style={ProgressStyle.Light}
           title={`Launching session ${launcher.name}`}
           status={steps}
-          extraDescription={
-            resourceClass?.usage_hours_remaining != null && (
-              <UsageAvailable
-                usageAvailableHours={resourceClass?.usage_hours_remaining}
-                usageResetAt={resourceClass?.usage_hours_reset_at}
-              />
-            )
-          }
+          extraDescription={quota != null && <UsageAvailable quota={quota} />}
         />
       </div>
     </div>
@@ -465,10 +455,7 @@ function StartSessionFromLauncher({
     startSessionOptionsV2.userSecretsReady,
   ]);
 
-  const { data: resourcePools } = useGetResourcePoolsQuery({});
-  const resourceClass = resourcePools
-    ?.flatMap((pool) => pool.classes)
-    .find((cls) => cls.id === startSessionOptionsV2.sessionClass);
+  const quota = useResourceClassQuota(startSessionOptionsV2.sessionClass);
 
   const steps = [
     {
@@ -567,14 +554,7 @@ function StartSessionFromLauncher({
         style={ProgressStyle.Light}
         title={`Launching session ${launcher.name}`}
         status={steps}
-        extraDescription={
-          resourceClass?.usage_hours_remaining != null && (
-            <UsageAvailable
-              usageAvailableHours={resourceClass?.usage_hours_remaining}
-              usageResetAt={resourceClass?.usage_hours_reset_at}
-            />
-          )
-        }
+        extraDescription={quota != null && <UsageAvailable quota={quota} />}
       />
       <SelectResourceClassModal
         isOpen={isPendingResourceClass}

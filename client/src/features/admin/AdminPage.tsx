@@ -49,7 +49,6 @@ import { DEFAULT_APP_PARAMS } from "~/utils/context/appParams.constants";
 import { isFetchBaseQueryError } from "~/utils/helpers/ApiErrors";
 import { toFullHumanDuration } from "~/utils/helpers/DurationUtils";
 import { useGetResourcePoolsByResourcePoolIdLimitsQuery } from "../resourceUsage/api/resourceUsage.api";
-import UpdateResourceClassCostButton from "../resourceUsage/UpdateResourceClassCostButton";
 import UpdateResourcePoolUsageLimitsButton from "../resourceUsage/UpdateResourcePoolUsageLimitsButton";
 import {
   useDeleteResourcePoolsByResourcePoolIdMembersAndMemberTypeMemberIdMutation,
@@ -306,17 +305,22 @@ function ResourcePoolItem({ resourcePool }: ResourcePoolItemProps) {
               </div>
               {usageLimits != null && (
                 <div className="col">
-                  {usageLimits.user_limit} credits / user / week
+                  {usageLimits.user_limit.limit < 0
+                    ? "Unlimited"
+                    : `${usageLimits.user_limit.limit} credits`}{" "}
+                  / user / week
                 </div>
               )}
               {usageLimits != null && (
                 <div className="col">
-                  {usageLimits.total_limit} credits total
-                  {usageLimits.total_limit_expiry && (
+                  {usageLimits.total_limit.limit < 0
+                    ? "Unlimited total"
+                    : `${Math.round(usageLimits.total_limit.usage ?? 0)} / ${usageLimits.total_limit.limit} credits used in total`}
+                  {usageLimits.total_limit.end_date && (
                     <>
                       {" "}
                       <TimeCaption
-                        datetime={usageLimits.total_limit_expiry}
+                        datetime={usageLimits.total_limit.end_date}
                         enableTooltip
                         noCaption
                         prefix="(resets"
@@ -574,22 +578,6 @@ function ResourceClassItem({
             </div>
           </>
         )}
-        <div
-          className={cx(
-            columnClasses,
-            "ms-auto",
-            "d-flex",
-            "flex-column",
-            "flex-sm-row",
-            "flex-wrap",
-            "justify-content-end",
-          )}
-        >
-          <UpdateResourceClassCostButton
-            resourceClass={resourceClass}
-            resourcePool={resourcePool}
-          />
-        </div>
         <div
           className={cx(
             "col-12",

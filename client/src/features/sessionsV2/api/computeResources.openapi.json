@@ -2637,12 +2637,6 @@
             "properties": {
               "matching": {
                 "type": "boolean"
-              },
-              "usage_hours_remaining": {
-                "$ref": "#/components/schemas/UsageHoursRemaining"
-              },
-              "usage_hours_reset_at": {
-                "$ref": "#/components/schemas/UsageHoursResetAt"
               }
             }
           }
@@ -3096,9 +3090,6 @@
           "platform": {
             "$ref": "#/components/schemas/RuntimePlatform"
           },
-          "credits_used": {
-            "$ref": "#/components/schemas/CreditsUsed"
-          },
           "cpu_limit_factor": {
             "$ref": "#/components/schemas/CpuLimitFactor"
           }
@@ -3490,27 +3481,6 @@
         "example": 8,
         "minimum": 0,
         "maximum": 9223372036854776000
-      },
-      "UsageHoursRemaining": {
-        "type": "number",
-        "format": "double",
-        "description": "Number of resource hours remaining for the user",
-        "example": 3.141,
-        "minimum": 0
-      },
-      "UsageHoursResetAt": {
-        "type": "string",
-        "format": "date-time",
-        "description": "When the remaining resource hours are next replenished, i.e. when the limit that currently\nconstrains the user (the weekly per-user limit or the resource pool balance) resets.\nNot set if that limit never resets.\n",
-        "example": "2026-11-23T00:00:00Z",
-        "minimum": 0,
-        "default": null
-      },
-      "CreditsUsed": {
-        "type": "integer",
-        "description": "Amount of the resource credits used so far",
-        "example": 300,
-        "minimum": 0
       },
       "Storage": {
         "type": "integer",

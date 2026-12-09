@@ -21,6 +21,9 @@ const injectedRtkApi = api.injectEndpoints({
     >({
       query: (queryArg) => ({
         url: `/resource_pools/${queryArg.resourcePoolId}/limits`,
+        params: {
+          user_id: queryArg.userId,
+        },
       }),
     }),
     putResourcePoolsByResourcePoolIdLimits: build.mutation<
@@ -42,39 +45,12 @@ const injectedRtkApi = api.injectEndpoints({
         method: "DELETE",
       }),
     }),
-    getResourcePoolsByResourcePoolIdClassesAndClassIdCost: build.query<
-      GetResourcePoolsByResourcePoolIdClassesAndClassIdCostApiResponse,
-      GetResourcePoolsByResourcePoolIdClassesAndClassIdCostApiArg
-    >({
-      query: (queryArg) => ({
-        url: `/resource_pools/${queryArg.resourcePoolId}/classes/${queryArg.classId}/cost`,
-      }),
-    }),
-    putResourcePoolsByResourcePoolIdClassesAndClassIdCost: build.mutation<
-      PutResourcePoolsByResourcePoolIdClassesAndClassIdCostApiResponse,
-      PutResourcePoolsByResourcePoolIdClassesAndClassIdCostApiArg
-    >({
-      query: (queryArg) => ({
-        url: `/resource_pools/${queryArg.resourcePoolId}/classes/${queryArg.classId}/cost`,
-        method: "PUT",
-        body: queryArg.resourceClassCostPut,
-      }),
-    }),
-    deleteResourcePoolsByResourcePoolIdClassesAndClassIdCost: build.mutation<
-      DeleteResourcePoolsByResourcePoolIdClassesAndClassIdCostApiResponse,
-      DeleteResourcePoolsByResourcePoolIdClassesAndClassIdCostApiArg
-    >({
-      query: (queryArg) => ({
-        url: `/resource_pools/${queryArg.resourcePoolId}/classes/${queryArg.classId}/cost`,
-        method: "DELETE",
-      }),
-    }),
   }),
   overrideExisting: false,
 });
 export { injectedRtkApi as resourceUsageGeneratedApi };
 export type GetResourcePoolsByResourcePoolIdUsageApiResponse =
-  /** status 200 Return the pool limits and current usage. */ ResourcePoolUsage;
+  /** status 200 Return the pool usage. */ ResourcePoolUsage;
 export type GetResourcePoolsByResourcePoolIdUsageApiArg = {
   resourcePoolId: number;
   startDate?: string;
@@ -82,9 +58,10 @@ export type GetResourcePoolsByResourcePoolIdUsageApiArg = {
   userId?: string;
 };
 export type GetResourcePoolsByResourcePoolIdLimitsApiResponse =
-  /** status 200 Return the resource pool limits. */ ResourcePoolLimits;
+  /** status 200 Return the resource pool limits. */ ResourcePoolLimitsWithUsage;
 export type GetResourcePoolsByResourcePoolIdLimitsApiArg = {
   resourcePoolId: number;
+  userId?: string;
 };
 export type PutResourcePoolsByResourcePoolIdLimitsApiResponse =
   /** status 200 The input limits have been updated. */ ResourcePoolLimitPut;
@@ -96,46 +73,15 @@ export type DeleteResourcePoolsByResourcePoolIdLimitsApiResponse = unknown;
 export type DeleteResourcePoolsByResourcePoolIdLimitsApiArg = {
   resourcePoolId: number;
 };
-export type GetResourcePoolsByResourcePoolIdClassesAndClassIdCostApiResponse =
-  /** status 200 Return the resource class costs. */ ResourceClassCost;
-export type GetResourcePoolsByResourcePoolIdClassesAndClassIdCostApiArg = {
-  resourcePoolId: number;
-  classId: number;
-};
-export type PutResourcePoolsByResourcePoolIdClassesAndClassIdCostApiResponse =
-  /** status 200 The input cost that has been set. */ ResourceClassCostPut;
-export type PutResourcePoolsByResourcePoolIdClassesAndClassIdCostApiArg = {
-  resourcePoolId: number;
-  classId: number;
-  resourceClassCostPut: ResourceClassCostPut;
-};
-export type DeleteResourcePoolsByResourcePoolIdClassesAndClassIdCostApiResponse =
-  unknown;
-export type DeleteResourcePoolsByResourcePoolIdClassesAndClassIdCostApiArg = {
-  resourcePoolId: number;
-  classId: number;
-};
-export type ResourceUsageSummary = {
-  runtime: number;
-  cost: number;
-};
-export type ResourcePoolLimits = {
-  pool_id: number;
-  total_limit: number;
-  /** The date when the total limit expires and potentially resets.
-    If undefined the limit does not reset or there is simply no limit.
-     */
-  total_limit_expiry?: string;
-  user_limit: number;
-  /** The date when the user limit expires and potentially resets.
-    If undefined the limit does not reset or there is simply no limit.
-     */
-  user_limit_expiry?: string;
-};
 export type ResourcePoolUsage = {
-  total_usage: ResourceUsageSummary;
-  user_usage: ResourceUsageSummary;
-  pool_limits: ResourcePoolLimits;
+  /** The total compute usage of the resource pool in the specified period, in credits. */
+  total_usage: number;
+  /** The compute usage of a specific user within the resource pool in the specified period, in credits. */
+  user_usage?: number;
+  /** The start date of the usage period, in ISO 8601 format, if unset or None means from beginning of time. */
+  start_date?: string;
+  /** The end date of the usage period, in ISO 8601 format, if unset or None means now. */
+  end_date?: string;
 };
 export type ErrorResponse = {
   error: {
@@ -146,28 +92,50 @@ export type ErrorResponse = {
     trace_id?: string;
   };
 };
-export type ResourcePoolLimitPut = {
-  total_limit: number;
-  user_limit: number;
-};
-export type ResourceClassCost = {
-  resource_pool_id: number;
-  resource_class_id: number;
-  cost: number;
-};
-export type ResourceClassCostPut = {
-  /** The cost of a resource class is an integer that specifies
-    the effective cost of a session using this class running
-    for one hour.
+export type ResourceLimit = {
+  /** The limit in credits for compute usage.
+    A negative value means unlimited usage, zero means no allowance
+    and a positive value indicates the number of available credits.
      */
-  cost: number;
+  limit: number;
+  /** The start date for the usage and limit period.
+    If undefined it indicates the beginning of time.
+     */
+  start_date?: string;
+  /** The date when the total limit expires and potentially resets.
+    If undefined the limit does not reset.
+     */
+  end_date?: string;
+};
+export type ResourceLimitWithUsage = ResourceLimit & {
+  /** The credits used for the corresponding period and quota.
+    Not set if the usage is not known, e.g. for the per-user limit when no user is specified.
+     */
+  usage?: number;
+};
+export type ResourcePoolLimitsWithUsage = {
+  pool_id: number;
+  /** The total limit in credits for all users.
+    A negative value means unlimited usage, zero means no allowance for this pool
+    and a positive value indicates the number of available credits.
+     */
+  total_limit: ResourceLimitWithUsage;
+  /** Credit limit per week, per user.
+    A negative value means unlimited usage, zero means no allowance for this pool
+    and a positive value indicates the number of available credits.
+     */
+  user_limit: ResourceLimitWithUsage;
+};
+export type ResourcePoolLimitPut = {
+  /** Credit limit per week, per user.
+    A negative value means unlimited usage, zero means no allowance for this pool
+    and a positive value indicates the number of available credits.
+     */
+  user_limit: number;
 };
 export const {
   useGetResourcePoolsByResourcePoolIdUsageQuery,
   useGetResourcePoolsByResourcePoolIdLimitsQuery,
   usePutResourcePoolsByResourcePoolIdLimitsMutation,
   useDeleteResourcePoolsByResourcePoolIdLimitsMutation,
-  useGetResourcePoolsByResourcePoolIdClassesAndClassIdCostQuery,
-  usePutResourcePoolsByResourcePoolIdClassesAndClassIdCostMutation,
-  useDeleteResourcePoolsByResourcePoolIdClassesAndClassIdCostMutation,
 } = injectedRtkApi;
