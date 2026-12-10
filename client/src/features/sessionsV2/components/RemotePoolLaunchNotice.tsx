@@ -16,10 +16,13 @@
  * limitations under the License.
  */
 
+import cx from "classnames";
 import { useMemo } from "react";
-import { useSearchParams } from "react-router";
+import { Plugin } from "react-bootstrap-icons";
+import { Link, useSearchParams } from "react-router";
 
 import { WarnAlert } from "~/components/Alert";
+import useIntegrationLink from "~/features/connectedServices/useIntegrationLink.hook";
 import type { SessionLauncher } from "../api/sessionLaunchersV2.api";
 import {
   applyEnvVariableOverrides,
@@ -28,6 +31,7 @@ import {
   getResourcePoolRemoteKind,
 } from "../session.utils";
 import type { ImageToCheck } from "../sessionsV2.types";
+import useRemotePoolIntegration from "../useRemotePoolIntegration.hook";
 import useResourcePoolByClassId from "../useResourcePoolByClassId.hook";
 import {
   LauncherEnvEditHint,
@@ -65,6 +69,9 @@ export default function RemotePoolLaunchNotice({
     resourcePool,
   );
   const kind = getResourcePoolRemoteKind(resourcePool);
+  const { needsConnection, providerId, providerName } =
+    useRemotePoolIntegration(resourcePool);
+  const integrationLink = useIntegrationLink(providerId);
 
   if (resourcePool == null || kind == null) {
     return null;
@@ -76,6 +83,30 @@ export default function RemotePoolLaunchNotice({
         image={image}
         resourceClassId={resourceClassId}
       />
+      {needsConnection && (
+        <WarnAlert
+          className="mt-2"
+          data-cy="remote-pool-launch-integration"
+          dismissible={false}
+        >
+          <p>
+            Sessions on the <span className="fw-bold">{resourcePool.name}</span>{" "}
+            resource pool run with your{" "}
+            <span className="fw-bold">{providerName}</span> account, which is
+            not connected. Connect it from the{" "}
+            <Link to={integrationLink}>Integrations</Link> page, then launch
+            again.
+          </p>
+          <Link
+            className={cx("btn", "btn-outline-primary", "btn-sm")}
+            data-cy="remote-pool-launch-connect-integration"
+            to={integrationLink}
+          >
+            <Plugin className={cx("bi", "me-1")} />
+            Connect {providerName}
+          </Link>
+        </WarnAlert>
+      )}
       {missing.length > 0 && (
         <WarnAlert
           className="mt-2"

@@ -121,6 +121,7 @@ function assertCscsRequirementsInWizard() {
       .contains("a", "CSCS guide")
       .should("have.attr", "href");
     cy.getDataCy("image-platform-mismatch").should("not.exist");
+    cy.getDataCy("remote-pool-launch-integration").should("not.exist");
   });
   cy.getDataCy("prerequisites-wizard-submit")
     .should("be.enabled")
@@ -468,6 +469,50 @@ describe("remote resource pools - session launch", () => {
     cy.wait("@createSession")
       .its("request.body.resource_class_id")
       .should("eq", CSCS_RESOURCE_CLASS_ID);
+  });
+
+  it("asks to connect the integration and still launches", () => {
+    fixtures.listConnectedServicesConnections({ empty: true });
+    interceptCreateSession();
+    visitStartPage(CSCS_LAUNCHER_ID, "?SLURM_ACCOUNT=g159");
+
+    cy.getDataCy("prerequisites-wizard").should("be.visible");
+    cy.getDataCy("prerequisites-wizard-step-resourceClass-panel")
+      .should("have.attr", "aria-label", "Resource class, 1 pending")
+      .and("contain.text", "1 pending");
+    cy.getDataCy("prerequisites-wizard-step-content").within(() => {
+      cy.getDataCy("remote-pool-launch-integration")
+        .should("be.visible")
+        .and("contain.text", "not connected");
+      cy.getDataCy("remote-pool-launch-env").should("not.exist");
+      cy.getDataCy("remote-pool-launch-connect-integration")
+        .should("contain.text", "Connect")
+        .and("have.attr", "href")
+        .and("include", "/integrations");
+    });
+    cy.getDataCy("prerequisites-wizard-submit")
+      .should("be.enabled")
+      .and("contain.text", "Skip all and launch session")
+      .click();
+    cy.wait("@createSession")
+      .its("request.body.resource_class_id")
+      .should("eq", CSCS_RESOURCE_CLASS_ID);
+  });
+
+  it("counts a missing integration and a missing variable as two pending warnings", () => {
+    fixtures.listConnectedServicesConnections({ empty: true });
+    visitStartPage(CSCS_LAUNCHER_ID);
+
+    cy.getDataCy("prerequisites-wizard-step-resourceClass-panel")
+      .should("have.attr", "aria-label", "Resource class, 2 pending")
+      .and("contain.text", "2 pending");
+    cy.getDataCy("prerequisites-wizard-step-content").within(() => {
+      cy.getDataCy("remote-pool-launch-integration").should("be.visible");
+      cy.getDataCy("remote-pool-launch-env").should(
+        "contain.text",
+        "SLURM_ACCOUNT",
+      );
+    });
   });
 
   it("launches remote cluster sessions without requirements", () => {

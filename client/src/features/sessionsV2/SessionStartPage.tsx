@@ -400,6 +400,7 @@ function StartSessionFromLauncher({
   const remotePoolWarningCount = countRemotePoolWarningCategories(
     remotePoolIssues?.missingEnvVariables ?? [],
     remotePoolIssues?.imageCompatibility.isCompatible,
+    remotePoolIssues?.integration.needsConnection,
   );
   const snapshot = useFrozenValue(
     sessionLaunchSnapshotInput({
