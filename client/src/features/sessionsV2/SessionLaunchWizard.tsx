@@ -42,15 +42,13 @@ import {
 } from "./sessionLaunchWizard.utils";
 import SessionSshKeyStep from "./SessionSshKeyStep";
 import type { ImageToCheck } from "./sessionsV2.types";
-import {
-  applyLaunchSkips,
-  countResolvedSharedStep,
-} from "./sharedPrerequisites.utils";
+import { countResolvedSharedStep } from "./sharedPrerequisites.utils";
 import SharedPrerequisiteStepContent, {
   sharedPrerequisiteWizardStep,
 } from "./SharedPrerequisiteStep";
 import startSessionOptionsV2Slice from "./startSessionOptionsV2.slice";
 import type { StartSessionOptionsV2 } from "./startSessionOptionsV2.types";
+import useMarkLaunchStepsReady from "./useMarkLaunchStepsReady.hook";
 
 const LAUNCH_ONLY_STEP_LABELS = {
   resourceClass: "Resource class",
@@ -74,7 +72,7 @@ interface SessionLaunchWizardProps {
     diskStorage: number | undefined,
   ) => void;
   onResourceClassWarningsSkipped: (classId: number) => void;
-  onSkipStep: (stepId: SessionLaunchStepId) => void;
+  onSkipSteps: (stepIds: readonly SessionLaunchStepId[]) => void;
   project: Project;
   remotePoolWarningCount: number;
   repositories: GetRepositoriesApiResponse[] | undefined;
@@ -100,7 +98,7 @@ export default function SessionLaunchWizard({
   notice,
   onResourceClass,
   onResourceClassWarningsSkipped,
-  onSkipStep,
+  onSkipSteps,
   project,
   remotePoolWarningCount,
   repositories,
@@ -135,30 +133,7 @@ export default function SessionLaunchWizard({
     [dispatch],
   );
 
-  const markStepReady = useCallback(
-    (stepId: SessionLaunchStepId, configs: DataConnectorConfiguration[]) => {
-      if (stepId === "image") {
-        dispatch(startSessionOptionsV2Slice.actions.setImageReady(true));
-      } else if (stepId === "repositories") {
-        dispatch(startSessionOptionsV2Slice.actions.setRepositoriesReady(true));
-      } else if (stepId === "expiredDataConnectors") {
-        dispatch(
-          startSessionOptionsV2Slice.actions.setDataConnectorsExpirationReady(
-            true,
-          ),
-        );
-        return applyLaunchSkips(configs, [stepId]);
-      } else if (stepId === "sessionSecrets") {
-        dispatch(startSessionOptionsV2Slice.actions.setUserSecretsReady(true));
-      } else if (stepId === "sshKey") {
-        dispatch(startSessionOptionsV2Slice.actions.setSshKeysReady(true));
-      } else if (stepId === "storageCredentials") {
-        return applyLaunchSkips(configs, [stepId]);
-      }
-      return configs;
-    },
-    [dispatch],
-  );
+  const markStepsReady = useMarkLaunchStepsReady();
 
   const skipResourceClassWarnings = useCallback(() => {
     if (
@@ -182,16 +157,16 @@ export default function SessionLaunchWizard({
         skipResourceClassWarnings();
         return;
       }
-      onSkipStep(stepId);
-      const nextConfigs = markStepReady(stepId, dataConnectors);
+      onSkipSteps([stepId]);
+      const nextConfigs = markStepsReady([stepId], dataConnectors);
       if (nextConfigs !== dataConnectors) {
         storeCredentials(nextConfigs);
       }
     },
     [
       dataConnectors,
-      markStepReady,
-      onSkipStep,
+      markStepsReady,
+      onSkipSteps,
       skipResourceClassWarnings,
       storeCredentials,
     ],
@@ -202,15 +177,11 @@ export default function SessionLaunchWizard({
       return;
     }
     skipResourceClassWarnings();
-    for (const step of snapshot.steps) {
-      if (step.id !== "resourceClass") {
-        onSkipStep(step.id);
-      }
-    }
-    const nextConfigs = snapshot.steps.reduce(
-      (configs, step) => markStepReady(step.id, configs),
-      dataConnectors,
-    );
+    const stepIds = snapshot.steps
+      .map((step) => step.id)
+      .filter((stepId) => stepId !== "resourceClass");
+    onSkipSteps(stepIds);
+    const nextConfigs = markStepsReady(stepIds, dataConnectors);
     if (nextConfigs !== dataConnectors) {
       storeCredentials(nextConfigs);
     }
@@ -220,9 +191,9 @@ export default function SessionLaunchWizard({
     dataConnectors,
     dispatch,
     isRemotePoolCheckUnsettled,
-    markStepReady,
+    markStepsReady,
     onLaunch,
-    onSkipStep,
+    onSkipSteps,
     skipResourceClassWarnings,
     snapshot.steps,
     storageTesting,
@@ -244,6 +215,45 @@ export default function SessionLaunchWizard({
     sshReady: !sshKeyNeedsAttention(launcher, sshKeys),
   };
 
+  const renderStepContent = (step: SessionLaunchSnapshotStep): ReactNode => {
+    if (step.id === "resourceClass") {
+      return (
+        <SelectResourceClassStep
+          image={image}
+          isCustom={isCustomLaunch}
+          launcherClassAvailable={launcherClassAvailable}
+          launcherEnvVariables={launcher.env_variables}
+          launcherUrl={buildLauncherPageUrl(
+            project.namespace,
+            project.slug,
+            launcher.id,
+          )}
+          onCommit={onResourceClass}
+          onDiskValidChange={onResourceClassDiskValidChange}
+          resourceClassId={launcher.resource_class_id}
+        />
+      );
+    }
+    if (step.id === "image") {
+      return <SessionImageStep launcher={launcher} />;
+    }
+    if (step.id === "sshKey") {
+      return <SessionSshKeyStep />;
+    }
+    return (
+      <SharedPrerequisiteStepContent
+        dataConnectorConfigs={dataConnectors}
+        onCredentialsResolved={storeCredentials}
+        onStorageTestingChange={onStorageTestingChange}
+        project={project}
+        repositoriesReady={options.repositoriesReady}
+        sessionSecretSlotsWithSecrets={sessionSecretSlotsWithSecrets}
+        step={{ id: step.id, items: step.items }}
+        userSecretsReady={options.userSecretsReady}
+      />
+    );
+  };
+
   return (
     <PrerequisitesWizard
       isOpen
@@ -258,25 +268,7 @@ export default function SessionLaunchWizard({
       onSubmit={onSubmit}
       skipAllLabel="Launch now"
       steps={snapshot.steps.map((step) =>
-        toWizardStep(
-          step,
-          progress,
-          <SessionLaunchStepContent
-            dataConnectors={dataConnectors}
-            image={image}
-            isCustomLaunch={isCustomLaunch}
-            launcher={launcher}
-            launcherClassAvailable={launcherClassAvailable}
-            onCredentialsResolved={storeCredentials}
-            onResourceClass={onResourceClass}
-            onResourceClassDiskValidChange={onResourceClassDiskValidChange}
-            onStorageTestingChange={onStorageTestingChange}
-            options={options}
-            project={project}
-            sessionSecretSlotsWithSecrets={sessionSecretSlotsWithSecrets}
-            step={step}
-          />,
-        ),
+        toWizardStep(step, progress, renderStepContent(step)),
       )}
       submitLabel="Launch session"
       submitOutcome="launches the session"
@@ -390,71 +382,4 @@ function resourceClassWizardStep(
     isSatisfied: stepProgress.state === "done",
     content,
   };
-}
-
-function SessionLaunchStepContent({
-  dataConnectors,
-  image,
-  isCustomLaunch,
-  launcher,
-  launcherClassAvailable,
-  onCredentialsResolved,
-  onResourceClass,
-  onResourceClassDiskValidChange,
-  onStorageTestingChange,
-  options,
-  project,
-  sessionSecretSlotsWithSecrets,
-  step,
-}: {
-  dataConnectors: DataConnectorConfiguration[];
-  image?: ImageToCheck;
-  isCustomLaunch: boolean;
-  launcher: SessionLauncher;
-  launcherClassAvailable: boolean;
-  onCredentialsResolved: (configs: DataConnectorConfiguration[]) => void;
-  onResourceClass: SessionLaunchWizardProps["onResourceClass"];
-  onResourceClassDiskValidChange: (valid: boolean) => void;
-  onStorageTestingChange: (testing: boolean) => void;
-  options: StartSessionOptionsV2;
-  project: Project;
-  sessionSecretSlotsWithSecrets: SessionSecretSlotWithSecret[];
-  step: SessionLaunchSnapshotStep;
-}) {
-  if (step.id === "resourceClass") {
-    return (
-      <SelectResourceClassStep
-        image={image}
-        isCustom={isCustomLaunch}
-        launcherClassAvailable={launcherClassAvailable}
-        launcherEnvVariables={launcher.env_variables}
-        launcherUrl={buildLauncherPageUrl(
-          project.namespace,
-          project.slug,
-          launcher.id,
-        )}
-        onCommit={onResourceClass}
-        onDiskValidChange={onResourceClassDiskValidChange}
-        resourceClassId={launcher.resource_class_id}
-      />
-    );
-  }
-  if (step.id === "image") {
-    return <SessionImageStep launcher={launcher} />;
-  }
-  if (step.id === "sshKey") {
-    return <SessionSshKeyStep />;
-  }
-  return (
-    <SharedPrerequisiteStepContent
-      dataConnectorConfigs={dataConnectors}
-      onCredentialsResolved={onCredentialsResolved}
-      onStorageTestingChange={onStorageTestingChange}
-      project={project}
-      repositoriesReady={options.repositoriesReady}
-      sessionSecretSlotsWithSecrets={sessionSecretSlotsWithSecrets}
-      step={{ id: step.id, items: step.items }}
-      userSecretsReady={options.userSecretsReady}
-    />
-  );
 }

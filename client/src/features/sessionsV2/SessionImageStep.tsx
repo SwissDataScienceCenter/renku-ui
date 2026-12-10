@@ -35,9 +35,7 @@ const newTabProps = { target: "_blank" as const, rel: "noopener noreferrer" };
 interface SessionImageStepProps {
   launcher: SessionLauncher;
 }
-export default function SessionImageStep({
-  launcher,
-}: SessionImageStepProps) {
+export default function SessionImageStep({ launcher }: SessionImageStepProps) {
   const { params } = useContext(AppContext);
   const renkuContactEmail =
     params?.CONTACT_EMAIL ?? DEFAULT_APP_PARAMS.CONTACT_EMAIL;

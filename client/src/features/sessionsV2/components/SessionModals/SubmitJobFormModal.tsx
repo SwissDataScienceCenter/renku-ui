@@ -66,13 +66,13 @@ import SubmitJobEnvironmentSummary, {
   SubmitJobEnvironmentWarnings,
 } from "./SubmitJobEnvironmentSummary";
 import SubmitJobResourceClassField from "./SubmitJobResourceClassField";
-import type { SubmitJobFlow } from "./useSubmitJobFlow";
 import {
   getSubmitJobDefaultValues,
   isSubmitJobReviewValid,
   resolveDefaultResourceClass,
   type SubmitJobForm,
 } from "./useSubmitJobForm";
+import type { SubmitJobErrors } from "./useSubmitJobRequest";
 
 interface UseSubmitJobReviewFormArgs {
   isLauncherResourcesError: boolean;
@@ -235,10 +235,12 @@ export function useSubmitJobReviewForm({
 interface SubmitJobReviewFieldsProps {
   autoFocusSubmissionId?: boolean;
   launcher: SessionLauncher;
+  launcherResourcesError: unknown;
+  permissionsError: unknown;
   review: SubmitJobReviewFormApi;
-  showSubmitError?: boolean;
+  /** Rendered above the fields. The wizard shows these errors in its header. */
+  submitErrors?: SubmitJobErrors;
   showWarnings?: boolean;
-  submitJobFlow: SubmitJobFlow;
 }
 
 export function reviewSubmitDisabledReason(
@@ -259,43 +261,35 @@ export function reviewSubmitDisabledReason(
   return undefined;
 }
 
-export function submitJobErrorNotice(submitJobFlow: SubmitJobFlow) {
-  if (!hasSubmitJobError(submitJobFlow)) {
+export function submitJobErrorNotice(errors: SubmitJobErrors) {
+  if (
+    errors.buildRequestError == null &&
+    errors.credentialSaveError == null &&
+    errors.postSessionError == null
+  ) {
     return null;
   }
-  return <SubmitJobSubmitError submitJobFlow={submitJobFlow} />;
+  return <SubmitJobSubmitError errors={errors} />;
 }
 
-function hasSubmitJobError(submitJobFlow: SubmitJobFlow) {
-  return (
-    submitJobFlow.buildRequestError != null ||
-    submitJobFlow.credentialSaveError != null ||
-    submitJobFlow.postSessionResult.error != null
-  );
-}
-
-function SubmitJobSubmitError({
-  submitJobFlow,
-}: {
-  submitJobFlow: SubmitJobFlow;
-}) {
+function SubmitJobSubmitError({ errors }: { errors: SubmitJobErrors }) {
   return (
     <div
       className={cx("d-flex", "flex-column", "gap-3")}
       data-cy="submit-job-error"
     >
-      {submitJobFlow.credentialSaveError != null && (
-        <CredentialSaveFailure error={submitJobFlow.credentialSaveError} />
+      {errors.credentialSaveError != null && (
+        <CredentialSaveFailure error={errors.credentialSaveError} />
       )}
-      {submitJobFlow.buildRequestError != null && (
+      {errors.buildRequestError != null && (
         <WarnAlert className="mb-0" dismissible={false}>
-          <p className="mb-0">{submitJobFlow.buildRequestError}</p>
+          <p className="mb-0">{errors.buildRequestError}</p>
         </WarnAlert>
       )}
-      {submitJobFlow.postSessionResult.error != null && (
+      {errors.postSessionError != null && (
         <RtkOrDataServicesError
           dismissible={false}
-          error={submitJobFlow.postSessionResult.error}
+          error={errors.postSessionError}
         />
       )}
     </div>
@@ -305,10 +299,11 @@ function SubmitJobSubmitError({
 export function SubmitJobReviewFields({
   autoFocusSubmissionId = false,
   launcher,
+  launcherResourcesError,
+  permissionsError,
   review,
-  showSubmitError = true,
   showWarnings = false,
-  submitJobFlow,
+  submitErrors,
 }: SubmitJobReviewFieldsProps) {
   const {
     areFormInputsDisabled,
@@ -329,12 +324,9 @@ export function SubmitJobReviewFields({
   const sessions = launcherSessions ?? [];
 
   if (isPermissionsError) {
-    if (isRtkQueryError(submitJobFlow.permissionsError)) {
+    if (isRtkQueryError(permissionsError)) {
       return (
-        <RtkOrDataServicesError
-          dismissible={false}
-          error={submitJobFlow.permissionsError}
-        />
+        <RtkOrDataServicesError dismissible={false} error={permissionsError} />
       );
     }
     return (
@@ -349,14 +341,13 @@ export function SubmitJobReviewFields({
   return (
     <div className={cx("d-flex", "flex-column", "gap-3")}>
       {showWarnings && <SubmitJobEnvironmentWarnings launcher={launcher} />}
-      {showSubmitError && submitJobErrorNotice(submitJobFlow)}
-      {isLauncherResourcesError &&
-        submitJobFlow.launcherResourcesError != null && (
-          <RtkOrDataServicesError
-            dismissible={false}
-            error={submitJobFlow.launcherResourcesError}
-          />
-        )}
+      {submitErrors != null && submitJobErrorNotice(submitErrors)}
+      {isLauncherResourcesError && launcherResourcesError != null && (
+        <RtkOrDataServicesError
+          dismissible={false}
+          error={launcherResourcesError}
+        />
+      )}
       {isFormLoading ? (
         <Loader inline size={16} />
       ) : (
@@ -456,19 +447,25 @@ export function SubmitJobReviewFields({
 
 export interface SubmitJobFormModalProps {
   isOpen: boolean;
+  isSubmitting: boolean;
   launcher: SessionLauncher;
+  launcherResourcesError: unknown;
   onSubmit: (data: SubmitJobForm) => void;
+  permissionsError: unknown;
   review: SubmitJobReviewFormApi;
-  submitJobFlow: SubmitJobFlow;
+  submitErrors: SubmitJobErrors;
   toggle: () => void;
 }
 
 export default function SubmitJobFormModal({
   isOpen,
+  isSubmitting,
   launcher,
+  launcherResourcesError,
   onSubmit,
+  permissionsError,
   review,
-  submitJobFlow,
+  submitErrors,
   toggle,
 }: SubmitJobFormModalProps) {
   const submit = review.handleSubmit((data) => {
@@ -496,8 +493,10 @@ export default function SubmitJobFormModal({
             <SubmitJobReviewFields
               autoFocusSubmissionId
               launcher={launcher}
+              launcherResourcesError={launcherResourcesError}
+              permissionsError={permissionsError}
               review={review}
-              submitJobFlow={submitJobFlow}
+              submitErrors={submitErrors}
             />
           </div>
         </Form>
@@ -509,16 +508,16 @@ export default function SubmitJobFormModal({
         <Button
           color="primary"
           data-cy="submit-job-confirm-button"
-          disabled={!review.canSubmitReview || submitJobFlow.isSubmitting}
+          disabled={!review.canSubmitReview || isSubmitting}
           onClick={submit}
           type="button"
         >
-          {submitJobFlow.isSubmitting ? (
+          {isSubmitting ? (
             <Loader className="me-1" inline size={16} />
           ) : (
             <Send className={cx("bi", "me-1")} />
           )}
-          {submitJobFlow.isSubmitting ? "Submitting job" : "Submit job"}
+          {isSubmitting ? "Submitting job" : "Submit job"}
         </Button>
       </ModalFooter>
     </Modal>

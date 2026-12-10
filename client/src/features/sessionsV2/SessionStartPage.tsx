@@ -80,6 +80,7 @@ import type {
   StartSessionOptionsV2,
 } from "./startSessionOptionsV2.types";
 import useSessionLaunchState from "./useSessionLaunchState.hook";
+import useSkippedSteps from "./useSkippedSteps.hook";
 
 import progressBoxStyles from "~/components/progress/ProgressBox.module.scss";
 
@@ -329,9 +330,8 @@ function StartSessionFromLauncher({
   const [credentialSaveError, setCredentialSaveError] = useState<
     CredentialSaveError | undefined
   >(undefined);
-  const [skippedLaunchStepIds, setSkippedLaunchStepIds] = useState<
-    SessionLaunchStepId[]
-  >([]);
+  const [skippedLaunchStepIds, skipLaunchSteps] =
+    useSkippedSteps<SessionLaunchStepId>();
   const [skippedResourceClassId, setSkippedResourceClassId] = useState<
     number | null
   >(null);
@@ -421,11 +421,6 @@ function StartSessionFromLauncher({
     }),
     buildSessionLaunchSnapshot,
   );
-  const skipLaunchStep = useCallback((stepId: SessionLaunchStepId) => {
-    setSkippedLaunchStepIds((current) =>
-      current.includes(stepId) ? current : [...current, stepId],
-    );
-  }, []);
   const skipResourceClassWarnings = useCallback((classId: number) => {
     setSkippedResourceClassId(classId);
   }, []);
@@ -553,7 +548,7 @@ function StartSessionFromLauncher({
           }}
           onResourceClass={setResourceClass}
           onResourceClassWarningsSkipped={skipResourceClassWarnings}
-          onSkipStep={skipLaunchStep}
+          onSkipSteps={skipLaunchSteps}
           project={project}
           remotePoolWarningCount={remotePoolWarningCount}
           repositories={repositories}

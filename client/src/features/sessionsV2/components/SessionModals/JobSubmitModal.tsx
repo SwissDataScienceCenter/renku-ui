@@ -188,7 +188,7 @@ function JobSubmitModalOpen({
         hasWritePermission={submitJobFlow.hasWritePermission}
         isSubmitting={submitJobFlow.isSubmitting}
         launcher={launcher}
-        notice={submitJobErrorNotice(submitJobFlow)}
+        notice={submitJobErrorNotice(submitJobFlow.submitErrors)}
         onCancel={toggle}
         onDataConnectorsChange={submitJobFlow.setDataConnectorConfigs}
         onSkipSteps={submitJobFlow.skipPrerequisiteSteps}
@@ -199,10 +199,10 @@ function JobSubmitModalOpen({
         reviewContent={
           <SubmitJobReviewFields
             launcher={launcher}
+            launcherResourcesError={submitJobFlow.launcherResourcesError}
+            permissionsError={submitJobFlow.permissionsError}
             review={review}
-            showSubmitError={false}
             showWarnings
-            submitJobFlow={submitJobFlow}
           />
         }
         sessionSecretSlotsWithSecrets={
@@ -218,15 +218,18 @@ function JobSubmitModalOpen({
   return (
     <SubmitJobFormModal
       isOpen
+      isSubmitting={submitJobFlow.isSubmitting}
       launcher={launcher}
+      launcherResourcesError={submitJobFlow.launcherResourcesError}
       onSubmit={(data) =>
         submitJobFlow.requestSubmit(
           data,
           submitJobFlow.dataConnectorConfigs ?? [],
         )
       }
+      permissionsError={submitJobFlow.permissionsError}
       review={review}
-      submitJobFlow={submitJobFlow}
+      submitErrors={submitJobFlow.submitErrors}
       toggle={toggle}
     />
   );
