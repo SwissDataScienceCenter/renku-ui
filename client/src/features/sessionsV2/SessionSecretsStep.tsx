@@ -64,7 +64,7 @@ interface VisibleItem {
   label: string;
 }
 
-interface SessionSecretsModalProps {
+interface SessionSecretsStepProps {
   project: Project;
   sessionSecretSlotsWithSecrets: SessionSecretSlotWithSecret[];
   requires?: string;
@@ -72,13 +72,13 @@ interface SessionSecretsModalProps {
   visibleItems: VisibleItem[];
 }
 
-export default function SessionSecretsModal({
+export default function SessionSecretsStep({
   project,
   sessionSecretSlotsWithSecrets,
   requires = "a value before launching the session",
   userSecretsReady = false,
   visibleItems,
-}: SessionSecretsModalProps) {
+}: SessionSecretsStepProps) {
   const { data: user } = useGetUserQueryState();
   const pinnedSecrets = useMemo(() => {
     const byId = new Map(

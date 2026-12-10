@@ -23,7 +23,7 @@ import { Button } from "reactstrap";
 
 import { ABSOLUTE_ROUTES } from "~/routing/routes.constants";
 
-export default function SessionSshKeyRequiredModal() {
+export default function SessionSshKeyStep() {
   return (
     <div data-cy="session-ssh-key-required-modal">
       <p data-cy="session-ssh-key-required-warning">

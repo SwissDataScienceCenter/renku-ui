@@ -37,14 +37,14 @@ interface VisibleItem {
   label: string;
 }
 
-interface SessionExpiredDataConnectorsModalProps {
+interface SessionExpiredDataConnectorsStepProps {
   dataConnectors: SessionStartDataConnectorConfiguration[];
   visibleItems: VisibleItem[];
 }
-export default function SessionExpiredDataConnectorsModal({
+export default function SessionExpiredDataConnectorsStep({
   dataConnectors,
   visibleItems,
-}: SessionExpiredDataConnectorsModalProps) {
+}: SessionExpiredDataConnectorsStepProps) {
   const rows = useMemo(
     () => expiredConnectorRows(dataConnectors, visibleItems),
     [dataConnectors, visibleItems],

@@ -22,9 +22,9 @@ import type { WizardStep } from "~/components/prerequisitesWizard/prerequisitesW
 import type { DataConnectorConfiguration } from "../dataConnectorsV2/components/useDataConnectorConfiguration.hook";
 import type { SessionSecretSlotWithSecret } from "../ProjectPageV2/ProjectPageContent/SessionSecrets/sessionSecrets.types";
 import type { Project } from "../projectsV2/api/projectV2.api";
-import SessionExpiredDataConnectorsModal from "./SessionExpiredDataConnectorsModal";
-import SessionRepositoriesModal from "./SessionRepositoriesModal";
-import SessionSecretsModal from "./SessionSecretsModal";
+import SessionExpiredDataConnectorsStep from "./SessionExpiredDataConnectorsStep";
+import SessionRepositoriesStep from "./SessionRepositoriesStep";
+import SessionSecretsStep from "./SessionSecretsStep";
 import SessionStorageCredentials from "./SessionStorageCredentials";
 import type {
   SharedPrerequisiteStep,
@@ -95,7 +95,7 @@ export default function SharedPrerequisiteStepContent({
   const copy = SHARED_STEP_COPY[context];
   if (step.id === "repositories") {
     return (
-      <SessionRepositoriesModal
+      <SessionRepositoriesStep
         project={project}
         repositoriesReady={repositoriesReady}
         visibleItems={step.items}
@@ -105,7 +105,7 @@ export default function SharedPrerequisiteStepContent({
   }
   if (step.id === "expiredDataConnectors") {
     return (
-      <SessionExpiredDataConnectorsModal
+      <SessionExpiredDataConnectorsStep
         dataConnectors={dataConnectorConfigs}
         visibleItems={step.items}
       />
@@ -113,7 +113,7 @@ export default function SharedPrerequisiteStepContent({
   }
   if (step.id === "sessionSecrets") {
     return (
-      <SessionSecretsModal
+      <SessionSecretsStep
         project={project}
         requires={copy.secretRequirement}
         sessionSecretSlotsWithSecrets={sessionSecretSlotsWithSecrets}

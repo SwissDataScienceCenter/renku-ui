@@ -49,7 +49,7 @@ import {
   FetchingResourcePools,
 } from "./ResourceClassWarning";
 
-interface SelectResourceClassModalProps {
+interface SelectResourceClassStepProps {
   image?: ImageToCheck;
   launcherClassAvailable: boolean;
   launcherEnvVariables: SessionLauncher["env_variables"];
@@ -62,7 +62,7 @@ interface SelectResourceClassModalProps {
   resourceClassId?: number | null;
   isCustom: boolean;
 }
-export function SelectResourceClassModal({
+export function SelectResourceClassStep({
   image,
   launcherClassAvailable,
   launcherEnvVariables,
@@ -71,7 +71,7 @@ export function SelectResourceClassModal({
   onDiskValidChange,
   resourceClassId,
   isCustom,
-}: SelectResourceClassModalProps) {
+}: SelectResourceClassStepProps) {
   const {
     data: resourcePools,
     isLoading,
@@ -199,7 +199,7 @@ function ResourceClassFields({
   launcherUrl,
 }: {
   intro: ReactNode;
-  onCommit: SelectResourceClassModalProps["onCommit"];
+  onCommit: SelectResourceClassStepProps["onCommit"];
   onDiskValidChange?: (valid: boolean) => void;
   resourcePools: ResourcePoolWithIdFiltered[];
   savedSessionClassId: number;

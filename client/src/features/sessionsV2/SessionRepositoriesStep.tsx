@@ -46,18 +46,18 @@ interface VisibleItem {
   label: string;
 }
 
-interface SessionRepositoriesModalProps {
+interface SessionRepositoriesStepProps {
   project: Project;
   repositoriesReady?: boolean;
   visibleItems: VisibleItem[];
   warningIntro?: string;
 }
-export default function SessionRepositoriesModal({
+export default function SessionRepositoriesStep({
   project,
   repositoriesReady = false,
   visibleItems,
   warningIntro = "your attention before launching the session",
-}: SessionRepositoriesModalProps) {
+}: SessionRepositoriesStepProps) {
   const projectPermissions = useProjectPermissions({ projectId: project.id });
   const { data, error, isLoading } = useGetRepositoriesQuery(
     project.repositories ?? [],

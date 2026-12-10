@@ -29,9 +29,9 @@ import type { GetRepositoriesApiResponse } from "../repositories/api/repositorie
 import type { SshKey } from "../usersV2/api/users.api";
 import type { ResourceClassWithId } from "./api/computeResources.api";
 import type { SessionLauncher } from "./api/sessionLaunchersV2.api";
-import { SelectResourceClassModal } from "./components/SessionModals/SelectResourceClass";
+import { SelectResourceClassStep } from "./components/SessionModals/SelectResourceClassStep";
 import { buildLauncherPageUrl } from "./session.utils";
-import SessionImageModal from "./SessionImageModal";
+import SessionImageStep from "./SessionImageStep";
 import { sshKeyNeedsAttention } from "./sessionLaunchValidation.utils";
 import {
   getResourceClassStepProgress,
@@ -40,7 +40,7 @@ import {
   type SessionLaunchSnapshotStep,
   type SessionLaunchStepId,
 } from "./sessionLaunchWizard.utils";
-import SessionSshKeyRequiredModal from "./SessionSshKeyRequiredModal";
+import SessionSshKeyStep from "./SessionSshKeyStep";
 import type { ImageToCheck } from "./sessionsV2.types";
 import {
   applyLaunchSkips,
@@ -423,7 +423,7 @@ function SessionLaunchStepContent({
 }) {
   if (step.id === "resourceClass") {
     return (
-      <SelectResourceClassModal
+      <SelectResourceClassStep
         image={image}
         isCustom={isCustomLaunch}
         launcherClassAvailable={launcherClassAvailable}
@@ -440,10 +440,10 @@ function SessionLaunchStepContent({
     );
   }
   if (step.id === "image") {
-    return <SessionImageModal launcher={launcher} />;
+    return <SessionImageStep launcher={launcher} />;
   }
   if (step.id === "sshKey") {
-    return <SessionSshKeyRequiredModal />;
+    return <SessionSshKeyStep />;
   }
   return (
     <SharedPrerequisiteStepContent

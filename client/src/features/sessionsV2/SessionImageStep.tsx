@@ -32,12 +32,12 @@ import SessionImageBadge from "./components/SessionStatus/SessionImageBadge";
 
 const newTabProps = { target: "_blank" as const, rel: "noopener noreferrer" };
 
-interface SessionImageModalProps {
+interface SessionImageStepProps {
   launcher: SessionLauncher;
 }
-export default function SessionImageModal({
+export default function SessionImageStep({
   launcher,
-}: SessionImageModalProps) {
+}: SessionImageStepProps) {
   const { params } = useContext(AppContext);
   const renkuContactEmail =
     params?.CONTACT_EMAIL ?? DEFAULT_APP_PARAMS.CONTACT_EMAIL;
