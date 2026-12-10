@@ -948,6 +948,12 @@ export type IngressAnnotations = {
 };
 export type TlsSecretName = string;
 export type StorageClassName = string;
+export type SshSettings = {
+  target_host: string;
+  target_port: number;
+  username: string;
+  public_host_key: string;
+};
 export type ClusterWithId = {
   name: Name;
   config_name: ConfigName;
@@ -962,6 +968,8 @@ export type ClusterWithId = {
   session_storage_class?: StorageClassName;
   service_account_name?: string;
   session_ingress_use_default_cluster_tls_cert: boolean;
+  ssh_public_key?: string;
+  ssh_settings?: SshSettings;
 };
 export type ClustersWithId = ClusterWithId[];
 export type K8SResourceName = string;
@@ -978,8 +986,15 @@ export type Cluster = {
   session_storage_class?: StorageClassName;
   service_account_name?: K8SResourceName;
   session_ingress_use_default_cluster_tls_cert?: boolean;
+  ssh_settings?: SshSettings;
 };
 export type K8SResourceNamePatch = string;
+export type SshSettingsPatch = {
+  target_host?: string;
+  target_port?: number;
+  username?: string;
+  public_host_key?: string;
+};
 export type ClusterPatch = {
   name?: Name;
   config_name?: ConfigName;
@@ -993,6 +1008,7 @@ export type ClusterPatch = {
   session_storage_class?: StorageClassName;
   service_account_name?: K8SResourceNamePatch;
   session_ingress_use_default_cluster_tls_cert?: boolean;
+  ssh_settings?: SshSettingsPatch;
 };
 export type ResourceFlavor = {
   id: Ulid;
@@ -1331,11 +1347,12 @@ export type StorageQuotaPatch = {
   total_size?: MaxStorageSize;
   max_size?: MaxStorageSize;
 };
+export type UsedStorageSize = number;
 export type FreeStorageSize = number;
 export type StorageQuotaResources = {
   id: Ulid;
-  allocated_size: FreeStorageSize;
-  requested_size: FreeStorageSize;
+  allocated_size: UsedStorageSize;
+  requested_size: UsedStorageSize;
   free_size: FreeStorageSize;
 };
 export type Version = {
