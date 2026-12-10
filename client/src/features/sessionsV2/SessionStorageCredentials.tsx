@@ -47,6 +47,7 @@ import {
   applyStorageCredentialUpdate,
   isStorageCredentialResolved,
   isStorageCredentialTested,
+  mergeStorageCredentialServerFields,
   storageCredentialList,
 } from "./sessionStorageCredentials.utils";
 
@@ -133,11 +134,16 @@ export default function SessionStorageCredentials({
     onCredentialResolvedRef.current = onCredentialResolved;
   }, [onCredentialResolved]);
 
+  const visibleConfigs = mergeStorageCredentialServerFields(
+    configs,
+    dataConnectorConfigs,
+  );
+
   if (credentialConfigs.length < 1) {
     return null;
   }
 
-  const pendingCount = configs.filter(
+  const pendingCount = visibleConfigs.filter(
     (config) => !isStorageCredentialResolved(config),
   ).length;
   const credentialAction =
@@ -156,7 +162,7 @@ export default function SessionStorageCredentials({
         </p>
       )}
       <Accordion open={openIds} toggle={toggle}>
-        {configs.map((config) => (
+        {visibleConfigs.map((config) => (
           <SessionStorageCredentialItem
             key={config.dataConnector.id}
             config={config}

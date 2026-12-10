@@ -39,6 +39,12 @@ export const SHARED_PREREQUISITE_STEP_IDS = [
 export type SharedPrerequisiteStepId =
   (typeof SHARED_PREREQUISITE_STEP_IDS)[number];
 
+export function isSharedPrerequisiteStepId(
+  stepId: string,
+): stepId is SharedPrerequisiteStepId {
+  return (SHARED_PREREQUISITE_STEP_IDS as readonly string[]).includes(stepId);
+}
+
 export type SessionLaunchStepId =
   | "resourceClass"
   | "image"
@@ -87,6 +93,12 @@ const LAUNCH_STEP_ORDER: SessionLaunchStepId[] = [
   "sshKey",
   "storageCredentials",
 ];
+
+export function isSessionLaunchStepId(
+  stepId: string,
+): stepId is SessionLaunchStepId {
+  return (LAUNCH_STEP_ORDER as readonly string[]).includes(stepId);
+}
 
 function stepsWithItems<StepId extends string>(
   order: readonly StepId[],
@@ -291,31 +303,35 @@ export function countResolvedSharedStep(
   if (progress.skipped) {
     return step.items.length;
   }
-  if (step.id === "repositories") {
-    return countResolvedRepositories(
-      step.items,
-      progress.repositories,
-      progress.hasWritePermission,
-    );
+  switch (step.id) {
+    case "repositories":
+      return countResolvedRepositories(
+        step.items,
+        progress.repositories,
+        progress.hasWritePermission,
+      );
+    case "expiredDataConnectors":
+      return countResolvedConnectors(
+        step.items,
+        progress.dataConnectors,
+        isDataConnectorExpired,
+      );
+    case "sessionSecrets":
+      return countResolvedSecrets(
+        step.items,
+        progress.sessionSecretSlotsWithSecrets,
+      );
+    case "storageCredentials":
+      return countResolvedConnectors(
+        step.items,
+        progress.dataConnectors,
+        doesCloudStorageNeedCredentials,
+      );
+    default: {
+      const unhandled: never = step.id;
+      throw new Error(`Unknown prerequisite step: ${unhandled}`);
+    }
   }
-  if (step.id === "expiredDataConnectors") {
-    return countResolvedConnectors(
-      step.items,
-      progress.dataConnectors,
-      isDataConnectorExpired,
-    );
-  }
-  if (step.id === "sessionSecrets") {
-    return countResolvedSecrets(
-      step.items,
-      progress.sessionSecretSlotsWithSecrets,
-    );
-  }
-  return countResolvedConnectors(
-    step.items,
-    progress.dataConnectors,
-    doesCloudStorageNeedCredentials,
-  );
 }
 
 export interface ResourceClassStepProgressInput {

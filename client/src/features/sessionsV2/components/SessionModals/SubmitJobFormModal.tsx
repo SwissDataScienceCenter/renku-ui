@@ -241,6 +241,24 @@ interface SubmitJobReviewFieldsProps {
   submitJobFlow: SubmitJobFlow;
 }
 
+export function reviewSubmitDisabledReason(
+  review: SubmitJobReviewFormApi,
+): string | undefined {
+  if (!review.isReviewValid || review.isFormLoading) {
+    return undefined;
+  }
+  if (review.isPermissionsError) {
+    return "Project permissions could not be loaded.";
+  }
+  if (review.isLauncherResourcesError) {
+    return "Launcher resources could not be loaded.";
+  }
+  if (!review.displayLaunchSession) {
+    return "The environment is not ready to run this job.";
+  }
+  return undefined;
+}
+
 export function submitJobErrorNotice(submitJobFlow: SubmitJobFlow) {
   if (!hasSubmitJobError(submitJobFlow)) {
     return null;

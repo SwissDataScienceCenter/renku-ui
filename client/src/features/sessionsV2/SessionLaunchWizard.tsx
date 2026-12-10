@@ -37,6 +37,7 @@ import {
   applyLaunchSkips,
   countResolvedSharedStep,
   getResourceClassStepProgress,
+  isSessionLaunchStepId,
   type SessionLaunchSnapshot,
   type SessionLaunchSnapshotStep,
   type SessionLaunchStepId,
@@ -70,12 +71,14 @@ interface SessionLaunchWizardProps {
     resourceClass: ResourceClassWithId,
     diskStorage: number | undefined,
   ) => void;
+  onResourceClassWarningsSkipped: (classId: number) => void;
   onSkipStep: (stepId: SessionLaunchStepId) => void;
   project: Project;
   remotePoolWarningCount: number;
   repositories: GetRepositoriesApiResponse[] | undefined;
   notice?: ReactNode;
   sessionSecretSlotsWithSecrets: SessionSecretSlotWithSecret[];
+  skippedResourceClassId: number | null;
   skippedStepIds: readonly SessionLaunchStepId[];
   snapshot: SessionLaunchSnapshot;
   sshKeys: SshKey[] | undefined;
@@ -94,11 +97,13 @@ export default function SessionLaunchWizard({
   onLaunch,
   notice,
   onResourceClass,
+  onResourceClassWarningsSkipped,
   onSkipStep,
   project,
   remotePoolWarningCount,
   repositories,
   sessionSecretSlotsWithSecrets,
+  skippedResourceClassId,
   skippedStepIds,
   snapshot,
   sshKeys,
@@ -112,9 +117,6 @@ export default function SessionLaunchWizard({
     [options.dataConnectors],
   );
   const [resourceClassDiskValid, setResourceClassDiskValid] = useState(true);
-  const [skippedResourceClassId, setSkippedResourceClassId] = useState<
-    number | null
-  >(null);
   const [storageTesting, setStorageTesting] = useState(false);
   const onResourceClassDiskValidChange = useCallback((valid: boolean) => {
     setResourceClassDiskValid(valid);
@@ -164,19 +166,21 @@ export default function SessionLaunchWizard({
     ) {
       return;
     }
-    setSkippedResourceClassId(options.sessionClass);
+    onResourceClassWarningsSkipped(options.sessionClass);
   }, [
     isRemotePoolCheckUnsettled,
+    onResourceClassWarningsSkipped,
     options.sessionClass,
     resourceClassDiskValid,
   ]);
 
   const skipStep = useCallback(
     (stepId: SessionLaunchStepId) => {
-      onSkipStep(stepId);
       if (stepId === "resourceClass") {
         skipResourceClassWarnings();
+        return;
       }
+      onSkipStep(stepId);
       const nextConfigs = markStepReady(stepId, dataConnectors);
       if (nextConfigs !== dataConnectors) {
         storeCredentials(nextConfigs);
@@ -197,7 +201,9 @@ export default function SessionLaunchWizard({
     }
     skipResourceClassWarnings();
     for (const step of snapshot.steps) {
-      onSkipStep(step.id);
+      if (step.id !== "resourceClass") {
+        onSkipStep(step.id);
+      }
     }
     const nextConfigs = snapshot.steps.reduce(
       (configs, step) => markStepReady(step.id, configs),
@@ -242,7 +248,11 @@ export default function SessionLaunchWizard({
       isSubmitDisabled={storageTesting}
       notice={notice}
       onCancel={onCancel}
-      onContinue={(stepId) => skipStep(stepId as SessionLaunchStepId)}
+      onContinue={(stepId) => {
+        if (isSessionLaunchStepId(stepId)) {
+          skipStep(stepId);
+        }
+      }}
       onSubmit={onSubmit}
       skipAllLabel="Launch now"
       steps={snapshot.steps.map((step) =>
@@ -354,7 +364,7 @@ function resourceClassWizardStep(
       label,
       isRequired: true,
       isSatisfied: false,
-      isContinueDisabled: true,
+      isNavigationLocked: true,
       pendingText: "Checking",
       content,
     };
@@ -421,7 +431,7 @@ function SessionLaunchStepContent({
           project.slug,
           launcher.id,
         )}
-        onContinue={onResourceClass}
+        onCommit={onResourceClass}
         onDiskValidChange={onResourceClassDiskValidChange}
         resourceClassId={launcher.resource_class_id}
       />

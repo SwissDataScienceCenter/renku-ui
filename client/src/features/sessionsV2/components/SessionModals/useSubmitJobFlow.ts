@@ -31,6 +31,7 @@ import { buildJobSessionPostRequest } from "../../session.utils";
 import {
   buildSharedPrerequisiteSteps,
   mergeConnectorServerFields,
+  type SharedPrerequisiteStepId,
 } from "../../sessionLaunchWizard.utils";
 import type { SessionStartDataConnectorConfiguration } from "../../startSessionOptionsV2.types";
 import useSessionLaunchPrerequisites from "../../useSessionLaunchPrerequisites.hook";
@@ -75,6 +76,9 @@ export default function useSubmitJobFlow({
   const [dataConnectorConfigs, setDataConnectorConfigs] = useState<
     SessionStartDataConnectorConfiguration[] | null
   >(null);
+  const [skippedStepIds, setSkippedStepIds] = useState<
+    SharedPrerequisiteStepId[]
+  >([]);
 
   const settled =
     !prerequisites.isInitialLoading &&
@@ -185,6 +189,22 @@ export default function useSubmitJobFlow({
     }
   }, [postSessionResult.isError, submitRequested]);
 
+  const skipPrerequisiteSteps = useCallback(
+    (stepIds: readonly SharedPrerequisiteStepId[]) => {
+      setSkippedStepIds((current) => {
+        const next = new Set(current);
+        for (const stepId of stepIds) {
+          next.add(stepId);
+        }
+        if (next.size === current.length) {
+          return current;
+        }
+        return [...next];
+      });
+    },
+    [],
+  );
+
   const requestSubmit = useCallback(
     (
       data: SubmitJobForm,
@@ -247,6 +267,8 @@ export default function useSubmitJobFlow({
     repositories: prerequisites.repositories,
     repositoriesError: prerequisites.repositoriesError,
     requestSubmit,
+    skipPrerequisiteSteps,
+    skippedStepIds,
     submissionId: pendingSubmit?.submissionId,
     sessionSecretSlotsWithSecrets: prerequisites.sessionSecretSlotsWithSecrets,
     setDataConnectorConfigs,

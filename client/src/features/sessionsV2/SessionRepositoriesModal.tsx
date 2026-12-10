@@ -32,16 +32,14 @@ import {
   RepositoryCallToActionAlert,
   RepositoryPermissionsBadge,
 } from "../ProjectPageV2/ProjectPageContent/CodeRepositories/CodeRepositoryDisplay";
-import {
-  getRepositoryName,
-  shouldInterrupt,
-} from "../ProjectPageV2/ProjectPageContent/CodeRepositories/repositories.utils";
+import { getRepositoryName } from "../ProjectPageV2/ProjectPageContent/CodeRepositories/repositories.utils";
 import useProjectPermissions from "../ProjectPageV2/utils/useProjectPermissions.hook";
 import type { Project } from "../projectsV2/api/projectV2.api";
 import {
   GetRepositoriesApiResponse,
   useGetRepositoriesQuery,
 } from "../repositories/api/repositories.api";
+import { repositoriesNeedAttention } from "./sessionLaunchValidation.utils";
 
 interface VisibleItem {
   id: string;
@@ -75,13 +73,15 @@ export default function SessionRepositoriesModal({
     );
     return visibleItems.map((item) => {
       const repository = byUrl.get(item.id);
+      const needsAttention = repositoriesNeedAttention(
+        repository == null ? undefined : [repository],
+        hasWriteAccess,
+      );
       return {
         item,
-        pending: repositoryNeedsAttention(repository, hasWriteAccess),
+        pending: needsAttention,
         repository,
-        skipped:
-          repositoriesReady &&
-          repositoryNeedsAttention(repository, hasWriteAccess),
+        skipped: repositoriesReady && needsAttention,
       };
     });
   }, [data, hasWriteAccess, repositoriesReady, visibleItems]);
@@ -107,19 +107,6 @@ export default function SessionRepositoriesModal({
     );
 
   return <div data-cy="session-repositories-modal">{content}</div>;
-}
-
-function repositoryNeedsAttention(
-  repository: GetRepositoriesApiResponse | undefined,
-  hasWriteAccess: boolean,
-): boolean {
-  if (repository == null) {
-    return false;
-  }
-  return (
-    !!repository.error ||
-    (!!repository.data && shouldInterrupt(repository.data, hasWriteAccess))
-  );
 }
 
 function PinnedRepositoryList({

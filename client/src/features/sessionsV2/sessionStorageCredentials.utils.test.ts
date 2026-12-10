@@ -23,6 +23,7 @@ import type { DataConnectorConfiguration } from "../dataConnectorsV2/components/
 import {
   applyStorageCredentialUpdate,
   isStorageCredentialResolved,
+  mergeStorageCredentialServerFields,
 } from "./sessionStorageCredentials.utils";
 
 function connector(
@@ -64,6 +65,41 @@ describe("isStorageCredentialResolved", () => {
         }),
       ),
     ).toBe(false);
+  });
+});
+
+describe("mergeStorageCredentialServerFields", () => {
+  it("keeps the same list when skip and saved fields are unchanged", () => {
+    const current = [connector("a", { savedCredentialFields: ["token"] })];
+    const incoming = [
+      connector("a", {
+        savedCredentialFields: ["token"],
+        sensitiveFieldValues: { password: "server" },
+      }),
+    ];
+
+    expect(mergeStorageCredentialServerFields(current, incoming)).toBe(current);
+  });
+
+  it("copies skip and saved fields without replacing typed values", () => {
+    const current = [
+      connector("a", { sensitiveFieldValues: { password: "typed" } }),
+    ];
+    const incoming = [
+      connector("a", {
+        savedCredentialFields: ["password"],
+        sensitiveFieldValues: { password: "" },
+        skip: true,
+      }),
+      connector("other"),
+    ];
+
+    const next = mergeStorageCredentialServerFields(current, incoming);
+
+    expect(next).not.toBe(current);
+    expect(next[0]?.skip).toBe(true);
+    expect(next[0]?.savedCredentialFields).toEqual(["password"]);
+    expect(next[0]?.sensitiveFieldValues.password).toBe("typed");
   });
 });
 

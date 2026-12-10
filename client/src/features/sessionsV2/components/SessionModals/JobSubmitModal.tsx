@@ -27,6 +27,9 @@ import type { SessionLauncher } from "../../api/sessionLaunchersV2.api";
 import SaveCloudStorageCredentials from "../../SaveCloudStorageCredentials";
 import JobSubmitWizard from "./JobSubmitWizard";
 import SubmitJobFormModal, {
+  reviewSubmitDisabledReason,
+  submitJobErrorNotice,
+  SubmitJobReviewFields,
   useSubmitJobReviewForm,
 } from "./SubmitJobFormModal";
 import useSubmitJobFlow from "./useSubmitJobFlow";
@@ -183,18 +186,31 @@ function JobSubmitModalOpen({
       <JobSubmitWizard
         dataConnectorConfigs={submitJobFlow.dataConnectorConfigs}
         hasWritePermission={submitJobFlow.hasWritePermission}
+        isSubmitting={submitJobFlow.isSubmitting}
         launcher={launcher}
+        notice={submitJobErrorNotice(submitJobFlow)}
         onCancel={toggle}
         onDataConnectorsChange={submitJobFlow.setDataConnectorConfigs}
+        onSkipSteps={submitJobFlow.skipPrerequisiteSteps}
         onSubmit={submitJobFlow.requestSubmit}
         project={project}
         repositories={submitJobFlow.repositories}
         review={review}
+        reviewContent={
+          <SubmitJobReviewFields
+            launcher={launcher}
+            review={review}
+            showSubmitError={false}
+            showWarnings
+            submitJobFlow={submitJobFlow}
+          />
+        }
         sessionSecretSlotsWithSecrets={
           submitJobFlow.sessionSecretSlotsWithSecrets ?? []
         }
+        skippedStepIds={submitJobFlow.skippedStepIds}
         snapshot={submitJobFlow.snapshot}
-        submitJobFlow={submitJobFlow}
+        submitDisabledReason={reviewSubmitDisabledReason(review)}
       />
     );
   }

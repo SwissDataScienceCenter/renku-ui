@@ -52,7 +52,7 @@ export default function WizardStepList({
   visitedStepIds,
 }: WizardStepListProps) {
   const navigationLocked =
-    steps.find((step) => step.id === currentStepId)?.isContinueDisabled ===
+    steps.find((step) => step.id === currentStepId)?.isNavigationLocked ===
     true;
   const statuses = steps.map((step) =>
     getStepStatus({

@@ -54,7 +54,7 @@ interface SelectResourceClassModalProps {
   launcherClassAvailable: boolean;
   launcherEnvVariables: SessionLauncher["env_variables"];
   launcherUrl: string;
-  onContinue: (
+  onCommit: (
     env: ResourceClassWithIdFiltered,
     diskStorage: number | undefined,
   ) => void;
@@ -67,7 +67,7 @@ export function SelectResourceClassModal({
   launcherClassAvailable,
   launcherEnvVariables,
   launcherUrl,
-  onContinue,
+  onCommit,
   onDiskValidChange,
   resourceClassId,
   isCustom,
@@ -146,7 +146,7 @@ export function SelectResourceClassModal({
   return (
     <ResourceClassFields
       intro={intro}
-      onContinue={onContinue}
+      onCommit={onCommit}
       onDiskValidChange={onDiskValidChange}
       resourcePools={resourcePools}
       savedSessionClassId={savedSessionClassId}
@@ -189,7 +189,7 @@ function ResourceClassIntro({
 
 function ResourceClassFields({
   intro,
-  onContinue,
+  onCommit,
   onDiskValidChange,
   resourcePools,
   savedSessionClassId,
@@ -199,7 +199,7 @@ function ResourceClassFields({
   launcherUrl,
 }: {
   intro: ReactNode;
-  onContinue: SelectResourceClassModalProps["onContinue"];
+  onCommit: SelectResourceClassModalProps["onCommit"];
   onDiskValidChange?: (valid: boolean) => void;
   resourcePools: ResourcePoolWithIdFiltered[];
   savedSessionClassId: number;
@@ -229,12 +229,9 @@ function ResourceClassFields({
       if (resourceClass == null) {
         return;
       }
-      onContinue(
-        resourceClass,
-        diskStorageOrDefault(resourceClass, diskStorage),
-      );
+      onCommit(resourceClass, diskStorageOrDefault(resourceClass, diskStorage));
     },
-    [onContinue],
+    [onCommit],
   );
   const commitDisk = useCallback(
     (

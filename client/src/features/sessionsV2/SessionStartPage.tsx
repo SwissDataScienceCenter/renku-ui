@@ -332,6 +332,9 @@ function StartSessionFromLauncher({
   const [skippedLaunchStepIds, setSkippedLaunchStepIds] = useState<
     SessionLaunchStepId[]
   >([]);
+  const [skippedResourceClassId, setSkippedResourceClassId] = useState<
+    number | null
+  >(null);
   const navigate = useNavigate();
   const projectUrl = generatePath(ABSOLUTE_ROUTES.v2.projects.show.root, {
     namespace: project.namespace,
@@ -422,6 +425,9 @@ function StartSessionFromLauncher({
     setSkippedLaunchStepIds((current) =>
       current.includes(stepId) ? current : [...current, stepId],
     );
+  }, []);
+  const skipResourceClassWarnings = useCallback((classId: number) => {
+    setSkippedResourceClassId(classId);
   }, []);
   const wizardOpen = (snapshot?.steps.length ?? 0) > 0 && !launchRequested;
   const launchScreen = resolveLaunchScreen({
@@ -546,11 +552,13 @@ function StartSessionFromLauncher({
             setLaunchRequested(true);
           }}
           onResourceClass={setResourceClass}
+          onResourceClassWarningsSkipped={skipResourceClassWarnings}
           onSkipStep={skipLaunchStep}
           project={project}
           remotePoolWarningCount={remotePoolWarningCount}
           repositories={repositories}
           sessionSecretSlotsWithSecrets={sessionSecretSlotsWithSecrets ?? []}
+          skippedResourceClassId={skippedResourceClassId}
           skippedStepIds={skippedLaunchStepIds}
           snapshot={snapshot}
           sshKeys={sshKeys}

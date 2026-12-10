@@ -27,6 +27,7 @@ import type { SessionLauncher } from "../../api/sessionLaunchersV2.api";
 import {
   applyLaunchSkips,
   countResolvedSharedStep,
+  isSharedPrerequisiteStepId,
   type SharedPrerequisiteStepId,
 } from "../../sessionLaunchWizard.utils";
 import SharedPrerequisiteStepContent, {
@@ -35,22 +36,20 @@ import SharedPrerequisiteStepContent, {
 import type { SessionStartDataConnectorConfiguration } from "../../startSessionOptionsV2.types";
 import type { JobSubmitSnapshot } from "./jobSubmitWizard.utils";
 import { SubmitJobEnvironmentMeta } from "./SubmitJobEnvironmentSummary";
-import {
-  submitJobErrorNotice,
-  SubmitJobReviewFields,
-  type SubmitJobReviewFormApi,
-} from "./SubmitJobFormModal";
-import type { SubmitJobFlow } from "./useSubmitJobFlow";
+import type { SubmitJobReviewFormApi } from "./SubmitJobFormModal";
 import type { SubmitJobForm } from "./useSubmitJobForm";
 
 interface JobSubmitWizardProps {
   dataConnectorConfigs: SessionStartDataConnectorConfiguration[];
   hasWritePermission: boolean;
+  isSubmitting: boolean;
   launcher: SessionLauncher;
+  notice?: ReactNode;
   onCancel: () => void;
   onDataConnectorsChange: (
     configs: SessionStartDataConnectorConfiguration[],
   ) => void;
+  onSkipSteps: (stepIds: readonly SharedPrerequisiteStepId[]) => void;
   onSubmit: (
     data: SubmitJobForm,
     configs: SessionStartDataConnectorConfiguration[],
@@ -58,28 +57,32 @@ interface JobSubmitWizardProps {
   project: Project;
   repositories: GetRepositoriesApiResponse[] | undefined;
   review: SubmitJobReviewFormApi;
+  reviewContent: ReactNode;
   sessionSecretSlotsWithSecrets: SessionSecretSlotWithSecret[];
+  skippedStepIds: readonly SharedPrerequisiteStepId[];
   snapshot: JobSubmitSnapshot;
-  submitJobFlow: SubmitJobFlow;
+  submitDisabledReason?: string;
 }
 
 export default function JobSubmitWizard({
   dataConnectorConfigs,
   hasWritePermission,
+  isSubmitting,
   launcher,
+  notice,
   onCancel,
   onDataConnectorsChange,
+  onSkipSteps,
   onSubmit,
   project,
   repositories,
   review,
+  reviewContent,
   sessionSecretSlotsWithSecrets,
+  skippedStepIds,
   snapshot,
-  submitJobFlow,
+  submitDisabledReason,
 }: JobSubmitWizardProps) {
-  const [skippedStepIds, setSkippedStepIds] = useState<
-    SharedPrerequisiteStepId[]
-  >([]);
   const [storageTesting, setStorageTesting] = useState(false);
   const onStorageTestingChange = useCallback((testing: boolean) => {
     setStorageTesting(testing);
@@ -87,12 +90,10 @@ export default function JobSubmitWizard({
 
   const skipStep = useCallback(
     (stepId: SharedPrerequisiteStepId) => {
-      setSkippedStepIds((current) =>
-        current.includes(stepId) ? current : [...current, stepId],
-      );
+      onSkipSteps([stepId]);
       onDataConnectorsChange(applyLaunchSkips(dataConnectorConfigs, [stepId]));
     },
-    [dataConnectorConfigs, onDataConnectorsChange],
+    [dataConnectorConfigs, onDataConnectorsChange, onSkipSteps],
   );
 
   const { canSubmitReview, handleSubmit } = review;
@@ -105,19 +106,14 @@ export default function JobSubmitWizard({
         return;
       }
       const stepIds = snapshot.steps.map((step) => step.id);
-      setSkippedStepIds((current) => {
-        const next = new Set(current);
-        for (const stepId of stepIds) {
-          next.add(stepId);
-        }
-        return [...next];
-      });
+      onSkipSteps(stepIds);
       onSubmit(data, applyLaunchSkips(dataConnectorConfigs, stepIds));
     })();
   }, [
     canSubmitReview,
     dataConnectorConfigs,
     handleSubmit,
+    onSkipSteps,
     onSubmit,
     snapshot.steps,
     storageTesting,
@@ -127,27 +123,18 @@ export default function JobSubmitWizard({
     <PrerequisitesWizard
       isOpen
       isSubmitDisabled={!review.canSubmitReview || storageTesting}
-      isSubmitting={submitJobFlow.isSubmitting}
-      notice={submitJobErrorNotice(submitJobFlow)}
+      isSubmitting={isSubmitting}
+      notice={notice}
       onCancel={onCancel}
       onContinue={(stepId) => {
-        if (stepId !== "review") {
-          skipStep(stepId as SharedPrerequisiteStepId);
+        if (isSharedPrerequisiteStepId(stepId)) {
+          skipStep(stepId);
         }
       }}
       onSubmit={submitJob}
       skipAllLabel="Submit now"
       steps={[
-        toReviewStep(
-          review.isReviewValid,
-          <SubmitJobReviewFields
-            launcher={launcher}
-            review={review}
-            showSubmitError={false}
-            showWarnings
-            submitJobFlow={submitJobFlow}
-          />,
-        ),
+        toReviewStep(review.isReviewValid, reviewContent),
         ...snapshot.steps.map((step) => {
           const skipped = skippedStepIds.includes(step.id);
           return sharedPrerequisiteWizardStep(
@@ -160,22 +147,25 @@ export default function JobSubmitWizard({
               skipped,
             }),
             <SharedPrerequisiteStepContent
+              context="job"
               dataConnectorConfigs={dataConnectorConfigs}
               onCredentialsResolved={onDataConnectorsChange}
               onStorageTestingChange={onStorageTestingChange}
               project={project}
               repositoriesReady={skipped}
-              repositoryWarningIntro="your attention before submitting the job"
-              secretRequirement="a value before submitting the job"
               sessionSecretSlotsWithSecrets={sessionSecretSlotsWithSecrets}
               step={step}
-              storageContext="job"
               userSecretsReady={skipped}
             />,
           );
         }),
       ]}
-      submitDisabledReason={reviewSubmitReason(review, storageTesting)}
+      submitDisabledReason={
+        submitDisabledReason ??
+        (storageTesting && review.isReviewValid && !review.isFormLoading
+          ? "Wait for the connection test to finish."
+          : undefined)
+      }
       submitLabel="Submit job"
       submittingLabel="Submitting job"
       submitOutcome="submits the job"
@@ -184,28 +174,6 @@ export default function JobSubmitWizard({
       title="Review job and verify prerequisites"
     />
   );
-}
-
-function reviewSubmitReason(
-  review: SubmitJobReviewFormApi,
-  storageTesting: boolean,
-): string | undefined {
-  if (!review.isReviewValid || review.isFormLoading) {
-    return undefined;
-  }
-  if (review.isPermissionsError) {
-    return "Project permissions could not be loaded.";
-  }
-  if (review.isLauncherResourcesError) {
-    return "Launcher resources could not be loaded.";
-  }
-  if (!review.displayLaunchSession) {
-    return "The environment is not ready to run this job.";
-  }
-  if (storageTesting) {
-    return "Wait for the connection test to finish.";
-  }
-  return undefined;
 }
 
 function toReviewStep(isSatisfied: boolean, content: ReactNode): WizardStep {

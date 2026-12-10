@@ -41,6 +41,19 @@ const SHARED_PREREQUISITE_STEP_LABELS: Record<
   storageCredentials: "Storage credentials",
 };
 
+const SHARED_STEP_COPY = {
+  session: {
+    repositoryWarningIntro: "your attention before launching the session",
+    secretRequirement: "a value before launching the session",
+  },
+  job: {
+    repositoryWarningIntro: "your attention before submitting the job",
+    secretRequirement: "a value before submitting the job",
+  },
+} as const;
+
+export type PrerequisiteStepContext = keyof typeof SHARED_STEP_COPY;
+
 export function sharedPrerequisiteWizardStep(
   step: SharedPrerequisiteStep,
   resolved: number,
@@ -57,39 +70,36 @@ export function sharedPrerequisiteWizardStep(
 }
 
 interface SharedPrerequisiteStepContentProps {
+  context?: PrerequisiteStepContext;
   dataConnectorConfigs: DataConnectorConfiguration[];
   onCredentialsResolved: (configs: DataConnectorConfiguration[]) => void;
   onStorageTestingChange: (testing: boolean) => void;
   project: Project;
   repositoriesReady: boolean;
-  repositoryWarningIntro?: string;
-  secretRequirement?: string;
   sessionSecretSlotsWithSecrets: SessionSecretSlotWithSecret[];
   step: SharedPrerequisiteStep;
-  storageContext?: "job";
   userSecretsReady: boolean;
 }
 
 export default function SharedPrerequisiteStepContent({
+  context = "session",
   dataConnectorConfigs,
   onCredentialsResolved,
   onStorageTestingChange,
   project,
   repositoriesReady,
-  repositoryWarningIntro,
-  secretRequirement,
   sessionSecretSlotsWithSecrets,
   step,
-  storageContext,
   userSecretsReady,
 }: SharedPrerequisiteStepContentProps) {
+  const copy = SHARED_STEP_COPY[context];
   if (step.id === "repositories") {
     return (
       <SessionRepositoriesModal
         project={project}
         repositoriesReady={repositoriesReady}
         visibleItems={step.items}
-        warningIntro={repositoryWarningIntro}
+        warningIntro={copy.repositoryWarningIntro}
       />
     );
   }
@@ -105,19 +115,23 @@ export default function SharedPrerequisiteStepContent({
     return (
       <SessionSecretsModal
         project={project}
-        requires={secretRequirement}
+        requires={copy.secretRequirement}
         sessionSecretSlotsWithSecrets={sessionSecretSlotsWithSecrets}
         userSecretsReady={userSecretsReady}
         visibleItems={step.items}
       />
     );
   }
-  return (
-    <SessionStorageCredentials
-      context={storageContext}
-      dataConnectorConfigs={dataConnectorConfigs}
-      onCredentialResolved={onCredentialsResolved}
-      onTestingChange={onStorageTestingChange}
-    />
-  );
+  if (step.id === "storageCredentials") {
+    return (
+      <SessionStorageCredentials
+        context={context}
+        dataConnectorConfigs={dataConnectorConfigs}
+        onCredentialResolved={onCredentialsResolved}
+        onTestingChange={onStorageTestingChange}
+      />
+    );
+  }
+  const unhandled: never = step.id;
+  throw new Error(`Unknown prerequisite step: ${unhandled}`);
 }
