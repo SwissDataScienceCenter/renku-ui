@@ -19,6 +19,7 @@
 import cx from "classnames";
 import { useRef } from "react";
 import { ExclamationTriangleFill, Pencil, Plus } from "react-bootstrap-icons";
+import { Link } from "react-router";
 import {
   Button,
   PopoverBody,
@@ -29,6 +30,7 @@ import {
 import { InfoAlert, WarnAlert } from "~/components/Alert";
 import ExternalLink from "~/components/ExternalLink";
 import RenkuBadge from "~/components/renkuBadge/RenkuBadge";
+import useIntegrationLink from "~/features/connectedServices/useIntegrationLink.hook";
 import type { ResourcePoolWithIdFiltered } from "../api/computeResources.api";
 import type { SessionLauncher } from "../api/sessionLaunchersV2.api";
 import type { RemotePoolRequiredEnvVariable } from "../session.constants";
@@ -36,6 +38,7 @@ import {
   getMissingRequiredEnvVariables,
   getRequiredEnvVariables,
 } from "../session.utils";
+import useRemotePoolIntegration from "../useRemotePoolIntegration.hook";
 import useResourcePoolByClassId from "../useResourcePoolByClassId.hook";
 
 function getTitle(missing: RemotePoolRequiredEnvVariable[]): string {
@@ -107,10 +110,6 @@ interface RemotePoolEnvVariablesBadgeProps {
   resourcePool: ResourcePoolWithIdFiltered | undefined;
 }
 
-/**
- * Warns when a launcher does not set the environment variables required by
- * its remote resource pool (e.g. "SLURM_ACCOUNT" on CSCS).
- */
 export function RemotePoolEnvVariablesBadge({
   className,
   launcher,
@@ -118,10 +117,20 @@ export function RemotePoolEnvVariablesBadge({
 }: RemotePoolEnvVariablesBadgeProps) {
   const ref = useRef<HTMLDivElement>(null);
   const missing = getMissingRequiredEnvVariables(launcher, resourcePool);
+  const { needsConnection, providerId, providerName } =
+    useRemotePoolIntegration(resourcePool);
+  const integrationLink = useIntegrationLink(providerId);
+  const hasMissingEnvVariables = missing.length > 0;
 
-  if (resourcePool == null || missing.length === 0) {
+  if (resourcePool == null || (!hasMissingEnvVariables && !needsConnection))
     return null;
-  }
+
+  const title =
+    hasMissingEnvVariables && needsConnection
+      ? "Setup required"
+      : hasMissingEnvVariables
+        ? getTitle(missing)
+        : "Integration required";
 
   return (
     <>
@@ -134,22 +143,36 @@ export function RemotePoolEnvVariablesBadge({
         tabIndex={0}
       >
         <ExclamationTriangleFill className="me-1" />
-        Metadata missing
+        {hasMissingEnvVariables ? "Metadata missing" : "Integration missing"}
       </RenkuBadge>
       <UncontrolledPopover
         placement="bottom"
         target={ref}
         trigger="hover focus"
       >
-        <PopoverHeader>{getTitle(missing)}</PopoverHeader>
+        <PopoverHeader>{title}</PopoverHeader>
         <PopoverBody
           data-cy="remote-pool-env-variables-details"
           onClick={(event) => event.stopPropagation()}
         >
-          <MissingEnvVariablesDetails
-            missing={missing}
-            resourcePoolName={resourcePool.name}
-          />
+          {needsConnection && (
+            <p
+              className={cx(hasMissingEnvVariables ? "mb-3" : "mb-0")}
+              data-cy="remote-pool-integration-details"
+            >
+              Sessions on the{" "}
+              <span className="fw-bold">{resourcePool.name}</span> resource pool
+              run with your <span className="fw-bold">{providerName}</span>{" "}
+              account. Connect it from the{" "}
+              <Link to={integrationLink}>Integrations</Link> page.
+            </p>
+          )}
+          {hasMissingEnvVariables && (
+            <MissingEnvVariablesDetails
+              missing={missing}
+              resourcePoolName={resourcePool.name}
+            />
+          )}
         </PopoverBody>
       </UncontrolledPopover>
     </>
