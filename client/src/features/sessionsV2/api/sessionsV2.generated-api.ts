@@ -53,6 +53,16 @@ const injectedRtkApi = api.injectEndpoints({
         },
       }),
     }),
+    postSessionsBySessionIdAuthorize: build.mutation<
+      PostSessionsBySessionIdAuthorizeApiResponse,
+      PostSessionsBySessionIdAuthorizeApiArg
+    >({
+      query: (queryArg) => ({
+        url: `/sessions/${queryArg.sessionId}/authorize`,
+        method: "POST",
+        body: queryArg.sessionAuthorizeRequest,
+      }),
+    }),
     getSessionsImages: build.query<
       GetSessionsImagesApiResponse,
       GetSessionsImagesApiArg
@@ -105,6 +115,13 @@ export type GetSessionsBySessionIdLogsApiArg = {
   sessionId: string;
   /** The maximum number of most-recent lines to return for each container */
   maxLines?: number;
+};
+export type PostSessionsBySessionIdAuthorizeApiResponse =
+  /** status 200 Information for connection to the session via ssh */ SessionAuthorizeResponse;
+export type PostSessionsBySessionIdAuthorizeApiArg = {
+  /** The id of the session */
+  sessionId: string;
+  sessionAuthorizeRequest: SessionAuthorizeRequest;
 };
 export type GetSessionsImagesApiResponse =
   /** status 200 Information about the accessibility of the image */ ImageCheckResponse;
@@ -215,6 +232,16 @@ export type SessionPatchRequest = {
 export type SessionLogsResponse = {
   [key: string]: string;
 };
+export type SessionAuthorizeResponse = {
+  target_host: string;
+  target_port: number;
+  target_user: string;
+  host_key_pub?: string;
+  auth_key_priv?: string;
+};
+export type SessionAuthorizeRequest = {
+  public_key: string;
+};
 export type ImagePlatform = {
   architecture: string;
   os: string;
@@ -251,5 +278,6 @@ export const {
   useDeleteSessionsBySessionIdMutation,
   usePatchSessionsBySessionIdMutation,
   useGetSessionsBySessionIdLogsQuery,
+  usePostSessionsBySessionIdAuthorizeMutation,
   useGetSessionsImagesQuery,
 } = injectedRtkApi;
