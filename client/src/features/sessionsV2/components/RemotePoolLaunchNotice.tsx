@@ -101,6 +101,8 @@ export default function RemotePoolLaunchNotice({
             className={cx("btn", "btn-outline-primary", "btn-sm")}
             data-cy="remote-pool-launch-connect-integration"
             to={integrationLink}
+            rel="noreferrer noopener"
+            target="_blank"
           >
             <Plugin className={cx("bi", "me-1")} />
             Connect {providerName}
