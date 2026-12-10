@@ -28,6 +28,7 @@ import {
   Form,
 } from "reactstrap";
 
+import RenkuBadge from "~/components/renkuBadge/RenkuBadge";
 import { usePostStorageSchemaTestConnectionMutation } from "../cloudStorage/api/projectCloudStorage.api";
 import type { CloudStorageDetailsOptions } from "../cloudStorage/projectCloudStorage.types";
 import { validationParametersFromDataConnectorConfiguration } from "../dataConnectorsV2/components/dataConnector.utils";
@@ -282,39 +283,19 @@ function SessionStorageCredentialItem({
 
 function StorageCredentialSkippedBadge() {
   return (
-    <span
-      className={cx(
-        "ms-2",
-        "border",
-        "badge",
-        "fw-normal",
-        "border-secondary",
-        "bg-secondary-subtle",
-        "text-secondary-emphasis",
-      )}
-    >
+    <RenkuBadge className={cx("ms-2", "fw-normal")} color="secondary" pill>
       <Ban className="me-1" />
       Skipped
-    </span>
+    </RenkuBadge>
   );
 }
 
 function StorageCredentialBadge() {
   return (
-    <span
-      className={cx(
-        "ms-2",
-        "border",
-        "badge",
-        "fw-normal",
-        "border-success",
-        "bg-success-subtle",
-        "text-success-emphasis",
-      )}
-    >
+    <RenkuBadge className={cx("ms-2", "fw-normal")} color="success" pill>
       <Check className="me-1" />
       Test succeeded
-    </span>
+    </RenkuBadge>
   );
 }
 

@@ -42,6 +42,7 @@ import { useLoginUrl } from "../../authentication/useLoginUrl.hook";
 import { WarnAlert } from "../../components/Alert";
 import RtkOrDataServicesError from "../../components/errors/RtkOrDataServicesError";
 import { Loader } from "../../components/Loader";
+import RenkuBadge from "../../components/renkuBadge/RenkuBadge";
 import SavedSecretNameField from "../ProjectPageV2/ProjectPageContent/SessionSecrets/fields/SavedSecretNameField";
 import SelectUserSecretField from "../ProjectPageV2/ProjectPageContent/SessionSecrets/fields/SelectUserSecretField";
 import type { SessionSecretSlotWithSecret } from "../ProjectPageV2/ProjectPageContent/SessionSecrets/sessionSecrets.types";
@@ -360,39 +361,19 @@ function SessionSecretAccordionTitle({
 
 function SecretSkippedBadge() {
   return (
-    <span
-      className={cx(
-        "ms-2",
-        "border",
-        "badge",
-        "fw-normal",
-        "border-secondary",
-        "bg-secondary-subtle",
-        "text-secondary-emphasis",
-      )}
-    >
+    <RenkuBadge className={cx("ms-2", "fw-normal")} color="secondary" pill>
       <Ban className="me-1" />
       Skipped
-    </span>
+    </RenkuBadge>
   );
 }
 
 function SecretStatusBadge() {
   return (
-    <span
-      className={cx(
-        "ms-2",
-        "border",
-        "badge",
-        "fw-normal",
-        "border-success",
-        "bg-success-subtle",
-        "text-success-emphasis",
-      )}
-    >
+    <RenkuBadge className={cx("ms-2", "fw-normal")} color="success" pill>
       <Check className="me-1" />
       Added secret value
-    </span>
+    </RenkuBadge>
   );
 }
 

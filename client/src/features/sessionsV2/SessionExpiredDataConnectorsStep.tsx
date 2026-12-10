@@ -27,6 +27,7 @@ import {
   UncontrolledAccordion,
 } from "reactstrap";
 
+import RenkuBadge from "~/components/renkuBadge/RenkuBadge";
 import { TimeCaption } from "~/components/TimeCaption";
 import { ABSOLUTE_ROUTES } from "~/routing/routes.constants";
 import { isDataConnectorExpired } from "./sessionLaunchValidation.utils";
@@ -141,14 +142,15 @@ function ExpiredDataConnectorItem({
 
 function ExpiredConnectorBadge({ status }: { status: "active" | "skipped" }) {
   const active = status === "active";
-  const colorClass = active
-    ? "border-success bg-success-subtle text-success-emphasis"
-    : "border-secondary bg-secondary-subtle text-secondary-emphasis";
   return (
-    <span className={cx("ms-2", "border", "badge", "fw-normal", colorClass)}>
+    <RenkuBadge
+      className={cx("ms-2", "fw-normal")}
+      color={active ? "success" : "secondary"}
+      pill
+    >
       {active ? <Check className="me-1" /> : <Ban className="me-1" />}
       {active ? "Active" : "Skipped"}
-    </span>
+    </RenkuBadge>
   );
 }
 

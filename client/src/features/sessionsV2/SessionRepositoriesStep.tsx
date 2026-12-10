@@ -28,6 +28,7 @@ import {
 
 import RtkOrDataServicesError from "~/components/errors/RtkOrDataServicesError";
 import { Loader } from "~/components/Loader";
+import RenkuBadge from "~/components/renkuBadge/RenkuBadge";
 import {
   RepositoryCallToActionAlert,
   RepositoryPermissionsBadge,
@@ -223,14 +224,15 @@ function RepositoryStatusBadge({
   status: "skipped" | "connected";
 }) {
   const connected = status === "connected";
-  const colorClass = connected
-    ? ["border-success", "bg-success-subtle", "text-success-emphasis"]
-    : ["border-secondary", "bg-secondary-subtle", "text-secondary-emphasis"];
   return (
-    <span className={cx("ms-2", "border", "badge", "fw-normal", colorClass)}>
+    <RenkuBadge
+      className={cx("ms-2", "fw-normal")}
+      color={connected ? "success" : "secondary"}
+      pill
+    >
       {connected ? <Check className="me-1" /> : <Ban className="me-1" />}
       {connected ? "Connected" : "Skipped"}
-    </span>
+    </RenkuBadge>
   );
 }
 

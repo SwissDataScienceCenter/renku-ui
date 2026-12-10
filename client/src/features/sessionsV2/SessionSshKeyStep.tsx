@@ -21,6 +21,7 @@ import { Ban, Check, FiletypeKey } from "react-bootstrap-icons"; // eslint-disab
 import { Link } from "react-router";
 import { Button } from "reactstrap";
 
+import RenkuBadge from "~/components/renkuBadge/RenkuBadge";
 import { ABSOLUTE_ROUTES } from "~/routing/routes.constants";
 
 interface SessionSshKeyStepProps {
@@ -68,16 +69,15 @@ export function SessionSshKeyStatusBadge({
   status: "resolved" | "skipped";
 }) {
   const resolved = status === "resolved";
-  const colorClass = resolved
-    ? ["border-success", "bg-success-subtle", "text-success-emphasis"]
-    : ["border-secondary", "bg-secondary-subtle", "text-secondary-emphasis"];
   return (
-    <span
-      className={cx("border", "badge", "rounded-pill", "fw-normal", colorClass)}
+    <RenkuBadge
+      className="fw-normal"
+      color={resolved ? "success" : "secondary"}
       data-cy={`session-ssh-key-${status}-badge`}
+      pill
     >
       {resolved ? <Check className="me-1" /> : <Ban className="me-1" />}
       {resolved ? "Resolved" : "Skipped"}
-    </span>
+    </RenkuBadge>
   );
 }
