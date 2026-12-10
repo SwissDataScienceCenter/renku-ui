@@ -23,7 +23,7 @@ import { Admin } from "./admin";
 import { CloudStorage } from "./cloudStorage";
 import { ConnectedServices } from "./connectedServices";
 import { DataConnector } from "./dataConnectors";
-import { ProjectStorage } from "./projectStorage";
+import { ProjectStorageV2 } from "./projectStorageV2";
 import { DataServices } from "./dataServices";
 import BaseFixtures from "./fixtures";
 import { Global } from "./global";
@@ -44,7 +44,7 @@ const Fixtures = SearchV2(
         Sessions(
           Admin(
             DataConnector(
-              ProjectStorage(
+              ProjectStorageV2(
                 DataServices(
                   CloudStorage(
                     Projects(

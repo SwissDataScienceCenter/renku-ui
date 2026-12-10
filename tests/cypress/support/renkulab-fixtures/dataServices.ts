@@ -194,6 +194,26 @@ export function DataServices<T extends FixturesConstructor>(Parent: T) {
       return this;
     }
 
+    /** Serves each resource class by id from a resource pools fixture. */
+    getResourceClassFromPools(args?: SimpleFixture) {
+      const {
+        fixture = "dataServices/resource-pools.json",
+        name = "getResourceClass",
+      } = args ?? {};
+      cy.fixture(fixture).then((pools: { classes: { id: number }[] }[]) => {
+        const classes = pools.flatMap(({ classes }) => classes);
+        // eslint-disable-next-line max-nested-callbacks
+        cy.intercept("GET", "/api/data/classes/*", (req) => {
+          const id = parseInt(req.url.split("/").pop() ?? "", 10);
+          const resourceClass = classes.find((c) => c.id === id);
+          req.reply(
+            resourceClass ? { body: resourceClass } : { statusCode: 404 },
+          );
+        }).as(name);
+      });
+      return this;
+    }
+
     urlRedirect(args: UrlRedirectFixture) {
       const { sourceUrl, targetUrl, name = "getUrlRedirect" } = args;
       const response = {
