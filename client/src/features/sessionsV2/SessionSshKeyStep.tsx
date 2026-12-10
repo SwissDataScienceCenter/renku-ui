@@ -17,24 +17,47 @@
  */
 
 import cx from "classnames";
-import { FiletypeKey } from "react-bootstrap-icons"; // eslint-disable-line spellcheck/spell-checker
+import { Ban, Check, FiletypeKey } from "react-bootstrap-icons"; // eslint-disable-line spellcheck/spell-checker
 import { Link } from "react-router";
 import { Button } from "reactstrap";
 
 import { ABSOLUTE_ROUTES } from "~/routing/routes.constants";
 
-export default function SessionSshKeyStep() {
+interface SessionSshKeyStepProps {
+  hasSshKey: boolean;
+  skipped?: boolean;
+}
+
+export default function SessionSshKeyStep({
+  hasSshKey,
+  skipped = false,
+}: SessionSshKeyStepProps) {
   return (
     <div data-cy="session-ssh-key-required-modal">
-      <p data-cy="session-ssh-key-required-warning">
-        There is <span className="fw-bold">1 SSH key</span> that requires your
-        attention before launching the session. You have not set up an SSH key
-        yet. Without one, you will not be able to connect to the session over
-        SSH.
-      </p>
+      {hasSshKey ? (
+        <p data-cy="session-ssh-key-resolved">
+          <SshKeyBadge status="resolved" />
+          An SSH key is available in your account, so you can connect to the
+          session over SSH.
+        </p>
+      ) : (
+        <>
+          {skipped && (
+            <p className="mb-2">
+              <SshKeyBadge status="skipped" />
+            </p>
+          )}
+          <p data-cy="session-ssh-key-required-warning">
+            There is <span className="fw-bold">1 SSH key</span> that requires
+            your attention before launching the session. You have not set up an
+            SSH key yet. Without one, you will not be able to connect to the
+            session over SSH.
+          </p>
+        </>
+      )}
       <div className={cx("d-flex", "justify-content-end", "mt-3")}>
         <Button
-          color="primary"
+          color={hasSshKey ? "outline-primary" : "primary"}
           data-cy="session-ssh-key-required-setup"
           rel="noopener noreferrer"
           tag={Link}
@@ -42,9 +65,22 @@ export default function SessionSshKeyStep() {
           to={ABSOLUTE_ROUTES.v2.ssh_keys}
         >
           <FiletypeKey className="me-1" />
-          Set up an SSH key
+          {hasSshKey ? "View SSH keys" : "Set up an SSH key"}
         </Button>
       </div>
     </div>
+  );
+}
+
+function SshKeyBadge({ status }: { status: "resolved" | "skipped" }) {
+  const resolved = status === "resolved";
+  const colorClass = resolved
+    ? "border-success bg-success-subtle text-success-emphasis"
+    : "border-secondary bg-secondary-subtle text-secondary-emphasis";
+  return (
+    <span className={cx("me-2", "border", "badge", "fw-normal", colorClass)}>
+      {resolved ? <Check className="me-1" /> : <Ban className="me-1" />}
+      {resolved ? "Added SSH key" : "Skipped"}
+    </span>
   );
 }

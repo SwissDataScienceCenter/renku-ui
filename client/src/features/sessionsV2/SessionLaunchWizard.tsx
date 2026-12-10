@@ -238,7 +238,12 @@ export default function SessionLaunchWizard({
       return <SessionImageStep launcher={launcher} />;
     }
     if (step.id === "sshKey") {
-      return <SessionSshKeyStep />;
+      return (
+        <SessionSshKeyStep
+          hasSshKey={!sshKeyNeedsAttention(launcher, sshKeys)}
+          skipped={skippedStepIds.includes("sshKey")}
+        />
+      );
     }
     return (
       <SharedPrerequisiteStepContent
