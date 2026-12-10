@@ -401,7 +401,7 @@ function StartSessionFromLauncher({
     remotePoolIssues?.missingEnvVariables ?? [],
     remotePoolIssues?.imageCompatibility.isCompatible,
   );
-  const [snapshot] = useFrozenValue(
+  const snapshot = useFrozenValue(
     sessionLaunchSnapshotInput({
       containerImage,
       dataConnectors: startSessionOptionsV2.dataConnectors,
@@ -447,8 +447,8 @@ function StartSessionFromLauncher({
     saveScreenHeld,
     shouldSaveCredentials,
   });
-  if (launchScreen.saveScreenHeld !== saveScreenHeld) {
-    setSaveScreenHeld(launchScreen.saveScreenHeld);
+  if (launchScreen.showSaveCredentials !== saveScreenHeld) {
+    setSaveScreenHeld(launchScreen.showSaveCredentials);
   }
   if (!sessionStarted && launchScreen.canStartSession) {
     setSessionStarted(true);

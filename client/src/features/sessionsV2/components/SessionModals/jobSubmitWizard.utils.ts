@@ -26,7 +26,7 @@ import {
   sharedPrerequisiteStepItems,
   type SharedPrerequisiteStep,
   type SharedPrerequisiteStepsInput,
-} from "../../sessionLaunchWizard.utils";
+} from "../../sharedPrerequisites.utils";
 import type { SessionStartDataConnectorConfiguration } from "../../startSessionOptionsV2.types";
 
 export interface JobSubmitSnapshot {

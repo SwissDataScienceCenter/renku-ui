@@ -471,6 +471,12 @@ export default function SubmitJobFormModal({
   submitJobFlow,
   toggle,
 }: SubmitJobFormModalProps) {
+  const submit = review.handleSubmit((data) => {
+    if (!review.canSubmitReview || data.resourceClass == null) {
+      return;
+    }
+    onSubmit(data);
+  });
   return (
     <Modal
       backdrop="static"
@@ -484,15 +490,7 @@ export default function SubmitJobFormModal({
         <Send className={cx("bi", "me-1")} /> Review and submit job
       </ModalHeader>
       <ModalBody>
-        <Form
-          noValidate
-          onSubmit={review.handleSubmit((data) => {
-            if (!review.canSubmitReview || data.resourceClass == null) {
-              return;
-            }
-            onSubmit(data);
-          })}
-        >
+        <Form noValidate onSubmit={submit}>
           <div className={cx("d-flex", "flex-column", "gap-3")}>
             <SubmitJobEnvironmentSummary launcher={launcher} />
             <SubmitJobReviewFields
@@ -512,12 +510,7 @@ export default function SubmitJobFormModal({
           color="primary"
           data-cy="submit-job-confirm-button"
           disabled={!review.canSubmitReview || submitJobFlow.isSubmitting}
-          onClick={review.handleSubmit((data) => {
-            if (!review.canSubmitReview || data.resourceClass == null) {
-              return;
-            }
-            onSubmit(data);
-          })}
+          onClick={submit}
           type="button"
         >
           {submitJobFlow.isSubmitting ? (

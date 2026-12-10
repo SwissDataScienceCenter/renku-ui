@@ -32,7 +32,7 @@ import {
   buildSharedPrerequisiteSteps,
   mergeConnectorServerFields,
   type SharedPrerequisiteStepId,
-} from "../../sessionLaunchWizard.utils";
+} from "../../sharedPrerequisites.utils";
 import type { SessionStartDataConnectorConfiguration } from "../../startSessionOptionsV2.types";
 import useSessionLaunchPrerequisites from "../../useSessionLaunchPrerequisites.hook";
 import {
@@ -104,7 +104,7 @@ export default function useSubmitJobFlow({
   if (nextConnectorConfigs !== dataConnectorConfigs) {
     setDataConnectorConfigs(nextConnectorConfigs);
   }
-  const [snapshot] = useFrozenValue(
+  const snapshot = useFrozenValue(
     jobSubmitSnapshotInput({
       dataConnectors: nextConnectorConfigs ?? dataConnectorConfigs ?? undefined,
       hasWritePermission: prerequisites.hasWritePermission,

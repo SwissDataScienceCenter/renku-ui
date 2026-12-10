@@ -22,21 +22,23 @@ import type { SessionSecretSlotWithSecret } from "../ProjectPageV2/ProjectPageCo
 import type { GetRepositoriesApiResponse } from "../repositories/api/repositories.api";
 import type { SessionLauncher } from "./api/sessionLaunchersV2.api";
 import {
-  applyLaunchSkips,
   buildSessionLaunchSnapshot,
+  getResourceClassStepProgress,
+  sessionLaunchSnapshotInput,
+  type SessionLaunchSnapshotInput,
+  type SessionLaunchSnapshotSource,
+} from "./sessionLaunchWizard.utils";
+import {
+  applyLaunchSkips,
   buildSharedPrerequisiteSteps,
   countResolvedConnectors,
   countResolvedRepositories,
   countResolvedSecrets,
   countResolvedSharedStep,
-  getResourceClassStepProgress,
   mergeConnectorServerFields,
-  sessionLaunchSnapshotInput,
   withCredentialsSkipped,
   withExpiredConnectorsSkipped,
-  type SessionLaunchSnapshotInput,
-  type SessionLaunchSnapshotSource,
-} from "./sessionLaunchWizard.utils";
+} from "./sharedPrerequisites.utils";
 import type { SessionStartDataConnectorConfiguration } from "./startSessionOptionsV2.types";
 
 const emptyInput: SessionLaunchSnapshotInput = {
@@ -44,10 +46,10 @@ const emptyInput: SessionLaunchSnapshotInput = {
   imageRequired: false,
   imageLabel: "image:latest",
   repositories: [],
-  expiredConnectors: [],
-  secrets: [],
+  expiredDataConnectors: [],
+  sessionSecrets: [],
   sshRequired: false,
-  credentials: [],
+  storageCredentials: [],
 };
 
 describe("getResourceClassStepProgress", () => {
@@ -114,9 +116,9 @@ describe("buildSharedPrerequisiteSteps", () => {
   it("keeps only the shared steps that need attention, in shared order", () => {
     const steps = buildSharedPrerequisiteSteps({
       repositories: [{ id: "https://example/repo.git", label: "repo" }],
-      expiredConnectors: [],
-      secrets: [{ id: "slot-1", label: "Token" }],
-      credentials: [{ id: "connector-1", label: "Storage" }],
+      expiredDataConnectors: [],
+      sessionSecrets: [{ id: "slot-1", label: "Token" }],
+      storageCredentials: [{ id: "connector-1", label: "Storage" }],
     });
 
     expect(steps.map((step) => step.id)).toEqual([
@@ -134,8 +136,8 @@ describe("buildSessionLaunchSnapshot", () => {
       resourceClassRequired: true,
       imageRequired: true,
       repositories: [{ id: "https://example/repo.git", label: "repo" }],
-      secrets: [{ id: "slot-1", label: "Token" }],
-      credentials: [{ id: "connector-1", label: "Storage" }],
+      sessionSecrets: [{ id: "slot-1", label: "Token" }],
+      storageCredentials: [{ id: "connector-1", label: "Storage" }],
     });
 
     expect(snapshot.steps.map((step) => step.id)).toEqual([
@@ -487,8 +489,10 @@ describe("sessionLaunchSnapshotInput", () => {
     );
 
     expect(input?.sshRequired).toBe(true);
-    expect(input?.secrets).toEqual([{ id: "slot-1", label: "Token" }]);
-    expect(input?.credentials).toEqual([{ id: "storage", label: "storage" }]);
+    expect(input?.sessionSecrets).toEqual([{ id: "slot-1", label: "Token" }]);
+    expect(input?.storageCredentials).toEqual([
+      { id: "storage", label: "storage" },
+    ]);
   });
 });
 

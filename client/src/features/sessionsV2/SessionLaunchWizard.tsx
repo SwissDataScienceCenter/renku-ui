@@ -34,8 +34,6 @@ import { buildLauncherPageUrl } from "./session.utils";
 import SessionImageModal from "./SessionImageModal";
 import { sshKeyNeedsAttention } from "./sessionLaunchValidation.utils";
 import {
-  applyLaunchSkips,
-  countResolvedSharedStep,
   getResourceClassStepProgress,
   isSessionLaunchStepId,
   type SessionLaunchSnapshot,
@@ -44,6 +42,10 @@ import {
 } from "./sessionLaunchWizard.utils";
 import SessionSshKeyRequiredModal from "./SessionSshKeyRequiredModal";
 import type { ImageToCheck } from "./sessionsV2.types";
+import {
+  applyLaunchSkips,
+  countResolvedSharedStep,
+} from "./sharedPrerequisites.utils";
 import SharedPrerequisiteStepContent, {
   sharedPrerequisiteWizardStep,
 } from "./SharedPrerequisiteStep";

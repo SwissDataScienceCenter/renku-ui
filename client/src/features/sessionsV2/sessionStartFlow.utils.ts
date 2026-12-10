@@ -29,7 +29,6 @@ export interface LaunchScreenInput {
 
 export interface LaunchScreen {
   canStartSession: boolean;
-  saveScreenHeld: boolean;
   showSaveCredentials: boolean;
 }
 
@@ -67,7 +66,6 @@ export function resolveLaunchScreen(input: LaunchScreenInput): LaunchScreen {
 
   return {
     canStartSession,
-    saveScreenHeld: showSaveCredentials,
     showSaveCredentials,
   };
 }

@@ -16,25 +16,24 @@
  * limitations under the License.
  */
 
-import { useState, type Dispatch, type SetStateAction } from "react";
+import { useState } from "react";
 
 /**
- * Captures `build(input)` the first time both are non-null, then ignores later
- * inputs. Session launch and job submit use this so the wizard snapshot is
- * taken once prerequisites have settled and later query updates do not rebuild
- * the steps while the dialog is open. Pass `null` while data is still loading.
+ * Captures `build(input)` the first time `input` is non-null, then ignores
+ * later inputs. Session launch and job submit use this so the wizard snapshot
+ * is taken once prerequisites have settled and later query updates do not
+ * rebuild the steps while the dialog is open. Pass `null` while data is still
+ * loading.
  */
 export default function useFrozenValue<Input, Value>(
   input: Input | null,
   build: (input: Input) => Value,
-): [Value | null, Dispatch<SetStateAction<Value | null>>] {
+): Value | null {
   const [value, setValue] = useState<Value | null>(null);
   if (value == null && input != null) {
     const next = build(input);
-    if (next != null) {
-      setValue(next);
-      return [next, setValue];
-    }
+    setValue(next);
+    return next;
   }
-  return [value, setValue];
+  return value;
 }

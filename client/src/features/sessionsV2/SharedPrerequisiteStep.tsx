@@ -23,13 +23,13 @@ import type { DataConnectorConfiguration } from "../dataConnectorsV2/components/
 import type { SessionSecretSlotWithSecret } from "../ProjectPageV2/ProjectPageContent/SessionSecrets/sessionSecrets.types";
 import type { Project } from "../projectsV2/api/projectV2.api";
 import SessionExpiredDataConnectorsModal from "./SessionExpiredDataConnectorsModal";
-import type {
-  SharedPrerequisiteStep,
-  SharedPrerequisiteStepId,
-} from "./sessionLaunchWizard.utils";
 import SessionRepositoriesModal from "./SessionRepositoriesModal";
 import SessionSecretsModal from "./SessionSecretsModal";
 import SessionStorageCredentials from "./SessionStorageCredentials";
+import type {
+  SharedPrerequisiteStep,
+  SharedPrerequisiteStepId,
+} from "./sharedPrerequisites.utils";
 
 const SHARED_PREREQUISITE_STEP_LABELS: Record<
   SharedPrerequisiteStepId,

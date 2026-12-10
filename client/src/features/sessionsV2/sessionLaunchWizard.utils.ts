@@ -16,50 +16,25 @@
  * limitations under the License.
  */
 
-import { getRepositoryName } from "../ProjectPageV2/ProjectPageContent/CodeRepositories/repositories.utils";
 import type { SessionSecretSlotWithSecret } from "../ProjectPageV2/ProjectPageContent/SessionSecrets/sessionSecrets.types";
 import type { GetRepositoriesApiResponse } from "../repositories/api/repositories.api";
 import type { SshKey } from "../usersV2/api/users.api";
 import type { SessionLauncher } from "./api/sessionLaunchersV2.api";
+import { sshKeyNeedsAttention } from "./sessionLaunchValidation.utils";
 import {
-  doesCloudStorageNeedCredentials,
-  isDataConnectorExpired,
-  repositoriesNeedAttention,
-  sshKeyNeedsAttention,
-} from "./sessionLaunchValidation.utils";
+  sharedPrerequisiteStepItems,
+  stepsWithItems,
+  type SessionLaunchSnapshotItem,
+  type SharedPrerequisiteStepId,
+  type SharedPrerequisiteStepsInput,
+} from "./sharedPrerequisites.utils";
 import type { SessionStartDataConnectorConfiguration } from "./startSessionOptionsV2.types";
-
-export const SHARED_PREREQUISITE_STEP_IDS = [
-  "repositories",
-  "expiredDataConnectors",
-  "sessionSecrets",
-  "storageCredentials",
-] as const;
-
-export type SharedPrerequisiteStepId =
-  (typeof SHARED_PREREQUISITE_STEP_IDS)[number];
-
-export function isSharedPrerequisiteStepId(
-  stepId: string,
-): stepId is SharedPrerequisiteStepId {
-  return (SHARED_PREREQUISITE_STEP_IDS as readonly string[]).includes(stepId);
-}
 
 export type SessionLaunchStepId =
   | "resourceClass"
   | "image"
   | SharedPrerequisiteStepId
   | "sshKey";
-
-export interface SessionLaunchSnapshotItem {
-  id: string;
-  label: string;
-}
-
-export interface SharedPrerequisiteStep {
-  id: SharedPrerequisiteStepId;
-  items: SessionLaunchSnapshotItem[];
-}
 
 export interface SessionLaunchSnapshotStep {
   id: SessionLaunchStepId;
@@ -68,13 +43,6 @@ export interface SessionLaunchSnapshotStep {
 
 export interface SessionLaunchSnapshot {
   steps: SessionLaunchSnapshotStep[];
-}
-
-export interface SharedPrerequisiteStepsInput {
-  repositories: SessionLaunchSnapshotItem[];
-  expiredConnectors: SessionLaunchSnapshotItem[];
-  secrets: SessionLaunchSnapshotItem[];
-  credentials: SessionLaunchSnapshotItem[];
 }
 
 export interface SessionLaunchSnapshotInput extends SharedPrerequisiteStepsInput {
@@ -100,33 +68,6 @@ export function isSessionLaunchStepId(
   return (LAUNCH_STEP_ORDER as readonly string[]).includes(stepId);
 }
 
-function stepsWithItems<StepId extends string>(
-  order: readonly StepId[],
-  itemsByStep: Record<StepId, SessionLaunchSnapshotItem[]>,
-): { id: StepId; items: SessionLaunchSnapshotItem[] }[] {
-  return order.flatMap((id) => {
-    const items = itemsByStep[id];
-    return items.length > 0 ? [{ id, items }] : [];
-  });
-}
-
-function sharedItemsByStep(
-  input: SharedPrerequisiteStepsInput,
-): Record<SharedPrerequisiteStepId, SessionLaunchSnapshotItem[]> {
-  return {
-    repositories: input.repositories,
-    expiredDataConnectors: input.expiredConnectors,
-    sessionSecrets: input.secrets,
-    storageCredentials: input.credentials,
-  };
-}
-
-export function buildSharedPrerequisiteSteps(
-  input: SharedPrerequisiteStepsInput,
-): SharedPrerequisiteStep[] {
-  return stepsWithItems(SHARED_PREREQUISITE_STEP_IDS, sharedItemsByStep(input));
-}
-
 export function buildSessionLaunchSnapshot(
   input: SessionLaunchSnapshotInput,
 ): SessionLaunchSnapshot {
@@ -138,32 +79,13 @@ export function buildSessionLaunchSnapshot(
       image: input.imageRequired
         ? [{ id: "environment-image", label: input.imageLabel }]
         : [],
-      ...sharedItemsByStep(input),
+      repositories: input.repositories,
+      expiredDataConnectors: input.expiredDataConnectors,
+      sessionSecrets: input.sessionSecrets,
+      storageCredentials: input.storageCredentials,
       sshKey: input.sshRequired ? [{ id: "ssh-key", label: "SSH key" }] : [],
     }),
   };
-}
-
-export function withCredentialsSkipped(
-  configs: SessionStartDataConnectorConfiguration[],
-): SessionStartDataConnectorConfiguration[] {
-  return configs.map((config) =>
-    doesCloudStorageNeedCredentials(config)
-      ? { ...config, active: false, saveCredentials: false, skip: true }
-      : config,
-  );
-}
-
-export function applyLaunchSkips(
-  configs: SessionStartDataConnectorConfiguration[],
-  stepIds: readonly SessionLaunchStepId[],
-): SessionStartDataConnectorConfiguration[] {
-  const withExpired = stepIds.includes("expiredDataConnectors")
-    ? withExpiredConnectorsSkipped(configs)
-    : configs;
-  return stepIds.includes("storageCredentials")
-    ? withCredentialsSkipped(withExpired)
-    : withExpired;
 }
 
 export interface SessionLaunchSnapshotSource {
@@ -218,122 +140,6 @@ export function sessionLaunchSnapshotInput(
   };
 }
 
-export function sharedPrerequisiteStepItems(source: {
-  dataConnectors: SessionStartDataConnectorConfiguration[];
-  hasWritePermission: boolean;
-  repositories: GetRepositoriesApiResponse[] | undefined;
-  sessionSecretSlotsWithSecrets:
-    | SessionSecretSlotWithSecret[]
-    | null
-    | undefined;
-}): SharedPrerequisiteStepsInput {
-  return {
-    repositories: repositoryItems(
-      source.repositories,
-      source.hasWritePermission,
-    ),
-    expiredConnectors: connectorItems(
-      source.dataConnectors,
-      isDataConnectorExpired,
-    ),
-    secrets: secretItems(source.sessionSecretSlotsWithSecrets),
-    credentials: connectorItems(
-      source.dataConnectors,
-      doesCloudStorageNeedCredentials,
-    ),
-  };
-}
-
-export function countResolvedRepositories(
-  items: readonly SessionLaunchSnapshotItem[],
-  repositories: GetRepositoriesApiResponse[] | undefined,
-  hasWritePermission: boolean,
-): number {
-  return items.filter((item) => {
-    const matches = repositories?.filter(
-      (repository) => repository.url === item.id,
-    );
-    return (
-      matches != null &&
-      matches.length > 0 &&
-      !repositoriesNeedAttention(matches, hasWritePermission)
-    );
-  }).length;
-}
-
-export function countResolvedConnectors(
-  items: readonly SessionLaunchSnapshotItem[],
-  configs: SessionStartDataConnectorConfiguration[] | undefined,
-  needsAttention: (config: SessionStartDataConnectorConfiguration) => boolean,
-): number {
-  return items.filter((item) => {
-    const config = configs?.find(
-      (candidate) => candidate.dataConnector.id === item.id,
-    );
-    return config != null && !needsAttention(config);
-  }).length;
-}
-
-export function countResolvedSecrets(
-  items: readonly SessionLaunchSnapshotItem[],
-  slots: SessionSecretSlotWithSecret[] | null | undefined,
-): number {
-  return items.filter((item) =>
-    slots?.some(
-      (slot) => slot.secretSlot.id === item.id && slot.secretId != null,
-    ),
-  ).length;
-}
-
-export interface SharedStepProgress {
-  dataConnectors: SessionStartDataConnectorConfiguration[] | undefined;
-  hasWritePermission: boolean;
-  repositories: GetRepositoriesApiResponse[] | undefined;
-  sessionSecretSlotsWithSecrets:
-    | SessionSecretSlotWithSecret[]
-    | null
-    | undefined;
-  skipped: boolean;
-}
-
-export function countResolvedSharedStep(
-  step: SharedPrerequisiteStep,
-  progress: SharedStepProgress,
-): number {
-  if (progress.skipped) {
-    return step.items.length;
-  }
-  switch (step.id) {
-    case "repositories":
-      return countResolvedRepositories(
-        step.items,
-        progress.repositories,
-        progress.hasWritePermission,
-      );
-    case "expiredDataConnectors":
-      return countResolvedConnectors(
-        step.items,
-        progress.dataConnectors,
-        isDataConnectorExpired,
-      );
-    case "sessionSecrets":
-      return countResolvedSecrets(
-        step.items,
-        progress.sessionSecretSlotsWithSecrets,
-      );
-    case "storageCredentials":
-      return countResolvedConnectors(
-        step.items,
-        progress.dataConnectors,
-        doesCloudStorageNeedCredentials,
-      );
-    default: {
-      const unhandled: never = step.id;
-      throw new Error(`Unknown prerequisite step: ${unhandled}`);
-    }
-  }
-}
-
 export interface ResourceClassStepProgressInput {
   diskValid: boolean;
   hasResourceClass: boolean;
@@ -364,94 +170,4 @@ export function getResourceClassStepProgress(
     return { state: "pending", count: input.warningCount };
   }
   return { state: "done" };
-}
-
-export function repositoryItems(
-  repositories: GetRepositoriesApiResponse[] | undefined,
-  hasWritePermission: boolean,
-): SessionLaunchSnapshotItem[] {
-  return (repositories ?? [])
-    .filter((repository) =>
-      repositoriesNeedAttention([repository], hasWritePermission),
-    )
-    .map((repository) => ({
-      id: repository.url,
-      label: getRepositoryName(repository.url),
-    }));
-}
-
-export function connectorItems(
-  configs: SessionStartDataConnectorConfiguration[],
-  needsAttention: (config: SessionStartDataConnectorConfiguration) => boolean,
-): SessionLaunchSnapshotItem[] {
-  return configs.filter(needsAttention).map((config) => ({
-    id: config.dataConnector.id,
-    label: config.dataConnector.name,
-  }));
-}
-
-export function secretItems(
-  slots: SessionSecretSlotWithSecret[] | null | undefined,
-): SessionLaunchSnapshotItem[] {
-  return (slots ?? [])
-    .filter((slot) => slot.secretId == null)
-    .map((slot) => ({
-      id: slot.secretSlot.id,
-      label: slot.secretSlot.name,
-    }));
-}
-
-function sameFieldNames(
-  left: readonly string[],
-  right: readonly string[],
-): boolean {
-  if (left.length !== right.length) {
-    return false;
-  }
-  const rightNames = new Set(right);
-  return left.every((name) => rightNames.has(name));
-}
-
-export function mergeConnectorServerFields(
-  current: SessionStartDataConnectorConfiguration[],
-  incoming: readonly SessionStartDataConnectorConfiguration[],
-): SessionStartDataConnectorConfiguration[] {
-  let changed = false;
-  const next = current.map((config) => {
-    const fresh = incoming.find(
-      (candidate) => candidate.dataConnector.id === config.dataConnector.id,
-    );
-    if (fresh == null) {
-      return config;
-    }
-    const sameExpiry =
-      config.dataConnector.expires_at === fresh.dataConnector.expires_at;
-    const sameSaved = sameFieldNames(
-      config.savedCredentialFields,
-      fresh.savedCredentialFields,
-    );
-    if (sameExpiry && sameSaved) {
-      return config;
-    }
-    changed = true;
-    return {
-      ...config,
-      dataConnector: {
-        ...config.dataConnector,
-        expires_at: fresh.dataConnector.expires_at,
-      },
-      savedCredentialFields: fresh.savedCredentialFields,
-    };
-  });
-  return changed ? next : current;
-}
-
-export function withExpiredConnectorsSkipped(
-  configs: SessionStartDataConnectorConfiguration[],
-): SessionStartDataConnectorConfiguration[] {
-  return configs.map((config) =>
-    isDataConnectorExpired(config)
-      ? { ...config, active: false, skip: true }
-      : config,
-  );
 }

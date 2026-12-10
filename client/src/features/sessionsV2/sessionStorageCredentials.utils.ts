@@ -41,7 +41,7 @@ export function storageCredentialList(
   return [...otherConfigs, ...credentialConfigs];
 }
 
-function sameFieldNames(
+export function sameFieldNames(
   left: readonly string[],
   right: readonly string[],
 ): boolean {

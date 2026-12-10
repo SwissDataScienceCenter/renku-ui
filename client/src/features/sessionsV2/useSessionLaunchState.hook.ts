@@ -39,7 +39,7 @@ import {
   repositoriesNeedAttention,
   sshKeyNeedsAttention,
 } from "./sessionLaunchValidation.utils";
-import { mergeConnectorServerFields } from "./sessionLaunchWizard.utils";
+import { mergeConnectorServerFields } from "./sharedPrerequisites.utils";
 import startSessionOptionsV2Slice from "./startSessionOptionsV2.slice";
 import useImagePlatformCompatibility from "./useImagePlatformCompatibility.hook";
 import useRemotePoolIntegration from "./useRemotePoolIntegration.hook";

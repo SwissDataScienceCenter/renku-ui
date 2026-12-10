@@ -29,7 +29,7 @@ import {
   countResolvedSharedStep,
   isSharedPrerequisiteStepId,
   type SharedPrerequisiteStepId,
-} from "../../sessionLaunchWizard.utils";
+} from "../../sharedPrerequisites.utils";
 import SharedPrerequisiteStepContent, {
   sharedPrerequisiteWizardStep,
 } from "../../SharedPrerequisiteStep";

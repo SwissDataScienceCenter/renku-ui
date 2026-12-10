@@ -66,11 +66,13 @@ describe("jobSubmitSnapshotInput", () => {
     expect(input?.repositories.map((item) => item.label)).toEqual([
       "push-repo",
     ]);
-    expect(input?.expiredConnectors.map((item) => item.id)).toEqual([
+    expect(input?.expiredDataConnectors.map((item) => item.id)).toEqual([
       "expired",
     ]);
-    expect(input?.secrets.map((item) => item.id)).toEqual(["slot-1"]);
-    expect(input?.credentials.map((item) => item.id)).toEqual(["missing"]);
+    expect(input?.sessionSecrets.map((item) => item.id)).toEqual(["slot-1"]);
+    expect(input?.storageCredentials.map((item) => item.id)).toEqual([
+      "missing",
+    ]);
   });
 
   it("waits when the repository check failed", () => {
