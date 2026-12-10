@@ -22,7 +22,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import cx from "classnames";
-import { useContext, useMemo } from "react";
+import { useContext, useEffect, useMemo } from "react";
 import { ChevronDown } from "react-bootstrap-icons";
 import Select, {
   ClassNamesConfig,
@@ -148,6 +148,13 @@ const SessionClassSelector = ({
     () => makeGroupedOptions(resourcePools, cullingThresholds.registered.idle),
     [resourcePools, cullingThresholds],
   );
+
+  // We need to set the default value by hand here
+  useEffect(() => {
+    if (onChange != null && defaultSessionClass && !currentSessionClass) {
+      onChange(defaultSessionClass);
+    }
+  }, [currentSessionClass, defaultSessionClass, onChange]);
 
   return (
     <div data-cy="session-class-select">

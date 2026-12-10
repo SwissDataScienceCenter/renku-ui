@@ -160,34 +160,30 @@ export function LauncherDetailsFields({
         )}
         {!isLoadingResourcesPools &&
         resourcePools &&
-        resourcePools?.length > 0 ? (
-          <>
-            <Controller
-              control={control}
-              name="resourceClass"
-              defaultValue={defaultSessionClass}
-              render={({
-                field: { onChange, value },
-                fieldState: { error },
-              }) => (
-                <>
-                  <SessionClassSelector
-                    id="addSessionResourceClass"
-                    currentSessionClass={value}
-                    resourcePools={resourcePools}
-                    onChange={onChange}
-                    defaultSessionClass={defaultSessionClass}
-                  />
-                  {error && (
-                    <div className={cx("small", "text-danger")}>
-                      Please provide a resource class
-                    </div>
-                  )}
-                </>
-              )}
-              rules={{ required: true }}
-            />
-          </>
+        resourcePools?.length > 0 &&
+        defaultSessionClass ? (
+          <Controller
+            control={control}
+            name="resourceClass"
+            defaultValue={defaultSessionClass}
+            render={({ field: { onChange, value }, fieldState: { error } }) => (
+              <>
+                <SessionClassSelector
+                  id="addSessionResourceClass"
+                  currentSessionClass={value}
+                  resourcePools={resourcePools}
+                  onChange={onChange}
+                  defaultSessionClass={defaultSessionClass}
+                />
+                {error && (
+                  <div className={cx("small", "text-danger")}>
+                    Please provide a resource class
+                  </div>
+                )}
+              </>
+            )}
+            rules={{ required: true }}
+          />
         ) : (
           <WarnAlert>
             There are no one resource pool available to create a{" "}
@@ -204,7 +200,7 @@ export function LauncherDetailsFields({
 
         {watchCurrentSessionClass && (
           <div className={cx("field-group", "mt-3")}>
-            <div>
+            <Label for="addSessionLauncherDiskStorage">
               Disk Storage:{" "}
               <span className="fw-bold">
                 {watchCurrentDiskStorage &&
@@ -215,7 +211,7 @@ export function LauncherDetailsFields({
                   <>{watchCurrentSessionClass?.default_storage} GB (default)</>
                 )}
               </span>
-            </div>
+            </Label>
             <Controller
               control={control}
               name="disk_storage"
@@ -223,7 +219,9 @@ export function LauncherDetailsFields({
                 <>
                   <InputGroup className={cx(error && "is-invalid")}>
                     <Input
+                      id="addSessionLauncherDiskStorage"
                       className={cx(error && "is-invalid")}
+                      data-cy="launcher-disk-storage-input"
                       type="number"
                       min={MIN_SESSION_STORAGE_GB}
                       max={watchCurrentSessionClass.max_storage}
