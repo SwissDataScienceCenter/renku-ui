@@ -40,7 +40,9 @@ import {
   type SessionLaunchSnapshotStep,
   type SessionLaunchStepId,
 } from "./sessionLaunchWizard.utils";
-import SessionSshKeyStep from "./SessionSshKeyStep";
+import SessionSshKeyStep, {
+  SessionSshKeyStatusBadge,
+} from "./SessionSshKeyStep";
 import type { ImageToCheck } from "./sessionsV2.types";
 import { countResolvedSharedStep } from "./sharedPrerequisites.utils";
 import SharedPrerequisiteStepContent, {
@@ -241,7 +243,6 @@ export default function SessionLaunchWizard({
       return (
         <SessionSshKeyStep
           hasSshKey={!sshKeyNeedsAttention(launcher, sshKeys)}
-          skipped={skippedStepIds.includes("sshKey")}
         />
       );
     }
@@ -307,6 +308,10 @@ function toWizardStep(
       label: LAUNCH_ONLY_STEP_LABELS[step.id],
       resolved: ready ? step.items.length : 0,
       total: step.items.length,
+      titleBadge:
+        step.id === "sshKey"
+          ? sshKeyTitleBadge(progress.sshReady, skipped)
+          : undefined,
       content,
     };
   }
@@ -322,6 +327,13 @@ function toWizardStep(
     }),
     content,
   );
+}
+
+function sshKeyTitleBadge(sshReady: boolean, skipped: boolean) {
+  if (sshReady) {
+    return <SessionSshKeyStatusBadge status="resolved" />;
+  }
+  return skipped ? <SessionSshKeyStatusBadge status="skipped" /> : undefined;
 }
 
 interface StepProgressArgs {

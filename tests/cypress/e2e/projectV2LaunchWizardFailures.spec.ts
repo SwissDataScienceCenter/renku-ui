@@ -305,6 +305,76 @@ describe("session launch wizard - steps and progress", () => {
     stepAriaLabel("sessionSecrets").should("match", /done/);
   });
 
+  it("shows the SSH key requirement as resolved once a key is added", () => {
+    fixtures.sessionLaunchers({
+      fixture: "projectV2/session-launchers-ssh.json",
+    });
+    interceptCreateSession();
+
+    visitStartPage();
+    cy.getDataCy("session-ssh-key-required-warning").should("be.visible");
+    cy.getDataCy("session-ssh-key-required-setup").should(
+      "contain.text",
+      "Set up an SSH key",
+    );
+    stepAriaLabel("sshKey").should("match", /pending/);
+
+    // The key is added somewhere else, for example in another tab.
+    cy.intercept("GET", "/api/data/user/ssh_keys", {
+      body: [
+        {
+          id: "01HYJE99XEKWNKPYN8WRB6QSSH",
+          public_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAItest",
+          key_type: "ssh-ed25519",
+          fingerprint: "SHA256:test",
+          name: "my key",
+          created_at: "2026-01-01T00:00:00Z",
+        },
+      ],
+    }).as("getUserSshKeysWithKey");
+    cy.window().then((win) => {
+      win.dispatchEvent(new win.Event("focus"));
+    });
+    cy.wait("@getUserSshKeysWithKey");
+
+    cy.getDataCy("session-ssh-key-resolved")
+      .should("be.visible")
+      .and("contain.text", "Requirement resolved");
+    cy.getDataCy("session-ssh-key-required-warning").should("not.exist");
+    cy.getDataCy("session-ssh-key-resolved-badge")
+      .should("be.visible")
+      .and("contain.text", "Resolved");
+    cy.getDataCy("session-ssh-key-skipped-badge").should("not.exist");
+    cy.getDataCy("session-ssh-key-required-setup")
+      .should("contain.text", "View SSH keys")
+      .and("have.attr", "target", "_blank");
+    stepAriaLabel("sshKey").should("match", /done/);
+  });
+
+  it("marks the SSH key step as skipped when the user continues without a key", () => {
+    fixtures.sessionLaunchers({
+      fixture: "projectV2/session-launchers-ssh.json",
+    });
+    interceptDataConnectorWithCredentials();
+    interceptCreateSession();
+
+    visitStartPage();
+    cy.getDataCy("session-ssh-key-required-warning").should("be.visible");
+    cy.getDataCy("session-ssh-key-skipped-badge").should("not.exist");
+    cy.getDataCy("prerequisites-wizard-continue").click();
+    cy.getDataCy("prerequisites-wizard-step-sshKey-panel").click();
+
+    cy.getDataCy("prerequisites-wizard-step-content")
+      .find("h3")
+      .should("contain.text", "SSH key")
+      .parent()
+      .find("[data-cy=session-ssh-key-skipped-badge]")
+      .should("be.visible")
+      .and("contain.text", "Skipped");
+    cy.getDataCy("session-ssh-key-resolved-badge").should("not.exist");
+    cy.getDataCy("session-ssh-key-required-warning").should("be.visible");
+  });
+
   it("asks for the environment image when it is not accessible and launches anyway", () => {
     cy.fixture("projectV2/session-launchers.json").then((launchers) => {
       const [launcher] = launchers;

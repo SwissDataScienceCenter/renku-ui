@@ -422,9 +422,12 @@ function WizardStepContent({
       )}
       data-cy="prerequisites-wizard-step-content"
     >
-      <h3 className="mb-1" id={headingId} ref={headingRef} tabIndex={-1}>
-        {step.label}
-      </h3>
+      <div className={cx("align-items-center", "d-flex", "gap-2", "mb-1")}>
+        <h3 className="mb-0" id={headingId} ref={headingRef} tabIndex={-1}>
+          {step.label}
+        </h3>
+        {step.titleBadge}
+      </div>
       {step.description && <p className="mb-3">{step.description}</p>}
       {step.content}
     </section>

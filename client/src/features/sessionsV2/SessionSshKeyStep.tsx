@@ -25,35 +25,25 @@ import { ABSOLUTE_ROUTES } from "~/routing/routes.constants";
 
 interface SessionSshKeyStepProps {
   hasSshKey: boolean;
-  skipped?: boolean;
 }
 
 export default function SessionSshKeyStep({
   hasSshKey,
-  skipped = false,
 }: SessionSshKeyStepProps) {
   return (
     <div data-cy="session-ssh-key-required-modal">
       {hasSshKey ? (
         <p data-cy="session-ssh-key-resolved">
-          <SshKeyBadge status="resolved" />
           An SSH key is available in your account, so you can connect to the
           session over SSH.
         </p>
       ) : (
-        <>
-          {skipped && (
-            <p className="mb-2">
-              <SshKeyBadge status="skipped" />
-            </p>
-          )}
-          <p data-cy="session-ssh-key-required-warning">
-            There is <span className="fw-bold">1 SSH key</span> that requires
-            your attention before launching the session. You have not set up an
-            SSH key yet. Without one, you will not be able to connect to the
-            session over SSH.
-          </p>
-        </>
+        <p data-cy="session-ssh-key-required-warning">
+          There is <span className="fw-bold">1 SSH key</span> that requires your
+          attention before launching the session. You have not set up an SSH key
+          yet. Without one, you will not be able to connect to the session over
+          SSH.
+        </p>
       )}
       <div className={cx("d-flex", "justify-content-end", "mt-3")}>
         <Button
@@ -72,15 +62,22 @@ export default function SessionSshKeyStep({
   );
 }
 
-function SshKeyBadge({ status }: { status: "resolved" | "skipped" }) {
+export function SessionSshKeyStatusBadge({
+  status,
+}: {
+  status: "resolved" | "skipped";
+}) {
   const resolved = status === "resolved";
   const colorClass = resolved
-    ? "border-success bg-success-subtle text-success-emphasis"
-    : "border-secondary bg-secondary-subtle text-secondary-emphasis";
+    ? ["border-success", "bg-success-subtle", "text-success-emphasis"]
+    : ["border-secondary", "bg-secondary-subtle", "text-secondary-emphasis"];
   return (
-    <span className={cx("me-2", "border", "badge", "fw-normal", colorClass)}>
+    <span
+      className={cx("border", "badge", "rounded-pill", "fw-normal", colorClass)}
+      data-cy={`session-ssh-key-${status}-badge`}
+    >
       {resolved ? <Check className="me-1" /> : <Ban className="me-1" />}
-      {resolved ? "Added SSH key" : "Skipped"}
+      {resolved ? "Resolved" : "Skipped"}
     </span>
   );
 }
