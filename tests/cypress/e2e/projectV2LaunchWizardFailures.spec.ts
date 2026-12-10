@@ -339,7 +339,7 @@ describe("session launch wizard - steps and progress", () => {
 
     cy.getDataCy("session-ssh-key-resolved")
       .should("be.visible")
-      .and("contain.text", "Requirement resolved");
+      .and("contain.text", "An SSH key is available in your account");
     cy.getDataCy("session-ssh-key-required-warning").should("not.exist");
     cy.getDataCy("session-ssh-key-resolved-badge")
       .should("be.visible")
