@@ -20,7 +20,6 @@ import { DateTime } from "luxon";
 
 import { ensureDateTime } from "~/utils/helpers/DateTimeUtils";
 import { shouldInterrupt } from "../ProjectPageV2/ProjectPageContent/CodeRepositories/repositories.utils";
-import type { SessionSecretSlotWithSecret } from "../ProjectPageV2/ProjectPageContent/SessionSecrets/sessionSecrets.types";
 import type { GetRepositoriesApiResponse } from "../repositories/api/repositories.api";
 import { storageSecretNameToFieldName } from "../secretsV2/secrets.utils";
 import type { SshKey } from "../usersV2/api/users.api";
@@ -70,24 +69,6 @@ export function repositoriesNeedAttention(
       repo.error ||
       (repo.data && shouldInterrupt(repo.data, hasWritePermission)),
   );
-}
-
-export function allSessionSecretsReady(
-  sessionSecretSlotsWithSecrets: SessionSecretSlotWithSecret[] | null,
-): boolean {
-  if (!sessionSecretSlotsWithSecrets?.length) {
-    return true;
-  }
-  return sessionSecretSlotsWithSecrets.every(({ secretId }) => secretId);
-}
-
-export function secretsNeedAttention(
-  sessionSecretSlotsWithSecrets: SessionSecretSlotWithSecret[] | null,
-): boolean {
-  if (!sessionSecretSlotsWithSecrets?.length) {
-    return false;
-  }
-  return !allSessionSecretsReady(sessionSecretSlotsWithSecrets);
 }
 
 export function dataConnectorsNeedCredentials(

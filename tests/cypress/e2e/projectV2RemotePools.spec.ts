@@ -418,10 +418,8 @@ describe("remote resource pools - session launch", () => {
     cy.getDataCy("prerequisites-wizard").should("be.visible");
     cy.getDataCy("session-remote-pool-modal").should("not.exist");
     cy.getDataCy("prerequisites-wizard-step-content").within(() => {
-      cy.getDataCy("session-class-remote-alert")
-        .should("be.visible")
-        .and("contain.text", "CSCS Eiger")
-        .and("contain.text", "linux/amd64");
+      // An incompatible image replaces the pool description with the mismatch.
+      cy.getDataCy("session-class-remote-alert").should("not.exist");
       cy.getDataCy("image-platform-mismatch")
         .should("be.visible")
         .and("contain.text", "linux/arm64");

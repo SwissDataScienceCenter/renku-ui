@@ -38,13 +38,7 @@ import {
   type SessionLauncherDataConnector,
   type SessionLauncherSecret,
 } from "./api/sessionLaunchersV2.api";
-import {
-  dataConnectorsNeedCredentials,
-  doesCloudStorageNeedCredentials,
-  isDataConnectorExpired,
-  repositoriesNeedAttention,
-  secretsNeedAttention,
-} from "./sessionLaunchValidation.utils";
+import { dataConnectorsHaveExpired } from "./sessionLaunchValidation.utils";
 import {
   getExcludedSecretSlotIds,
   getIncludedDataConnectorIds,
@@ -203,37 +197,13 @@ export default function useSessionLaunchPrerequisites({
     projectPermissions.arePermissionsResolved &&
     projectPermissions.write === true;
 
-  const repositoriesNeedAttentionFlag = repositoriesNeedAttention(
-    repositories,
-    hasWritePermission,
-  );
-
-  const secretsNeedAttentionFlag = secretsNeedAttention(
-    sessionSecretSlotsWithSecrets,
-  );
-
-  const configsNeedingCredentials = useMemo(
-    () =>
-      dataConnectorConfigs?.filter((config) =>
-        doesCloudStorageNeedCredentials(config),
-      ) ?? [],
-    [dataConnectorConfigs],
-  );
-
-  const needsCredentials = dataConnectorsNeedCredentials(dataConnectorConfigs);
-
-  const expiredDataConnectorConfigs = useMemo(
-    () => dataConnectorConfigs?.filter(isDataConnectorExpired) ?? [],
-    [dataConnectorConfigs],
-  );
-  const hasExpiredDataConnectors = expiredDataConnectorConfigs.length > 0;
+  const hasExpiredDataConnectors =
+    dataConnectorsHaveExpired(dataConnectorConfigs);
 
   return {
     dataConnectorConfigs: dataConnectorConfigs as
       | SessionStartDataConnectorConfiguration[]
       | undefined,
-    configsNeedingCredentials,
-    expiredDataConnectorConfigs,
     hasExpiredDataConnectors,
     hasWritePermission,
     isFetchingOrLoadingDataConnectors,
@@ -250,12 +220,9 @@ export default function useSessionLaunchPrerequisites({
     isPermissionsError: projectPermissions.isPermissionsError,
     launcherResourcesError,
     isReadyDataConnectorConfigs,
-    needsCredentials,
     permissionsError: projectPermissions.permissionsError,
     repositories,
     repositoriesError,
-    repositoriesNeedAttention: repositoriesNeedAttentionFlag,
-    secretsNeedAttention: secretsNeedAttentionFlag,
     sessionSecretSlotsWithSecrets,
     sshKeys,
   };
