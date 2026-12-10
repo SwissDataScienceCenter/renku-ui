@@ -41,6 +41,7 @@ import {
 } from "./sessionLaunchValidation.utils";
 import startSessionOptionsV2Slice from "./startSessionOptionsV2.slice";
 import useImagePlatformCompatibility from "./useImagePlatformCompatibility.hook";
+import useRemotePoolIntegration from "./useRemotePoolIntegration.hook";
 import useResourcePoolByClassId from "./useResourcePoolByClassId.hook";
 import useSessionLaunchPrerequisites from "./useSessionLaunchPrerequisites.hook";
 import useSessionResourceClass from "./useSessionResourceClass.hook";
@@ -140,26 +141,33 @@ export default function useSessionLauncherState({
     isRemotePool ? launcherImage : undefined,
     selectedResourcePool?.platform,
   );
+  const remotePoolIntegration = useRemotePoolIntegration(
+    isRemotePool ? selectedResourcePool : undefined,
+  );
   const isCheckingRemotePool =
     selectedSessionClass === 0 ||
     isLoadingSelectedResourcePool ||
-    remotePoolImageCompatibility.isLoading;
+    remotePoolImageCompatibility.isLoading ||
+    remotePoolIntegration.isLoading;
   const remotePoolIssues = useMemo(
     () =>
       selectedResourcePool != null &&
       remotePoolNeedsAttention(
         missingRemotePoolEnvVariables,
         remotePoolImageCompatibility.isCompatible,
+        remotePoolIntegration.needsConnection,
       )
         ? {
             resourcePool: selectedResourcePool,
             missingEnvVariables: missingRemotePoolEnvVariables,
             imageCompatibility: remotePoolImageCompatibility,
+            integration: remotePoolIntegration,
           }
         : null,
     [
       missingRemotePoolEnvVariables,
       remotePoolImageCompatibility,
+      remotePoolIntegration,
       selectedResourcePool,
     ],
   );

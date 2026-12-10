@@ -16,6 +16,7 @@
  * limitations under the License.
  */
 
+import { skipToken } from "@reduxjs/toolkit/query";
 import cx from "classnames";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { InfoCircle } from "react-bootstrap-icons";
@@ -29,26 +30,28 @@ import {
 } from "reactstrap";
 
 import { InfoAlert } from "~/components/Alert";
+import { Clipboard } from "~/components/clipboard/Clipboard";
 import OffcanvasHeaderWithType from "~/components/offcanvas/OffcanvasHeaderWithType";
 import OffcanvasTopButtons from "~/components/offcanvas/OffcanvasTopButtons";
-import type { ProjectStorage } from "~/features/cloudStorage/api/projectCloudStorage.generated-api";
+import type { ProjectStorage } from "~/features/cloudStorage/api/projectCloudStorage.api";
 import { InfoEntry } from "~/features/dataConnectorsV2/components/DataConnectorInfoBox";
-import {
-  EditProjectStorageModal,
-  ProjectStorageActions,
-} from "./ProjectStorageLinkDisplay";
+import { computeResourcesApi } from "~/features/sessionsV2/api/computeResources.api";
+import { useGetUserQueryState } from "~/features/usersV2/api/users.api";
+import ProjectStorageV2Actions from "./ProjectStorageV2Actions";
+import ProjectStorageV2EditModal from "./ProjectStorageV2EditModal";
+import StorageQuotaDocumentation from "./StorageQuotaDocumentation";
 
-interface ProjectStorageViewProps {
-  projectStorage: ProjectStorage;
+interface ProjectStorageV2ViewProps {
+  storage: ProjectStorage;
   showView: boolean;
   toggleView: () => void;
 }
 
-export default function ProjectStorageView({
-  projectStorage,
+export default function ProjectStorageV2View({
+  storage,
   showView,
   toggleView,
-}: ProjectStorageViewProps) {
+}: ProjectStorageV2ViewProps) {
   const [isEditOpen, setIsEditOpen] = useState(false);
 
   const toggleEdit = useCallback(() => {
@@ -82,39 +85,36 @@ export default function ProjectStorageView({
         />
 
         <div className={cx("d-flex", "flex-column", "gap-3")}>
-          <ProjectStorageViewHeader
-            projectStorage={projectStorage}
+          <ProjectStorageV2ViewHeader
+            storage={storage}
             toggleView={toggleView}
             toggleEdit={toggleEdit}
           />
 
-          <InfoAlert dismissible={false} timeout={0}>
+          <InfoAlert className="mb-0" dismissible={false} timeout={0}>
             Project storage is mounted in your sessions and jobs (not in apps).
             Project owners and project editors have read-write access, while
             other users have read-only access to this storage.
           </InfoAlert>
 
-          <ProjectStorageInfoBox
-            projectStorage={projectStorage}
-            headerTag="h3"
-          />
+          <ProjectStorageV2InfoBox storage={storage} headerTag="h3" />
         </div>
       </OffcanvasBody>
-      <EditProjectStorageModal
+      <ProjectStorageV2EditModal
+        storage={storage}
         isOpen={isEditOpen}
         toggle={toggleEdit}
-        projectStorage={projectStorage}
       />
     </Offcanvas>
   );
 }
 
-function ProjectStorageViewHeader({
-  projectStorage,
+function ProjectStorageV2ViewHeader({
+  storage,
   toggleView,
   toggleEdit,
 }: {
-  projectStorage: ProjectStorage;
+  storage: ProjectStorage;
   toggleView: () => void;
   toggleEdit: () => void;
 }) {
@@ -123,8 +123,8 @@ function ProjectStorageViewHeader({
       entityType="project-storage"
       title="Project storage"
     >
-      <ProjectStorageActions
-        projectStorage={projectStorage}
+      <ProjectStorageV2Actions
+        storage={storage}
         toggleView={toggleView}
         toggleEdit={toggleEdit}
       />
@@ -132,13 +132,25 @@ function ProjectStorageViewHeader({
   );
 }
 
-function ProjectStorageInfoBox({
-  projectStorage,
+function ProjectStorageV2InfoBox({
+  storage,
   headerTag = "h2",
 }: {
-  projectStorage: ProjectStorage;
+  storage: ProjectStorage;
   headerTag?: "h2" | "h3" | "h4";
 }) {
+  const { data: user } = useGetUserQueryState();
+
+  const { data: storageQuota, isUninitialized } =
+    computeResourcesApi.endpoints.getStorageQuotasByStorageQuotaId.useQueryState(
+      { storageQuotaId: storage.storage_quota_id },
+    );
+  computeResourcesApi.endpoints.getStorageQuotasByStorageQuotaId.useQuerySubscription(
+    isUninitialized && user?.isLoggedIn
+      ? { storageQuotaId: storage.storage_quota_id }
+      : skipToken,
+  );
+
   return (
     <Card data-cy="project-storage-info-box">
       <CardHeader tag={headerTag}>
@@ -148,9 +160,42 @@ function ProjectStorageInfoBox({
         </span>
       </CardHeader>
       <CardBody className={cx("d-flex", "flex-column", "gap-3")}>
-        <InfoEntry title="Size">{projectStorage.size} GB</InfoEntry>
+        {storageQuota && (
+          <InfoEntry title="Storage type">
+            <div>{storageQuota.storage_flavor_display_name}</div>
+            {storageQuota.storage_flavor_documentation && (
+              <StorageQuotaDocumentation storageQuota={storageQuota} />
+            )}
+          </InfoEntry>
+        )}
+
+        {storage.actual_size && (
+          <InfoEntry title="Actual size">{storage.actual_size} GB</InfoEntry>
+        )}
+        <InfoEntry title="Requested size">
+          {storage.requested_size} GB
+        </InfoEntry>
         <InfoEntry title={<MountPointHead />} dataCy="mount-point">
-          {projectStorage.mount_path}
+          <code>{storage.mount_path}</code>
+        </InfoEntry>
+        {storage.k8s_pvc_name && (
+          <InfoEntry title="PVC name">
+            <code>{storage.k8s_pvc_name}</code>
+          </InfoEntry>
+        )}
+        {storage.k8s_pvc_status && (
+          <InfoEntry title="PVC status phase">
+            <code>{storage.k8s_pvc_status}</code>
+          </InfoEntry>
+        )}
+        <InfoEntry title="Internal ID">
+          <div className={cx("align-items-center", "d-flex", "gap-2")}>
+            {storage.id}
+            <Clipboard
+              className={cx("border-0", "btn", "p-0", "shadow-none")}
+              clipboardText={storage.id}
+            />
+          </div>
         </InfoEntry>
       </CardBody>
     </Card>
@@ -162,8 +207,8 @@ function MountPointHead() {
   return (
     <>
       <span>Mount Point</span>
-      <span ref={ref}>
-        <InfoCircle className="ms-1" />
+      <span className="ms-1" ref={ref} tabIndex={0}>
+        <InfoCircle />
       </span>
       <UncontrolledTooltip target={ref} placement="bottom">
         This is where the project storage will be mounted.

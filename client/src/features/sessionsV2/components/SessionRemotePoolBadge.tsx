@@ -16,7 +16,6 @@
  * limitations under the License.
  */
 
-import { skipToken } from "@reduxjs/toolkit/query";
 import cx from "classnames";
 import { useRef } from "react";
 import { ExclamationTriangleFill, HddNetwork } from "react-bootstrap-icons";
@@ -24,15 +23,12 @@ import { Link } from "react-router";
 import { PopoverBody, PopoverHeader, UncontrolledPopover } from "reactstrap";
 
 import RenkuBadge from "~/components/renkuBadge/RenkuBadge";
-import {
-  useGetOauth2ConnectionsQuery,
-  useGetOauth2ProvidersQuery,
-} from "~/features/connectedServices/api/connectedServices.api";
-import { ABSOLUTE_ROUTES } from "~/routing/routes.constants";
+import useIntegrationLink from "~/features/connectedServices/useIntegrationLink.hook";
 import { REMOTE_KIND_TEXT } from "../session.constants";
 import { getResourcePoolRemoteKind } from "../session.utils";
 import type { ImageToCheck } from "../sessionsV2.types";
 import useImagePlatformCompatibility from "../useImagePlatformCompatibility.hook";
+import useRemotePoolIntegration from "../useRemotePoolIntegration.hook";
 import useResourcePoolByClassId from "../useResourcePoolByClassId.hook";
 import ImagePlatformMismatchMessage from "./ImagePlatformMismatchMessage";
 
@@ -62,24 +58,9 @@ export default function SessionRemotePoolBadge({
     resourcePool?.platform,
   );
 
-  const remote = resourcePool?.remote;
-  const providerId = remote?.provider_id;
-  const { data: providers } = useGetOauth2ProvidersQuery(
-    providerId ? undefined : skipToken,
-  );
-  const { data: connections } = useGetOauth2ConnectionsQuery(
-    providerId ? undefined : skipToken,
-  );
-  const provider = providers?.find(({ id }) => id === providerId);
-  const isProviderConnected =
-    connections == null
-      ? undefined
-      : connections.some(
-          (connection) =>
-            connection.provider_id === providerId &&
-            connection.status === "connected",
-        );
-  const needsConnection = providerId != null && isProviderConnected === false;
+  const { needsConnection, providerId, providerName } =
+    useRemotePoolIntegration(resourcePool);
+  const integrationLink = useIntegrationLink(providerId);
   const hasWarning =
     needsConnection || imageCompatibility.isCompatible === false;
 
@@ -88,7 +69,6 @@ export default function SessionRemotePoolBadge({
   }
 
   const { title, description } = REMOTE_KIND_TEXT[kind];
-  const providerName = provider?.display_name ?? "remote";
 
   return (
     <>
@@ -146,10 +126,7 @@ export default function SessionRemotePoolBadge({
             >
               <ExclamationTriangleFill className={cx("bi", "me-1")} />
               Your {providerName} account is not connected. Connect it from the{" "}
-              <Link to={ABSOLUTE_ROUTES.v2.integrations.root}>
-                Integrations
-              </Link>{" "}
-              page.
+              <Link to={integrationLink}>Integrations</Link> page.
             </p>
           )}
         </PopoverBody>

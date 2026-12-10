@@ -24,10 +24,12 @@ import {
   applyEnvVariableOverrides,
   getEnvVariableOverridesFromSearchParams,
   getMissingRequiredEnvVariables,
+  getRemotePoolIntegrationId,
   getRequiredEnvVariables,
   getResourcePoolRemoteKind,
   isEnvVariableSet,
   matchesRemotePool,
+  remotePoolNeedsConnection,
 } from "./session.utils";
 import { remotePoolNeedsAttention } from "./sessionLaunchValidation.utils";
 
@@ -219,5 +221,66 @@ describe("remotePoolNeedsAttention", () => {
   it("does not block when everything matches or the image is unknown", () => {
     expect(remotePoolNeedsAttention([], true)).toBe(false);
     expect(remotePoolNeedsAttention([], undefined)).toBe(false);
+  });
+});
+
+describe("getRemotePoolIntegrationId", () => {
+  it("is the provider of firecrest pools only", () => {
+    expect(
+      getRemotePoolIntegrationId({
+        remote: {
+          kind: "firecrest",
+          api_url: "https://a.b",
+          system_name: "system",
+          provider_id: "cscs.ch",
+        },
+      }),
+    ).toBe("cscs.ch");
+    expect(
+      getRemotePoolIntegrationId({
+        remote: { kind: "runai", base_url: "https://a.b", provider_id: "x" },
+      }),
+    ).toBeUndefined();
+    expect(
+      getRemotePoolIntegrationId(firecrestPool("https://a.b")),
+    ).toBeUndefined();
+    expect(getRemotePoolIntegrationId(undefined)).toBeUndefined();
+  });
+});
+
+describe("remotePoolNeedsAttention with integrations", () => {
+  it("needs attention when the integration is not connected", () => {
+    expect(remotePoolNeedsAttention([], true, true)).toBe(true);
+    expect(remotePoolNeedsAttention([], true, false)).toBe(false);
+  });
+
+  it("does not block when the connection status is unknown", () => {
+    expect(remotePoolNeedsAttention([], true, undefined)).toBe(false);
+  });
+});
+
+describe("remotePoolNeedsConnection", () => {
+  it("is false when the pool does not require an integration", () => {
+    expect(remotePoolNeedsConnection(undefined, [])).toBe(false);
+    expect(remotePoolNeedsConnection(undefined, undefined)).toBe(false);
+  });
+
+  it("is unknown when the connections are not available", () => {
+    expect(remotePoolNeedsConnection("cscs.ch", undefined)).toBeUndefined();
+  });
+
+  it("is true unless the integration is connected", () => {
+    expect(remotePoolNeedsConnection("cscs.ch", [])).toBe(true);
+    expect(
+      remotePoolNeedsConnection("cscs.ch", [
+        { provider_id: "cscs.ch", status: "pending" },
+        { provider_id: "github.com", status: "connected" },
+      ]),
+    ).toBe(true);
+    expect(
+      remotePoolNeedsConnection("cscs.ch", [
+        { provider_id: "cscs.ch", status: "connected" },
+      ]),
+    ).toBe(false);
   });
 });
