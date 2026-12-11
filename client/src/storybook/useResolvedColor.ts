@@ -5,7 +5,7 @@ import { resolveCssVar, rgbToHex } from "~/storybook/bootstrap/utils.tsx";
 type Resolver = (styles: CSSStyleDeclaration) => string;
 
 export function useResolvedColor(
-  ref: React.RefObject<HTMLElement>,
+  ref: React.RefObject<HTMLElement | null>,
   token: string,
   resolver: Resolver,
 ) {

@@ -1,6 +1,6 @@
 import { Placement } from "@popperjs/core";
 import { Meta, StoryObj } from "@storybook/react-vite";
-import { useRef } from "react";
+import { useRef, type RefObject } from "react";
 import { FileEarmarkText } from "react-bootstrap-icons";
 import { Button, UncontrolledTooltip } from "reactstrap";
 
@@ -51,7 +51,10 @@ export const TooltipIcon_: Story = {
           <Button color="primary" innerRef={ref}>
             <FileEarmarkText className="bi" />
           </Button>
-          <UncontrolledTooltip target={ref} placement={placement as Placement}>
+          <UncontrolledTooltip
+            target={ref as RefObject<HTMLElement>}
+            placement={placement as Placement}
+          >
             Get logs
           </UncontrolledTooltip>
         </div>
@@ -72,7 +75,10 @@ export const TooltipDisabled_: Story = {
               Create project
             </Button>
           </div>
-          <UncontrolledTooltip placement={placement as Placement} target={ref}>
+          <UncontrolledTooltip
+            placement={placement as Placement}
+            target={ref as RefObject<HTMLElement>}
+          >
             Fix the namespace to create a project.
           </UncontrolledTooltip>
         </div>

@@ -64,7 +64,7 @@ function MemberActionMenu({
   onEdit,
   tooltip,
 }: MemberActionMenuProps) {
-  const ref = useRef(null);
+  const ref = useRef<HTMLSpanElement>(null);
   const defaultAction = (
     <Button
       color="outline-primary"
@@ -91,7 +91,9 @@ function MemberActionMenu({
         </MenuButton>
       </span>
       {tooltip && (
-        <UncontrolledTooltip target={ref}>{tooltip}</UncontrolledTooltip>
+        <UncontrolledTooltip target={ref as React.RefObject<HTMLElement>}>
+          {tooltip}
+        </UncontrolledTooltip>
       )}
     </>
   );

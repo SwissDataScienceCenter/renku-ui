@@ -17,7 +17,7 @@
  */
 
 import cx from "classnames";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type RefObject } from "react";
 import { Send } from "react-bootstrap-icons";
 import { Button, UncontrolledTooltip } from "reactstrap";
 
@@ -84,7 +84,10 @@ export default function JobSubmitButton({
         Submit
       </Button>
       {tooltipMessage ? (
-        <UncontrolledTooltip placement="top" target={buttonRef}>
+        <UncontrolledTooltip
+          placement="top"
+          target={buttonRef as RefObject<HTMLElement>}
+        >
           {tooltipMessage}
         </UncontrolledTooltip>
       ) : null}
