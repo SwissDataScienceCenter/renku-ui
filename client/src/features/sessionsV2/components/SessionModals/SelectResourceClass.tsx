@@ -35,6 +35,8 @@ import {
   UncontrolledTooltip,
 } from "reactstrap";
 
+import LoginAlert from "~/components/loginAlert/LoginAlert";
+import { useGetUserQueryState } from "~/features/usersV2/api/users.api";
 import {
   useGetClassesByClassIdQuery,
   useGetResourcePoolsQuery,
@@ -82,6 +84,9 @@ export function SelectResourceClassModal({
     useGetClassesByClassIdQuery(
       resourceClassId ? { classId: `${resourceClassId}` } : skipToken,
     );
+
+  const { data: user } = useGetUserQueryState();
+  const isAnonymousUser = user != null && !user.isLoggedIn;
 
   const {
     control,
@@ -183,6 +188,15 @@ export function SelectResourceClassModal({
             You do not have access to the default resource class of this session
             launcher. Please select one of your available resource classes to
             continue.
+          </p>
+        )}
+        {!isCustom && isAnonymousUser && (
+          <p data-cy="anonymous-resource-class-login">
+            <LoginAlert
+              logged={false}
+              textPre="Private resource classes cannot be accessed by anonymous users."
+              textPost="if you have an account."
+            />
           </p>
         )}
         {launcherClass && (
