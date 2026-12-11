@@ -55,6 +55,7 @@ export default function StorageSections() {
     <>
       <StorageQuotasSection />
       <StorageFlavorsSection />
+      {/* TODO */}
     </>
   );
 }
