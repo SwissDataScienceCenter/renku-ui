@@ -18,18 +18,25 @@
 
 import cx from "classnames";
 import { useCallback, useMemo, useState } from "react";
-import { Archive, CupHot, Tags } from "react-bootstrap-icons";
-import { Link } from "react-router";
+import { Archive, CupHot, Hdd, Icon, Tags } from "react-bootstrap-icons";
+import { generatePath, Link } from "react-router";
 import { Card, CardBody, CardHeader, Collapse } from "reactstrap";
 
 import { InfoAlert } from "~/components/Alert";
 import { Clipboard } from "~/components/clipboard/Clipboard";
 import RtkOrDataServicesError from "~/components/errors/RtkOrDataServicesError";
 import ChevronFlippedIcon from "~/components/icons/ChevronFlippedIcon";
+import RenkuStorageIcon from "~/components/icons/RenkuStorageIcon";
 import { Loader } from "~/components/Loader";
 import LazyMarkdown from "~/components/markdown/LazyMarkdown";
 import { ABSOLUTE_ROUTES } from "~/routing/routes.constants";
+import {
+  projectCloudStorageApi,
+  useGetStoragesQuery,
+  type ProjectStorage,
+} from "../cloudStorage/api/projectCloudStorage.api";
 import StorageQuotaResources from "../ProjectPageV2/ProjectPageContent/ProjectStorage/StorageQuotaResources";
+import { useGetProjectsByProjectIdQuery } from "../projectsV2/api/projectV2.api";
 import {
   computeResourcesApi,
   useGetResourcePoolsQuery,
@@ -47,6 +54,7 @@ import DeleteStorageFlavorButton from "./DeleteStorageFlavorButton";
 import DeleteStorageQuotaButton from "./DeleteStorageQuotaButton";
 import StorageFlavorValues from "./StorageFlavorValues";
 import StorageQuotaValues from "./StorageQuotaValues";
+import UpdateProjectStorageButton from "./UpdateProjectStorageButton";
 import UpdateStorageFlavorButton from "./UpdateStorageFlavorButton";
 import UpdateStorageQuotaButton from "./UpdateStorageQuotaButton";
 
@@ -55,7 +63,7 @@ export default function StorageSections() {
     <>
       <StorageQuotasSection />
       <StorageFlavorsSection />
-      {/* TODO */}
+      <ProjectStoragesSection />
     </>
   );
 }
@@ -477,6 +485,231 @@ function StorageFlavorItem({ storageFlavor }: StorageFlavorItemProps) {
         >
           <UpdateStorageFlavorButton storageFlavor={storageFlavor} />
           <DeleteStorageFlavorButton storageFlavor={storageFlavor} />
+        </CardBody>
+      </Collapse>
+    </Card>
+  );
+}
+
+function ProjectStoragesSection() {
+  const { data, error, isLoading } = useGetStoragesQuery({});
+
+  return (
+    <section>
+      <AdminSectionHeader
+        count={!isLoading && !error ? data?.length : undefined}
+        icon={RenkuStorageIcon as unknown as Icon}
+        title="Project storages"
+      />
+
+      <p>
+        Project storage is be mounted in sessions and jobs (not in apps).
+        Project owners and project editors have read-write access, while other
+        users have read-only access to project storage.
+      </p>
+
+      <ProjectStoragesList />
+    </section>
+  );
+}
+
+function ProjectStoragesList() {
+  const {
+    data: projectStorages,
+    isLoading,
+    error,
+  } = projectCloudStorageApi.endpoints.getStorages.useQueryState({});
+
+  if (isLoading) {
+    return <Loader />;
+  }
+
+  if (error) {
+    return <RtkOrDataServicesError dismissible={false} error={error} />;
+  }
+
+  if (!projectStorages || projectStorages.length == 0) {
+    return (
+      <InfoAlert dismissible={false} timeout={0}>
+        No project storage has been created yet.
+      </InfoAlert>
+    );
+  }
+
+  return (
+    <div className={cx("d-flex", "flex-column", "gap-2", "mb-3")}>
+      {projectStorages.map((storage) => (
+        <ProjectStorageItem key={storage.id} storage={storage} />
+      ))}
+    </div>
+  );
+}
+
+interface ProjectStorageItemProps {
+  storage: ProjectStorage;
+}
+
+function ProjectStorageItem({ storage }: ProjectStorageItemProps) {
+  const { data: project } = useGetProjectsByProjectIdQuery({
+    projectId: storage.project_id,
+  });
+  const { data: storageQuotas } =
+    computeResourcesApi.endpoints.getStorageQuotas.useQueryState();
+  const { data: resourcePools } =
+    computeResourcesApi.endpoints.getResourcePools.useQueryState({});
+
+  const storageQuota = useMemo(
+    () => storageQuotas?.find(({ id }) => id === storage.storage_quota_id),
+    [storage.storage_quota_id, storageQuotas],
+  );
+  const resourcePool = useMemo(
+    () =>
+      storageQuota
+        ? resourcePools?.find(({ id }) => id == storageQuota.resource_pool_id)
+        : undefined,
+    [resourcePools, storageQuota],
+  );
+
+  const [isOpen, setIsOpen] = useState(false);
+  const toggle = useCallback(() => {
+    setIsOpen((isOpen) => !isOpen);
+  }, []);
+
+  const name = project ? `@${project.namespace}/${project.slug}` : storage.id;
+
+  return (
+    <Card>
+      <CardHeader
+        className={cx("bg-white", "border-0", "rounded", "fs-6", "p-0")}
+        tag="h4"
+      >
+        <button
+          className={cx(
+            "d-flex",
+            "gap-3",
+            "align-items-center",
+            "w-100",
+            "p-3",
+            "bg-transparent",
+            "border-0",
+            "fw-bold",
+          )}
+          onClick={toggle}
+          type="button"
+        >
+          {name}
+          <div
+            className={cx("align-items-center", "d-flex", "gap-3", "ms-auto")}
+          >
+            <span
+              className={cx(
+                "d-none",
+                "d-lg-inline-flex",
+                "fw-normal",
+                "small",
+                "text-muted",
+                "d-inline-flex",
+                "flex-wrap",
+                "gap-2",
+              )}
+            >
+              <span
+                className={cx("align-items-center", "d-inline-flex", "gap-1")}
+                title="Disk size"
+              >
+                <Hdd className={cx("bi", "flex-shrink-0")} />
+                {storage.actual_size ?? storage.requested_size}&nbsp;GB
+              </span>
+            </span>
+            <ChevronFlippedIcon flipped={isOpen} />
+          </div>
+        </button>
+      </CardHeader>
+      <Collapse isOpen={isOpen}>
+        <CardBody className="pt-0">
+          <div
+            className={cx(
+              "align-items-center",
+              "border-bottom",
+              "border-top",
+              "d-flex",
+              "gap-1",
+              "py-2",
+            )}
+          >
+            Internal ID: {storage.id}
+            <Clipboard
+              className={cx("border-0", "btn", "ms-1", "p-0", "shadow-none")}
+              clipboardText={storage.id}
+            />
+          </div>
+          <div className={cx("border-bottom", "py-2")}>
+            {project ? (
+              <>
+                Project:{" "}
+                <Link
+                  to={generatePath(ABSOLUTE_ROUTES.v2.projects.show.root, {
+                    namespace: project.namespace,
+                    slug: project.slug,
+                  })}
+                >
+                  {project.name} ({name})
+                </Link>
+              </>
+            ) : (
+              <>Error: could not load project with ID {storage.project_id}</>
+            )}
+          </div>
+          <div className={cx("border-bottom", "py-2")}>
+            {storageQuota && resourcePool ? (
+              <>
+                Storage quota:{" "}
+                {`${resourcePool.name} · ${storageQuota.storage_flavor_display_name}`}
+              </>
+            ) : storageQuota ? (
+              <>
+                Error: could not load resource pool with ID{" "}
+                {storageQuota.resource_pool_id}
+              </>
+            ) : (
+              <>
+                Error: could not load storage quota with ID{" "}
+                {storage.storage_quota_id}
+              </>
+            )}
+          </div>
+          {storage.actual_size && (
+            <div className={cx("border-bottom", "py-2")}>
+              Actual size: {storage.actual_size}&nbsp;GB
+            </div>
+          )}
+          <div className={cx("border-bottom", "py-2")}>
+            Requested size: {storage.requested_size}&nbsp;GB
+          </div>
+          <div className={cx("border-bottom", "py-2")}>
+            Mount point: <code>{storage.mount_path}</code>
+          </div>
+          {storage.k8s_pvc_name && (
+            <div className={cx("border-bottom", "py-2")}>
+              PVC name: <code>{storage.k8s_pvc_name}</code>
+            </div>
+          )}
+          {storage.k8s_pvc_status && (
+            <div className={cx("border-bottom", "py-2")}>
+              PVC status phase: <code>{storage.k8s_pvc_status}</code>
+            </div>
+          )}
+        </CardBody>
+        <CardBody
+          className={cx(
+            "d-flex",
+            "flex-row",
+            "gap-2",
+            "justify-content-end",
+            "pt-0",
+          )}
+        >
+          <UpdateProjectStorageButton storage={storage} />
         </CardBody>
       </Collapse>
     </Card>
