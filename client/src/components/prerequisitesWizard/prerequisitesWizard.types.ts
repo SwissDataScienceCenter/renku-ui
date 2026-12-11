@@ -24,7 +24,9 @@ interface WizardStepBase {
   id: string;
   label: string;
   isRequired?: boolean; // Blocks submit and skip-all until the step is complete.
+  isNavigationLocked?: boolean; // Blocks Continue and moving to other steps.
   description?: ReactNode;
+  titleBadge?: ReactNode; // Status shown next to the title of the step content.
   content: ReactNode;
 }
 

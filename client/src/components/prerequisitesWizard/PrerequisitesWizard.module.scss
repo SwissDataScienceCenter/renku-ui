@@ -4,8 +4,9 @@
 @import "~bootstrap/scss/maps";
 @import "~bootstrap/scss/mixins";
 
-$circle-size: 1.375rem;
-$connector-width: 2px;
+$circle-size: 1.2rem;
+$connector-width: 1px;
+$connector-width-done: 2px;
 $row-padding-y: $spacer * 0.5;
 // Centers the circle on the first line of the step label.
 $circle-top: calc(
@@ -23,6 +24,10 @@ $status-primary: var(--#{$prefix}primary);
   @include media-breakpoint-down(lg) {
     border: var(--#{$prefix}border-width) solid var(--#{$prefix}border-color);
     border-radius: var(--#{$prefix}border-radius-lg);
+  }
+
+  :global(.accordion-button:not(.collapsed)) {
+    background-color: var(--#{$prefix}secondary-bg);
   }
 }
 
@@ -99,7 +104,7 @@ $status-primary: var(--#{$prefix}primary);
 .connectorDone {
   background-color: $status-primary;
   color: $status-primary;
-  width: 3px;
+  width: $connector-width-done;
 }
 
 .connectorDashed {

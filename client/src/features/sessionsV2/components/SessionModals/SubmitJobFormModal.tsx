@@ -16,11 +16,17 @@
  * limitations under the License.
  */
 
-import { skipToken } from "@reduxjs/toolkit/query";
 import cx from "classnames";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo } from "react";
 import { Send } from "react-bootstrap-icons";
-import { Controller, useForm } from "react-hook-form";
+import {
+  Controller,
+  useForm,
+  type Control,
+  type FieldErrors,
+  type UseFormHandleSubmit,
+  type UseFormSetValue,
+} from "react-hook-form";
 import {
   Button,
   Form,
@@ -33,12 +39,18 @@ import {
   ModalHeader,
 } from "reactstrap";
 
-import { SuccessAlert, WarnAlert } from "~/components/Alert";
-import RtkOrDataServicesError from "~/components/errors/RtkOrDataServicesError";
+import { WarnAlert } from "~/components/Alert";
+import RtkOrDataServicesError, {
+  isRtkQueryError,
+} from "~/components/errors/RtkOrDataServicesError";
 import { Loader } from "~/components/Loader";
-import { useGetResourcePoolsQuery } from "../../api/computeResources.api";
+import {
+  useGetResourcePoolsQuery,
+  type ResourcePoolWithIdFiltered,
+} from "../../api/computeResources.api";
 import type { SessionLauncher } from "../../api/sessionLaunchersV2.api";
 import { useGetSessionsQuery } from "../../api/sessionsV2.api";
+import { CredentialSaveFailure } from "../../SaveCloudStorageCredentials";
 import {
   ENVIRONMENT_VALUES_DESCRIPTION,
   SUBMISSION_ID_VALIDATION_MESSAGE,
@@ -50,41 +62,52 @@ import {
 } from "../../session.utils";
 import useLauncherEnvironmentReadiness from "../../useLauncherEnvironmentReadiness.hook";
 import { JsonField } from "../SessionForm/AdvancedSettingsFields";
-import SubmitJobEnvironmentSummary from "./SubmitJobEnvironmentSummary";
+import SubmitJobEnvironmentSummary, {
+  SubmitJobEnvironmentWarnings,
+} from "./SubmitJobEnvironmentSummary";
 import SubmitJobResourceClassField from "./SubmitJobResourceClassField";
-import type { SubmitJobFlow } from "./useSubmitJobFlow";
 import {
   getSubmitJobDefaultValues,
+  isSubmitJobReviewValid,
   resolveDefaultResourceClass,
   type SubmitJobForm,
 } from "./useSubmitJobForm";
+import type { SubmitJobErrors } from "./useSubmitJobRequest";
 
-export interface SubmitJobFormModalProps {
-  isOpen: boolean;
+interface UseSubmitJobReviewFormArgs {
+  isLauncherResourcesError: boolean;
+  isPermissionsError: boolean;
+  isSubmitting: boolean;
   launcher: SessionLauncher;
-  submitJobFlow: SubmitJobFlow;
-  toggle: () => void;
 }
 
-export default function SubmitJobFormModal({
-  isOpen,
-  launcher,
-  submitJobFlow,
-  toggle,
-}: SubmitJobFormModalProps) {
-  const {
-    buildRequestError,
-    handleSubmitAttempt,
-    isCheckingLaunchPrerequisites,
-    isLauncherResourcesError,
-    isPermissionsError,
-    isSubmitting,
-    permissionsError,
-    postSessionResult,
-  } = submitJobFlow;
-  const submissionIdInputRef = useRef<HTMLInputElement>(null);
-  const projectId = launcher.project_id;
+export interface SubmitJobReviewFormApi {
+  areFormInputsDisabled: boolean;
+  canSubmitReview: boolean;
+  control: Control<SubmitJobForm>;
+  displayLaunchSession: boolean;
+  errors: FieldErrors<SubmitJobForm>;
+  handleSubmit: UseFormHandleSubmit<SubmitJobForm>;
+  isCodeEnvironment: boolean;
+  isCustomImageEnvironment: boolean;
+  isErrorResourcePools: boolean;
+  isFormLoading: boolean;
+  isLauncherResourcesError: boolean;
+  isLoadingResourcePools: boolean;
+  isPermissionsError: boolean;
+  isReviewValid: boolean;
+  launcherSessions: ReturnType<typeof useGetSessionsQuery>["data"];
+  resourcePools: ResourcePoolWithIdFiltered[] | undefined;
+  setValue: UseFormSetValue<SubmitJobForm>;
+}
 
+export function useSubmitJobReviewForm({
+  isLauncherResourcesError,
+  isPermissionsError,
+  isSubmitting,
+  launcher,
+}: UseSubmitJobReviewFormArgs): SubmitJobReviewFormApi {
+  const projectId = launcher.project_id;
   const {
     containerImage,
     displayLaunchSession,
@@ -93,25 +116,19 @@ export default function SubmitJobFormModal({
     isLoadingBuilds,
     isLoadingContainerImage,
     lastBuild,
-  } = useLauncherEnvironmentReadiness({
-    launcher,
-  });
-
+  } = useLauncherEnvironmentReadiness({ launcher });
   const {
     data: resourcePools,
     isLoading: isLoadingResourcePools,
     isError: isErrorResourcePools,
   } = useGetResourcePoolsQuery({});
-
   const { data: sessions, isLoading: isLoadingSessions } = useGetSessionsQuery(
-    isOpen ? {} : skipToken,
+    {},
   );
-
   const defaultValues = useMemo(
     () => getSubmitJobDefaultValues(launcher),
     [launcher],
   );
-
   const {
     control,
     formState: { errors },
@@ -121,25 +138,23 @@ export default function SubmitJobFormModal({
     watch,
   } = useForm<SubmitJobForm>({
     defaultValues,
+    mode: "onChange",
   });
-
   // eslint-disable-next-line react-hooks/incompatible-library
-  const watchResourceClass = watch("resourceClass");
+  const submissionId = watch("submissionId");
+  const command = watch("command");
+  const args = watch("args");
+  const resourceClass = watch("resourceClass");
 
   useEffect(() => {
-    if (!isOpen) {
-      reset(defaultValues);
-      return;
-    }
     reset({
       ...defaultValues,
       submissionId: generateSubmissionId(),
     });
-    submissionIdInputRef.current?.focus();
-  }, [defaultValues, isOpen, reset]);
+  }, [defaultValues, reset]);
 
   useEffect(() => {
-    if (!isOpen || watchResourceClass) {
+    if (resourceClass) {
       return;
     }
     const defaultResourceClass = resolveDefaultResourceClass({
@@ -149,15 +164,16 @@ export default function SubmitJobFormModal({
     if (!defaultResourceClass) {
       return;
     }
-    setValue("resourceClass", defaultResourceClass);
+    setValue("resourceClass", defaultResourceClass, { shouldValidate: true });
     const launcherDiskStorage = launcher.disk_storage
       ? Math.min(launcher.disk_storage, defaultResourceClass.max_storage)
       : undefined;
     setValue(
       "diskStorage",
-      launcherDiskStorage ?? defaultResourceClass.default_storage,
+      launcherDiskStorage ?? defaultResourceClass.default_storage ?? undefined,
+      { shouldValidate: true },
     );
-  }, [isOpen, watchResourceClass, launcher, resourcePools, setValue]);
+  }, [launcher, resourceClass, resourcePools, setValue]);
 
   const launcherSessions = useMemo(
     () =>
@@ -168,47 +184,296 @@ export default function SubmitJobFormModal({
       ) ?? [],
     [launcher.id, projectId, sessions],
   );
-
-  const onSubmit = useCallback(
-    (data: SubmitJobForm) => {
-      if (!data.resourceClass) {
-        return;
-      }
-      handleSubmitAttempt({
-        ...data,
-        diskStorage:
-          typeof data.diskStorage === "number" ? data.diskStorage : undefined,
-      });
-    },
-    [handleSubmitAttempt],
-  );
-
   const isFormLoading =
-    isCheckingLaunchPrerequisites ||
     (isLoadingResourcePools && resourcePools == null) ||
     (isLoadingSessions && sessions == null) ||
     (isCodeEnvironment && isLoadingBuilds && lastBuild == null) ||
     (isCustomImageEnvironment &&
       isLoadingContainerImage &&
       containerImage == null);
+  const isReviewValid =
+    !isFormLoading &&
+    isSubmitJobReviewValid({
+      args,
+      argsRequired: !isCustomImageEnvironment && !isCodeEnvironment,
+      command,
+      commandRequired: isCodeEnvironment,
+      launcherId: launcher.id,
+      projectId,
+      resourceClass,
+      sessions: launcherSessions,
+      submissionId,
+    });
+  const canSubmitReview =
+    isReviewValid &&
+    displayLaunchSession &&
+    !isPermissionsError &&
+    !isLauncherResourcesError &&
+    !isSubmitting;
 
-  const areFormInputsDisabled = isSubmitting;
+  return {
+    areFormInputsDisabled: isSubmitting,
+    canSubmitReview,
+    control,
+    displayLaunchSession,
+    errors,
+    handleSubmit,
+    isCodeEnvironment,
+    isCustomImageEnvironment,
+    isErrorResourcePools,
+    isFormLoading,
+    isLauncherResourcesError,
+    isLoadingResourcePools,
+    isPermissionsError,
+    isReviewValid,
+    launcherSessions,
+    resourcePools,
+    setValue,
+  };
+}
 
-  const isSubmitDisabled =
-    isPermissionsError ||
-    isLauncherResourcesError ||
-    !displayLaunchSession ||
-    !watchResourceClass ||
-    isFormLoading ||
-    isSubmitting;
+interface SubmitJobReviewFieldsProps {
+  autoFocusSubmissionId?: boolean;
+  launcher: SessionLauncher;
+  launcherResourcesError: unknown;
+  permissionsError: unknown;
+  review: SubmitJobReviewFormApi;
+  /** Rendered above the fields. The wizard shows these errors in its header. */
+  submitErrors?: SubmitJobErrors;
+  showWarnings?: boolean;
+}
 
-  const buildRequestErrorAlert =
-    buildRequestError != null ? (
-      <WarnAlert className="mb-0" dismissible={false}>
-        <p className="mb-0">{buildRequestError}</p>
+export function reviewSubmitDisabledReason(
+  review: SubmitJobReviewFormApi,
+): string | undefined {
+  if (!review.isReviewValid || review.isFormLoading) {
+    return undefined;
+  }
+  if (review.isPermissionsError) {
+    return "Project permissions could not be loaded.";
+  }
+  if (review.isLauncherResourcesError) {
+    return "Launcher resources could not be loaded.";
+  }
+  if (!review.displayLaunchSession) {
+    return "The environment is not ready to run this job.";
+  }
+  return undefined;
+}
+
+export function submitJobErrorNotice(errors: SubmitJobErrors) {
+  if (
+    errors.buildRequestError == null &&
+    errors.credentialSaveError == null &&
+    errors.postSessionError == null
+  ) {
+    return null;
+  }
+  return <SubmitJobSubmitError errors={errors} />;
+}
+
+function SubmitJobSubmitError({ errors }: { errors: SubmitJobErrors }) {
+  return (
+    <div
+      className={cx("d-flex", "flex-column", "gap-3")}
+      data-cy="submit-job-error"
+    >
+      {errors.credentialSaveError != null && (
+        <CredentialSaveFailure error={errors.credentialSaveError} />
+      )}
+      {errors.buildRequestError != null && (
+        <WarnAlert className="mb-0" dismissible={false}>
+          <p className="mb-0">{errors.buildRequestError}</p>
+        </WarnAlert>
+      )}
+      {errors.postSessionError != null && (
+        <RtkOrDataServicesError
+          dismissible={false}
+          error={errors.postSessionError}
+        />
+      )}
+    </div>
+  );
+}
+
+export function SubmitJobReviewFields({
+  autoFocusSubmissionId = false,
+  launcher,
+  launcherResourcesError,
+  permissionsError,
+  review,
+  showWarnings = false,
+  submitErrors,
+}: SubmitJobReviewFieldsProps) {
+  const {
+    areFormInputsDisabled,
+    control,
+    errors,
+    isCodeEnvironment,
+    isCustomImageEnvironment,
+    isErrorResourcePools,
+    isFormLoading,
+    isLauncherResourcesError,
+    isLoadingResourcePools,
+    isPermissionsError,
+    launcherSessions,
+    resourcePools,
+    setValue,
+  } = review;
+  const projectId = launcher.project_id;
+  const sessions = launcherSessions ?? [];
+
+  if (isPermissionsError) {
+    if (isRtkQueryError(permissionsError)) {
+      return (
+        <RtkOrDataServicesError dismissible={false} error={permissionsError} />
+      );
+    }
+    return (
+      <WarnAlert dismissible={false}>
+        <p className="mb-0">
+          Unable to load project permissions. Please try again later.
+        </p>
       </WarnAlert>
-    ) : null;
+    );
+  }
 
+  return (
+    <div className={cx("d-flex", "flex-column", "gap-3")}>
+      {showWarnings && <SubmitJobEnvironmentWarnings launcher={launcher} />}
+      {submitErrors != null && submitJobErrorNotice(submitErrors)}
+      {isLauncherResourcesError && launcherResourcesError != null && (
+        <RtkOrDataServicesError
+          dismissible={false}
+          error={launcherResourcesError}
+        />
+      )}
+      {isFormLoading ? (
+        <Loader inline size={16} />
+      ) : (
+        <>
+          <div>
+            <Label className="form-label" for="submitJobSubmissionId">
+              Submission ID
+            </Label>
+            <Controller
+              control={control}
+              name="submissionId"
+              rules={{
+                required: SUBMISSION_ID_VALIDATION_MESSAGE.required,
+                validate: {
+                  format: (value) => validateSubmissionId(value),
+                  unique: (value) => {
+                    const formatResult = validateSubmissionId(value);
+                    if (formatResult !== true) {
+                      return formatResult;
+                    }
+                    if (
+                      isSubmissionIdTaken({
+                        sessions,
+                        launcherId: launcher.id,
+                        projectId,
+                        submissionId: value,
+                      })
+                    ) {
+                      return SUBMISSION_ID_VALIDATION_MESSAGE.taken;
+                    }
+                    return true;
+                  },
+                },
+              }}
+              render={({ field, fieldState: { error } }) => (
+                <>
+                  <Input
+                    {...field}
+                    autoFocus={autoFocusSubmissionId}
+                    className={cx(error && "is-invalid")}
+                    data-cy="submit-job-submission-id-input"
+                    id="submitJobSubmissionId"
+                    type="text"
+                    disabled={areFormInputsDisabled}
+                  />
+                  <div className="invalid-feedback">{error?.message}</div>
+                </>
+              )}
+            />
+            <FormText>{SUBMISSION_ID_VALIDATION_MESSAGE.helpText}</FormText>
+          </div>
+          <div>
+            <JsonField<SubmitJobForm>
+              control={control}
+              name="command"
+              label={isCustomImageEnvironment ? "Command CMD" : "Job command"}
+              helpText={
+                isCodeEnvironment
+                  ? 'Enter the command that will run as a job (JSON array format) e.g. ["python","my_repo/main.py"]'
+                  : 'Enter a valid JSON array format e.g. ["python","my_repo/main.py"]'
+              }
+              info={ENVIRONMENT_VALUES_DESCRIPTION.command}
+              errors={errors}
+              isOptional={!isCodeEnvironment}
+              dataCy="submit-job-command-input"
+              disabled={areFormInputsDisabled}
+            />
+          </div>
+          <div>
+            <JsonField<SubmitJobForm>
+              control={control}
+              name="args"
+              label={
+                isCustomImageEnvironment ? "Command Arguments CMD" : "Job args"
+              }
+              helpText='Please enter a valid JSON array format e.g. ["--arg1", "--arg2"]'
+              info={ENVIRONMENT_VALUES_DESCRIPTION.args}
+              errors={errors}
+              isOptional={isCustomImageEnvironment || isCodeEnvironment}
+              dataCy="submit-job-args-input"
+              disabled={areFormInputsDisabled}
+            />
+          </div>
+          <SubmitJobResourceClassField
+            control={control}
+            isErrorResourcePools={isErrorResourcePools}
+            isLoadingResourcePools={isLoadingResourcePools}
+            areFormInputsDisabled={areFormInputsDisabled}
+            resourcePools={resourcePools}
+            setValue={setValue}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+export interface SubmitJobFormModalProps {
+  isOpen: boolean;
+  isSubmitting: boolean;
+  launcher: SessionLauncher;
+  launcherResourcesError: unknown;
+  onSubmit: (data: SubmitJobForm) => void;
+  permissionsError: unknown;
+  review: SubmitJobReviewFormApi;
+  submitErrors: SubmitJobErrors;
+  toggle: () => void;
+}
+
+export default function SubmitJobFormModal({
+  isOpen,
+  isSubmitting,
+  launcher,
+  launcherResourcesError,
+  onSubmit,
+  permissionsError,
+  review,
+  submitErrors,
+  toggle,
+}: SubmitJobFormModalProps) {
+  const submit = review.handleSubmit((data) => {
+    if (!review.canSubmitReview || data.resourceClass == null) {
+      return;
+    }
+    onSubmit(data);
+  });
   return (
     <Modal
       backdrop="static"
@@ -222,171 +487,38 @@ export default function SubmitJobFormModal({
         <Send className={cx("bi", "me-1")} /> Review and submit job
       </ModalHeader>
       <ModalBody>
-        {postSessionResult.isSuccess ? (
-          <SuccessAlert dismissible={false} timeout={0}>
-            <p className="mb-0">
-              Job{" "}
-              {postSessionResult.data?.submission_id ??
-                watch("submissionId")?.trim()}{" "}
-              submitted successfully
-            </p>
-          </SuccessAlert>
-        ) : isPermissionsError ? (
-          permissionsError != null ? (
-            <RtkOrDataServicesError
-              dismissible={false}
-              error={permissionsError as never}
+        <Form noValidate onSubmit={submit}>
+          <div className={cx("d-flex", "flex-column", "gap-3")}>
+            <SubmitJobEnvironmentSummary launcher={launcher} />
+            <SubmitJobReviewFields
+              autoFocusSubmissionId
+              launcher={launcher}
+              launcherResourcesError={launcherResourcesError}
+              permissionsError={permissionsError}
+              review={review}
+              submitErrors={submitErrors}
             />
-          ) : (
-            <WarnAlert dismissible={false}>
-              <p className="mb-0">
-                Unable to load project permissions. Please try again later.
-              </p>
-            </WarnAlert>
-          )
-        ) : isSubmitting && buildRequestError == null ? (
-          <p className={cx("mb-0", "text-muted")}>
-            <Loader inline size={16} className="me-1" />
-            Submitting job...
-          </p>
-        ) : (
-          <Form noValidate onSubmit={handleSubmit(onSubmit)}>
-            {buildRequestErrorAlert}
-            {Boolean(postSessionResult.error) && (
-              <RtkOrDataServicesError
-                dismissible={false}
-                error={postSessionResult.error as never}
-              />
-            )}
-            <div className={cx("d-flex", "flex-column", "gap-3")}>
-              <SubmitJobEnvironmentSummary launcher={launcher} />
-
-              {isFormLoading ? (
-                <Loader inline size={16} />
-              ) : (
-                <>
-                  <div className="mt-3">
-                    <Label className="form-label" for="submitJobSubmissionId">
-                      Submission ID
-                    </Label>
-                    <Controller
-                      control={control}
-                      name="submissionId"
-                      rules={{
-                        required: SUBMISSION_ID_VALIDATION_MESSAGE.required,
-                        validate: {
-                          format: (value) => validateSubmissionId(value),
-                          unique: (value) => {
-                            const formatResult = validateSubmissionId(value);
-                            if (formatResult !== true) {
-                              return formatResult;
-                            }
-                            if (
-                              isSubmissionIdTaken({
-                                sessions: launcherSessions,
-                                launcherId: launcher.id,
-                                projectId,
-                                submissionId: value,
-                              })
-                            ) {
-                              return SUBMISSION_ID_VALIDATION_MESSAGE.taken;
-                            }
-                            return true;
-                          },
-                        },
-                      }}
-                      render={({ field, fieldState: { error } }) => (
-                        <>
-                          <Input
-                            {...field}
-                            autoFocus
-                            className={cx(error && "is-invalid")}
-                            data-cy="submit-job-submission-id-input"
-                            id="submitJobSubmissionId"
-                            innerRef={submissionIdInputRef}
-                            type="text"
-                            disabled={areFormInputsDisabled}
-                          />
-                          <div className="invalid-feedback">
-                            {error?.message}
-                          </div>
-                        </>
-                      )}
-                    />
-                    <FormText>
-                      {SUBMISSION_ID_VALIDATION_MESSAGE.helpText}
-                    </FormText>
-                  </div>
-                  <div>
-                    <JsonField<SubmitJobForm>
-                      control={control}
-                      name="command"
-                      label={
-                        isCustomImageEnvironment ? "Command CMD" : "Job command"
-                      }
-                      helpText={
-                        isCodeEnvironment
-                          ? 'Enter the command that will run as a job (JSON array format) e.g. ["python","my_repo/main.py"]'
-                          : 'Enter a valid JSON array format e.g. ["python","my_repo/main.py"]'
-                      }
-                      info={ENVIRONMENT_VALUES_DESCRIPTION.command}
-                      errors={errors}
-                      isOptional={!isCodeEnvironment}
-                      dataCy="submit-job-command-input"
-                      disabled={areFormInputsDisabled}
-                    />
-                  </div>
-                  <div>
-                    <JsonField<SubmitJobForm>
-                      control={control}
-                      name="args"
-                      label={
-                        isCustomImageEnvironment
-                          ? "Command Arguments CMD"
-                          : "Job args"
-                      }
-                      helpText='Please enter a valid JSON array format e.g. ["--arg1", "--arg2"]'
-                      info={ENVIRONMENT_VALUES_DESCRIPTION.args}
-                      errors={errors}
-                      isOptional={isCustomImageEnvironment || isCodeEnvironment}
-                      dataCy="submit-job-args-input"
-                      disabled={areFormInputsDisabled}
-                    />
-                  </div>
-                  <SubmitJobResourceClassField
-                    control={control}
-                    isErrorResourcePools={isErrorResourcePools}
-                    isLoadingResourcePools={isLoadingResourcePools}
-                    areFormInputsDisabled={areFormInputsDisabled}
-                    resourcePools={resourcePools}
-                    setValue={setValue}
-                  />
-                </>
-              )}
-            </div>
-          </Form>
-        )}
+          </div>
+        </Form>
       </ModalBody>
       <ModalFooter>
         <Button color="outline-primary" onClick={toggle}>
-          {postSessionResult.isSuccess ? "Close" : "Cancel"}
+          Cancel
         </Button>
-        {!postSessionResult.isSuccess && (
-          <Button
-            color="primary"
-            data-cy="submit-job-confirm-button"
-            disabled={isSubmitDisabled}
-            onClick={handleSubmit(onSubmit)}
-            type="button"
-          >
-            {isSubmitting ? (
-              <Loader className="me-1" inline size={16} />
-            ) : (
-              <Send className={cx("bi", "me-1")} />
-            )}
-            Submit job
-          </Button>
-        )}
+        <Button
+          color="primary"
+          data-cy="submit-job-confirm-button"
+          disabled={!review.canSubmitReview || isSubmitting}
+          onClick={submit}
+          type="button"
+        >
+          {isSubmitting ? (
+            <Loader className="me-1" inline size={16} />
+          ) : (
+            <Send className={cx("bi", "me-1")} />
+          )}
+          {isSubmitting ? "Submitting job" : "Submit job"}
+        </Button>
       </ModalFooter>
     </Modal>
   );

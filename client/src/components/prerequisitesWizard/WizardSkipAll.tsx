@@ -20,6 +20,7 @@ import cx from "classnames";
 import { Send } from "react-bootstrap-icons";
 import { Button } from "reactstrap";
 
+import { Loader } from "~/components/Loader";
 import type { WizardStepListVariant } from "./WizardStepList";
 
 import styles from "./PrerequisitesWizard.module.scss";
@@ -27,7 +28,9 @@ import styles from "./PrerequisitesWizard.module.scss";
 interface WizardSkipAllProps {
   buttonLabel?: string;
   className?: string;
+  color: "outline-primary" | "primary";
   isDisabled: boolean;
+  isSubmitting?: boolean;
   note: string;
   noteId: string;
   onClick: () => void;
@@ -37,7 +40,9 @@ interface WizardSkipAllProps {
 export default function WizardSkipAll({
   buttonLabel,
   className,
+  color,
   isDisabled,
+  isSubmitting = false,
   note,
   noteId,
   onClick,
@@ -53,12 +58,16 @@ export default function WizardSkipAll({
             variant === "accordion" && "w-100",
             styles.touchTarget,
           )}
-          color="outline-primary"
+          color={color}
           data-cy={`prerequisites-wizard-skip-all-${variant}`}
           disabled={isDisabled}
           onClick={onClick}
         >
-          <Send aria-hidden="true" className={cx("bi", "me-1")} />
+          {isSubmitting ? (
+            <Loader className="me-1" inline size={16} />
+          ) : (
+            <Send aria-hidden="true" className={cx("bi", "me-1")} />
+          )}
           {buttonLabel}
         </Button>
       )}

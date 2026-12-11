@@ -24,6 +24,7 @@ import { Loader } from "~/components/Loader";
 import type { WizardStep } from "./prerequisitesWizard.types";
 import {
   getContinueLabel,
+  getRemainingItemCount,
   getStepPendingCount,
   getSubmitLabel,
 } from "./prerequisitesWizard.utils";
@@ -41,6 +42,7 @@ interface WizardFooterProps {
   steps: WizardStep[];
   submitDisabledReasonId?: string;
   submitLabel: string;
+  submittingLabel?: string;
 }
 
 export default function WizardFooter({
@@ -54,6 +56,7 @@ export default function WizardFooter({
   steps,
   submitDisabledReasonId,
   submitLabel,
+  submittingLabel,
 }: WizardFooterProps) {
   const buttonClassName = styles.touchTarget;
 
@@ -83,7 +86,7 @@ export default function WizardFooter({
             getStepPendingCount(currentStep) > 0 ? "outline-primary" : "primary"
           }
           data-cy="prerequisites-wizard-continue"
-          disabled={isSubmitting}
+          disabled={isSubmitting || currentStep.isNavigationLocked}
           onClick={onContinue}
         >
           {getContinueLabel(currentStep, nextStep)}
@@ -95,7 +98,9 @@ export default function WizardFooter({
             isSubmitDisabled ? submitDisabledReasonId : undefined
           }
           className={buttonClassName}
-          color="primary"
+          color={
+            getRemainingItemCount(steps) > 0 ? "outline-primary" : "primary"
+          }
           data-cy="prerequisites-wizard-submit"
           disabled={isSubmitDisabled || isSubmitting}
           onClick={onSubmit}
@@ -105,7 +110,9 @@ export default function WizardFooter({
           ) : (
             <Send aria-hidden="true" className={cx("bi", "me-1")} />
           )}
-          {getSubmitLabel(steps, submitLabel)}
+          {isSubmitting && submittingLabel
+            ? submittingLabel
+            : getSubmitLabel(steps, submitLabel)}
         </Button>
       )}
     </ModalFooter>

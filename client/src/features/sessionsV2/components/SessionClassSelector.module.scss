@@ -39,6 +39,11 @@
   z-index: 10 !important;
 }
 
+// Above the scrollable modal so the expanded menu stays visible over the footer.
+.menuPortal {
+  z-index: $zindex-modal + 1 !important;
+}
+
 .option,
 .singleValue {
   // Two lines on small viewports

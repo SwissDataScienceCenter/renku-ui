@@ -21,10 +21,9 @@ import { describe, expect, it } from "vitest";
 import type { DataConnectorRead } from "../dataConnectorsV2/api/data-connectors.api";
 import type { DataConnectorConfiguration } from "../dataConnectorsV2/components/useDataConnectorConfiguration.hook";
 import {
-  applySkipUnfinishedStorageCredentials,
   applyStorageCredentialUpdate,
   isStorageCredentialResolved,
-  skippedStorageCredential,
+  mergeStorageCredentialServerFields,
 } from "./sessionStorageCredentials.utils";
 
 function connector(
@@ -69,6 +68,41 @@ describe("isStorageCredentialResolved", () => {
   });
 });
 
+describe("mergeStorageCredentialServerFields", () => {
+  it("keeps the same list when skip and saved fields are unchanged", () => {
+    const current = [connector("a", { savedCredentialFields: ["token"] })];
+    const incoming = [
+      connector("a", {
+        savedCredentialFields: ["token"],
+        sensitiveFieldValues: { password: "server" },
+      }),
+    ];
+
+    expect(mergeStorageCredentialServerFields(current, incoming)).toBe(current);
+  });
+
+  it("copies skip and saved fields without replacing typed values", () => {
+    const current = [
+      connector("a", { sensitiveFieldValues: { password: "typed" } }),
+    ];
+    const incoming = [
+      connector("a", {
+        savedCredentialFields: ["password"],
+        sensitiveFieldValues: { password: "" },
+        skip: true,
+      }),
+      connector("other"),
+    ];
+
+    const next = mergeStorageCredentialServerFields(current, incoming);
+
+    expect(next).not.toBe(current);
+    expect(next[0]?.skip).toBe(true);
+    expect(next[0]?.savedCredentialFields).toEqual(["password"]);
+    expect(next[0]?.sensitiveFieldValues.password).toBe("typed");
+  });
+});
+
 describe("storage credential list updates", () => {
   it("keeps an earlier success when a later success is applied to that result", () => {
     const initial = [connector("a"), connector("b")];
@@ -98,14 +132,5 @@ describe("storage credential list updates", () => {
     );
 
     expect(next).toBe(initial);
-  });
-
-  it("skips connectors that are not tested", () => {
-    const initial = [tested("a", "one"), connector("b"), connector("c")];
-    const next = applySkipUnfinishedStorageCredentials(initial);
-
-    expect(next[0]).toBe(initial[0]);
-    expect(next[1]).toEqual(skippedStorageCredential(initial[1]));
-    expect(next[2]).toEqual(skippedStorageCredential(initial[2]));
   });
 });

@@ -25,15 +25,22 @@ import { projectV2Api } from "../../projectsV2/api/projectV2.enhanced-api";
 
 interface UseProjectPermissionsArgs {
   projectId: string;
+  refetchOnFocus?: boolean;
 }
 
 export default function useProjectPermissions({
   projectId,
+  refetchOnFocus = false,
 }: UseProjectPermissionsArgs): PermissionsWithLoadingState {
+  const queryArg = projectId ? { projectId } : skipToken;
   const { currentData, isLoading, isError, isUninitialized, error } =
     projectV2Api.endpoints.getProjectsByProjectIdPermissions.useQueryState(
-      projectId ? { projectId } : skipToken,
+      queryArg,
     );
+  projectV2Api.endpoints.getProjectsByProjectIdPermissions.useQuery(queryArg, {
+    refetchOnFocus,
+    skip: !refetchOnFocus,
+  });
   const [fetchPermissions] =
     projectV2Api.endpoints.getProjectsByProjectIdPermissions.useLazyQuery();
 

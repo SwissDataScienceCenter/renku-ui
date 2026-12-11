@@ -39,6 +39,7 @@ import {
   repositoriesNeedAttention,
   sshKeyNeedsAttention,
 } from "./sessionLaunchValidation.utils";
+import { mergeConnectorServerFields } from "./sharedPrerequisites.utils";
 import startSessionOptionsV2Slice from "./startSessionOptionsV2.slice";
 import useImagePlatformCompatibility from "./useImagePlatformCompatibility.hook";
 import useRemotePoolIntegration from "./useRemotePoolIntegration.hook";
@@ -65,6 +66,7 @@ export default function useSessionLauncherState({
     hasWritePermission,
     isFetchingOrLoadingDataConnectors: isFetchingOrLoadingStorages,
     isFetchingRepositories,
+    isLoadingPermissions,
     isFetchingSessionSecrets,
     isLauncherResourcesError,
     isFetchingSshKeys,
@@ -77,10 +79,16 @@ export default function useSessionLauncherState({
     launcherId: launcher.id,
     project,
     autoMarkSecretsReady: true,
+    refetchOnFocus: true,
   });
 
   const { data: resourcePools } = useGetResourcePoolsQuery({});
-  const { isPendingResourceClass, setResourceClass } = useSessionResourceClass({
+  const {
+    isPendingResourceClass,
+    isResourceClassSettled,
+    launcherClassAvailable,
+    setResourceClass,
+  } = useSessionResourceClass({
     launcher,
     isCustomLaunch,
     resourcePools,
@@ -96,6 +104,7 @@ export default function useSessionLauncherState({
       isExternalImageEnvironment && containerImage
         ? { imageUrl: containerImage }
         : skipToken,
+      { refetchOnFocus: true },
     );
   const sessionImage = useMemo(() => {
     if (isExternalImageEnvironment && containerImage) {
@@ -140,6 +149,7 @@ export default function useSessionLauncherState({
   const remotePoolImageCompatibility = useImagePlatformCompatibility(
     isRemotePool ? launcherImage : undefined,
     selectedResourcePool?.platform,
+    true,
   );
   const remotePoolIntegration = useRemotePoolIntegration(
     isRemotePool ? selectedResourcePool : undefined,
@@ -149,6 +159,15 @@ export default function useSessionLauncherState({
     isLoadingSelectedResourcePool ||
     remotePoolImageCompatibility.isLoading ||
     remotePoolIntegration.isLoading;
+  // Unknown compatibility or connection while a request is in flight. A refetch
+  // that already has a result does not count, so a settled step does not flicker.
+  const isRemotePoolCheckUnsettled =
+    selectedSessionClass !== 0 &&
+    (isLoadingSelectedResourcePool ||
+      (isRemotePool &&
+        ((remotePoolImageCompatibility.isLoading &&
+          remotePoolImageCompatibility.isCompatible === undefined) ||
+          remotePoolIntegration.isLoading)));
   const remotePoolIssues = useMemo(
     () =>
       selectedResourcePool != null &&
@@ -211,15 +230,21 @@ export default function useSessionLauncherState({
 
   useEffect(() => {
     if (
-      !isLauncherResourcesError &&
-      !isFetchingOrLoadingStorages &&
-      initialDataConnectorConfigs &&
-      isReadyDataConnectorConfigs
+      isLauncherResourcesError ||
+      isFetchingOrLoadingStorages ||
+      initialDataConnectorConfigs == null ||
+      !isReadyDataConnectorConfigs
     ) {
+      return;
+    }
+    const current = startSessionOptionsV2.dataConnectors;
+    const next =
+      current == null
+        ? initialDataConnectorConfigs
+        : mergeConnectorServerFields(current, initialDataConnectorConfigs);
+    if (next !== current) {
       dispatch(
-        startSessionOptionsV2Slice.actions.setDataConnectorsOverrides(
-          initialDataConnectorConfigs,
-        ),
+        startSessionOptionsV2Slice.actions.setDataConnectorsOverrides(next),
       );
     }
   }, [
@@ -228,6 +253,7 @@ export default function useSessionLauncherState({
     isFetchingOrLoadingStorages,
     isLauncherResourcesError,
     isReadyDataConnectorConfigs,
+    startSessionOptionsV2.dataConnectors,
   ]);
 
   // Check for expired data connectors -- it should block only if any connector has expired
@@ -266,10 +292,16 @@ export default function useSessionLauncherState({
       repositories,
       hasWritePermission,
     );
-    if (!isFetchingRepositories && !interrupt) {
+    if (!isFetchingRepositories && !isLoadingPermissions && !interrupt) {
       dispatch(startSessionOptionsV2Slice.actions.setRepositoriesReady(true));
     }
-  }, [dispatch, hasWritePermission, isFetchingRepositories, repositories]);
+  }, [
+    dispatch,
+    hasWritePermission,
+    isFetchingRepositories,
+    isLoadingPermissions,
+    repositories,
+  ]);
 
   // Check the remote pool requirements -- block if they are not met
   useEffect(() => {
@@ -287,21 +319,29 @@ export default function useSessionLauncherState({
 
   return {
     containerImage,
-    sessionImage,
+    dataConnectorConfigs: initialDataConnectorConfigs,
     defaultSessionClass,
+    hasWritePermission,
+    isExternalImageEnvironment,
     isFetchingOrLoadingStorages,
     isFetchingRepositories,
     isFetchingSessionSecrets,
-    isLauncherResourcesError,
     isFetchingSshKeys,
+    isLoadingPermissions,
+    isLauncherResourcesError,
     isLoadingSessionImage,
-    launcherResourcesError,
     isCheckingRemotePool,
-    isPendingResourceClass,
+    isRemotePoolCheckUnsettled,
     remotePoolIssues,
+    isPendingResourceClass,
+    isResourceClassSettled,
+    launcherClassAvailable,
+    launcherResourcesError,
     repositories,
     resourcePools,
+    sessionImage,
     sessionSecretSlotsWithSecrets,
     setResourceClass,
+    sshKeys,
   };
 }

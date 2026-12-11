@@ -24,14 +24,36 @@ import type { ImagePlatformCompatibility } from "../useImagePlatformCompatibilit
 interface ImagePlatformMismatchMessageProps {
   className?: string;
   compatibility: ImagePlatformCompatibility;
+  /** `text` keeps the message inline when it sits inside another container. */
+  variant?: "alert" | "text";
 }
 
 export default function ImagePlatformMismatchMessage({
   className,
   compatibility: { isCompatible, imagePlatforms },
+  variant = "alert",
 }: ImagePlatformMismatchMessageProps) {
   if (isCompatible !== false || imagePlatforms == null) {
     return null;
+  }
+
+  const message = (
+    <>
+      The launcher image supports <code>{imagePlatforms.join(", ")}</code>, so
+      it cannot run on this resource pool. You have to either choose a
+      compatible image or change the resource pool.
+    </>
+  );
+
+  if (variant === "text") {
+    return (
+      <p
+        className={cx("mb-0", "text-danger", className)}
+        data-cy="image-platform-mismatch"
+      >
+        {message}
+      </p>
+    );
   }
 
   return (
@@ -40,9 +62,7 @@ export default function ImagePlatformMismatchMessage({
       data-cy="image-platform-mismatch"
       dismissible={false}
     >
-      The launcher image supports <code>{imagePlatforms.join(", ")}</code>, so
-      it cannot run on this resource pool. You have to either choose a
-      compatible image or change the resource pool.
+      {message}
     </ErrorAlert>
   );
 }

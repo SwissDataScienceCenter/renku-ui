@@ -89,7 +89,7 @@ export interface SubmitBlock {
   reason?: string;
 }
 
-/** Submit and skip-all stay disabled while a required step is open, or when the caller blocks them. Continue stays available. */
+/** Submit and skip-all stay disabled while a required step is open, or when the caller blocks them. `isNavigationLocked` separately blocks Continue and other steps. */
 export function getSubmitBlock(
   steps: WizardStep[],
   isSubmitDisabled: boolean,

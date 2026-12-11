@@ -52,10 +52,20 @@ function extractRkErrorMessage(
   return "No details available.";
 }
 
+export type RtkQueryError = FetchBaseQueryError | SerializedError;
+
+export function isRtkQueryError(error: unknown): error is RtkQueryError {
+  return (
+    error != null &&
+    typeof error === "object" &&
+    ("status" in error || "message" in error || "code" in error)
+  );
+}
+
 interface RtkErrorAlertProps {
   className?: string;
   dismissible?: boolean;
-  error: FetchBaseQueryError | SerializedError | undefined | null;
+  error: RtkQueryError | undefined | null;
   property?: string;
 }
 

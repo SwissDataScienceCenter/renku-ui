@@ -34,17 +34,52 @@ export function isStorageCredentialResolved(
   return config.skip || isStorageCredentialTested(config);
 }
 
-export function skippedStorageCredential(
-  config: DataConnectorConfiguration,
-): DataConnectorConfiguration {
-  return { ...config, active: false, saveCredentials: false, skip: true };
-}
-
 export function storageCredentialList(
   otherConfigs: DataConnectorConfiguration[],
   credentialConfigs: DataConnectorConfiguration[],
 ): DataConnectorConfiguration[] {
   return [...otherConfigs, ...credentialConfigs];
+}
+
+export function sameFieldNames(
+  left: readonly string[],
+  right: readonly string[],
+): boolean {
+  if (left.length !== right.length) {
+    return false;
+  }
+  const rightNames = new Set(right);
+  return left.every((name) => rightNames.has(name));
+}
+
+/** Copies `skip` and saved field names onto the open form without replacing typed values. */
+export function mergeStorageCredentialServerFields(
+  current: DataConnectorConfiguration[],
+  incoming: readonly DataConnectorConfiguration[],
+): DataConnectorConfiguration[] {
+  let changed = false;
+  const next = current.map((config) => {
+    const fresh = incoming.find(
+      (candidate) => candidate.dataConnector.id === config.dataConnector.id,
+    );
+    if (fresh == null) {
+      return config;
+    }
+    const sameSaved = sameFieldNames(
+      config.savedCredentialFields,
+      fresh.savedCredentialFields,
+    );
+    if (config.skip === fresh.skip && sameSaved) {
+      return config;
+    }
+    changed = true;
+    return {
+      ...config,
+      savedCredentialFields: fresh.savedCredentialFields,
+      skip: fresh.skip,
+    };
+  });
+  return changed ? next : current;
 }
 
 export function applyStorageCredentialUpdate(
@@ -67,20 +102,6 @@ export function applyStorageCredentialUpdate(
     }
     changed = true;
     return nextConfig;
-  });
-  return changed ? next : configs;
-}
-
-export function applySkipUnfinishedStorageCredentials(
-  configs: DataConnectorConfiguration[],
-): DataConnectorConfiguration[] {
-  let changed = false;
-  const next = configs.map((config) => {
-    if (isStorageCredentialTested(config) || config.skip) {
-      return config;
-    }
-    changed = true;
-    return skippedStorageCredential(config);
   });
   return changed ? next : configs;
 }

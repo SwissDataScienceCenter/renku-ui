@@ -113,6 +113,7 @@ export default function SessionRemotePoolBadge({
           <ImagePlatformMismatchMessage
             className="mt-2"
             compatibility={imageCompatibility}
+            variant="text"
           />
           {resourceClass?.preemptible && (
             <p className={cx("mb-0", "mt-2")}>

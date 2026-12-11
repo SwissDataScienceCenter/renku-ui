@@ -51,15 +51,20 @@ export default function useWizardNavigation({
   const currentStep = steps[currentIndex];
   const nextStep = steps[currentIndex + 1];
 
+  const navigationLocked = currentStep?.isNavigationLocked === true;
   const goTo = useCallback(
     (stepId: string) => {
-      if (currentStepId == null || stepId === currentStepId) {
+      if (
+        navigationLocked ||
+        currentStepId == null ||
+        stepId === currentStepId
+      ) {
         return;
       }
       setState((current) => goToStep(current, currentStepId, stepId));
       onStepChange?.(stepId, currentStepId);
     },
-    [currentStepId, onStepChange],
+    [navigationLocked, currentStepId, onStepChange],
   );
 
   const goNext = useCallback(() => {

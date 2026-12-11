@@ -51,6 +51,9 @@ export default function WizardStepList({
   variant,
   visitedStepIds,
 }: WizardStepListProps) {
+  const navigationLocked =
+    steps.find((step) => step.id === currentStepId)?.isNavigationLocked ===
+    true;
   const statuses = steps.map((step) =>
     getStepStatus({
       stepId: step.id,
@@ -74,6 +77,7 @@ export default function WizardStepList({
                   ? statuses[index + 1] !== "notVisited"
                   : undefined
               }
+              navigationLocked={navigationLocked}
               onSelect={onSelect}
               status={statuses[index]}
               step={step}
@@ -91,6 +95,7 @@ interface WizardStepButtonProps {
   isLast: boolean;
   isPreviousDone: boolean;
   leadsToVisitedStep?: boolean;
+  navigationLocked: boolean;
   onSelect: (stepId: string) => void;
   status: WizardStepStatusType;
   step: WizardStep;
@@ -102,6 +107,7 @@ function WizardStepButton({
   isLast,
   isPreviousDone,
   leadsToVisitedStep,
+  navigationLocked,
   onSelect,
   status,
   step,
@@ -112,6 +118,7 @@ function WizardStepButton({
   return (
     <button
       aria-current={isCurrent ? "step" : undefined}
+      disabled={!isCurrent && navigationLocked}
       aria-label={getStepAccessibleName(step, status)}
       className={cx(
         "d-flex",

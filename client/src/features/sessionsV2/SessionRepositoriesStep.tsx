@@ -18,116 +18,74 @@
 
 import cx from "classnames";
 import { useCallback, useMemo, type ReactNode } from "react";
-import { SkipForward, XLg } from "react-bootstrap-icons";
-import { generatePath, useNavigate } from "react-router";
+import { Ban, Check } from "react-bootstrap-icons";
 import {
   AccordionBody,
   AccordionHeader,
   AccordionItem,
-  Button,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
   UncontrolledAccordion,
 } from "reactstrap";
 
 import RtkOrDataServicesError from "~/components/errors/RtkOrDataServicesError";
 import { Loader } from "~/components/Loader";
-import ScrollableModal from "~/components/modal/ScrollableModal";
-import { ABSOLUTE_ROUTES } from "~/routing/routes.constants";
-import useAppDispatch from "~/utils/customHooks/useAppDispatch.hook";
+import RenkuBadge from "~/components/renkuBadge/RenkuBadge";
 import {
   RepositoryCallToActionAlert,
   RepositoryPermissionsBadge,
 } from "../ProjectPageV2/ProjectPageContent/CodeRepositories/CodeRepositoryDisplay";
-import {
-  getRepositoryName,
-  shouldInterrupt,
-} from "../ProjectPageV2/ProjectPageContent/CodeRepositories/repositories.utils";
+import { getRepositoryName } from "../ProjectPageV2/ProjectPageContent/CodeRepositories/repositories.utils";
 import useProjectPermissions from "../ProjectPageV2/utils/useProjectPermissions.hook";
 import type { Project } from "../projectsV2/api/projectV2.api";
 import {
   GetRepositoriesApiResponse,
   useGetRepositoriesQuery,
 } from "../repositories/api/repositories.api";
-import startSessionOptionsV2Slice from "./startSessionOptionsV2.slice";
+import { repositoriesNeedAttention } from "./sessionLaunchValidation.utils";
 
 interface VisibleItem {
   id: string;
   label: string;
 }
 
-interface SessionRepositoriesModalProps {
-  embedded?: boolean;
-  isOpen: boolean;
+interface SessionRepositoriesStepProps {
   project: Project;
-  onSkip?: () => void;
-  onCancel?: () => void;
-  continueLabel?: string;
   repositoriesReady?: boolean;
-  title?: string;
-  visibleItems?: VisibleItem[];
+  visibleItems: VisibleItem[];
   warningIntro?: string;
 }
-export default function SessionRepositoriesModal({
-  embedded = false,
-  isOpen,
+export default function SessionRepositoriesStep({
   project,
-  onSkip: onSkipProp,
-  onCancel: onCancelProp,
-  continueLabel = "Launch anyway",
   repositoriesReady = false,
-  title = "Session repositories not accessible",
   visibleItems,
   warningIntro = "your attention before launching the session",
-}: SessionRepositoriesModalProps) {
-  const navigate = useNavigate();
-  const defaultOnCancel = useCallback(() => {
-    const url = generatePath(ABSOLUTE_ROUTES.v2.projects.show.root, {
-      namespace: project.namespace,
-      slug: project.slug,
-    });
-    navigate(url);
-  }, [navigate, project.namespace, project.slug]);
-  const onCancel = onCancelProp ?? defaultOnCancel;
-
+}: SessionRepositoriesStepProps) {
   const projectPermissions = useProjectPermissions({ projectId: project.id });
   const { data, error, isLoading } = useGetRepositoriesQuery(
     project.repositories ?? [],
   );
 
   const hasWriteAccess = !!projectPermissions?.write;
-  const repoWithInterruptions = useMemo(() => {
-    if (isLoading || !data) return [];
-    return data.filter((repo) =>
-      repositoryNeedsAttention(repo, hasWriteAccess),
-    );
-  }, [data, hasWriteAccess, isLoading]);
   const pinnedRepositories = useMemo(() => {
-    if (visibleItems == null || !data) {
-      return null;
+    if (!data) {
+      return [];
     }
     const byUrl = new Map(
       data.map((repository) => [repository.url, repository]),
     );
     return visibleItems.map((item) => {
       const repository = byUrl.get(item.id);
+      const needsAttention = repositoriesNeedAttention(
+        repository == null ? undefined : [repository],
+        hasWriteAccess,
+      );
       return {
         item,
-        pending: repositoryNeedsAttention(repository, hasWriteAccess),
+        pending: needsAttention,
         repository,
-        skipped:
-          repositoriesReady &&
-          repositoryNeedsAttention(repository, hasWriteAccess),
+        skipped: repositoriesReady && needsAttention,
       };
     });
   }, [data, hasWriteAccess, repositoriesReady, visibleItems]);
-
-  const dispatch = useAppDispatch();
-  const defaultOnSkip = useCallback(() => {
-    dispatch(startSessionOptionsV2Slice.actions.setRepositoriesReady(true));
-  }, [dispatch]);
-  const onSkip = onSkipProp ?? defaultOnSkip;
 
   const content =
     isLoading || !data ? (
@@ -140,103 +98,25 @@ export default function SessionRepositoriesModal({
         </p>
         <RtkOrDataServicesError error={error} />
       </div>
-    ) : pinnedRepositories != null ? (
+    ) : (
       <PinnedRepositoryList
         hasWriteAccess={hasWriteAccess}
-        openInNewTab={embedded}
         project={project}
         rows={pinnedRepositories}
         warningIntro={warningIntro}
       />
-    ) : (
-      <>
-        <p data-cy="session-repositories-warning">
-          There{" "}
-          {repoWithInterruptions.length === 1
-            ? `is ${repoWithInterruptions.length} repository that requires`
-            : `are ${repoWithInterruptions.length} repositories that require`}{" "}
-          {warningIntro}:
-        </p>
-        <RepositoryAccordion
-          openIds={repoWithInterruptions.map((repository) =>
-            repositoryAccordionId(repository.url),
-          )}
-        >
-          {repoWithInterruptions.map((repository) => (
-            <SessionRepositoryWarning
-              key={repository.url}
-              accordionId={repositoryAccordionId(repository.url)}
-              hasWriteAccess={hasWriteAccess}
-              openInNewTab={embedded}
-              repository={repository}
-              project={project}
-            />
-          ))}
-        </RepositoryAccordion>
-      </>
     );
 
-  const skipButton = (
-    <Button
-      color="outline-primary"
-      data-cy="session-repositories-modal-continue"
-      onClick={onSkip}
-    >
-      <SkipForward className={cx("bi", "me-1")} />
-      {continueLabel}
-    </Button>
-  );
-
-  if (embedded) {
-    return <div data-cy="session-repositories-modal">{content}</div>;
-  }
-
-  return (
-    <ScrollableModal
-      centered
-      data-cy="session-repositories-modal"
-      isOpen={isOpen}
-      size="lg"
-    >
-      <ModalHeader tag="h2">{title}</ModalHeader>
-      <ModalBody>{content}</ModalBody>
-      <ModalFooter>
-        <Button
-          color="outline-primary"
-          data-cy="session-repositories-modal-cancel"
-          onClick={onCancel}
-        >
-          <XLg className={cx("bi", "me-1")} />
-          Cancel
-        </Button>
-        {skipButton}
-      </ModalFooter>
-    </ScrollableModal>
-  );
-}
-
-function repositoryNeedsAttention(
-  repository: GetRepositoriesApiResponse | undefined,
-  hasWriteAccess: boolean,
-): boolean {
-  if (repository == null) {
-    return false;
-  }
-  return (
-    !!repository.error ||
-    (!!repository.data && shouldInterrupt(repository.data, hasWriteAccess))
-  );
+  return <div data-cy="session-repositories-modal">{content}</div>;
 }
 
 function PinnedRepositoryList({
   hasWriteAccess,
-  openInNewTab,
   project,
   rows,
   warningIntro,
 }: {
   hasWriteAccess: boolean;
-  openInNewTab: boolean;
   project: Project;
   rows: {
     item: VisibleItem;
@@ -254,11 +134,11 @@ function PinnedRepositoryList({
     <>
       {pendingCount > 0 && (
         <p data-cy="session-repositories-warning">
-          There{" "}
-          {pendingCount === 1
-            ? "is 1 repository that requires"
-            : `are ${pendingCount} repositories that require`}{" "}
-          {warningIntro}:
+          There {pendingCount === 1 ? "is" : "are"}{" "}
+          <span className="fw-bold">
+            {pendingCount} {pendingCount === 1 ? "repository" : "repositories"}
+          </span>{" "}
+          that {pendingCount === 1 ? "requires" : "require"} {warningIntro}:
         </p>
       )}
       <RepositoryAccordion key={openIds.join("|")} openIds={openIds}>
@@ -281,7 +161,6 @@ function PinnedRepositoryList({
               accordionId={accordionId}
               connected={!row.pending && isRepositoryConnected(row.repository)}
               hasWriteAccess={hasWriteAccess}
-              openInNewTab={openInNewTab}
               repository={row.repository}
               project={project}
               showActions={row.pending}
@@ -319,6 +198,7 @@ function RepositoryAccordion({
 
 function RepositoryAccordionItem({
   accordionId,
+  badge,
   children,
   title,
 }: {
@@ -331,9 +211,28 @@ function RepositoryAccordionItem({
     <AccordionItem data-cy={accordionId}>
       <AccordionHeader targetId={accordionId}>
         <span className="fw-bold">{title}</span>
+        {badge != null && <RepositoryStatusBadge status={badge} />}
       </AccordionHeader>
       <AccordionBody accordionId={accordionId}>{children}</AccordionBody>
     </AccordionItem>
+  );
+}
+
+function RepositoryStatusBadge({
+  status,
+}: {
+  status: "skipped" | "connected";
+}) {
+  const connected = status === "connected";
+  return (
+    <RenkuBadge
+      className={cx("ms-2", "fw-normal")}
+      color={connected ? "success" : "secondary"}
+      pill
+    >
+      {connected ? <Check className="me-1" /> : <Ban className="me-1" />}
+      {connected ? "Connected" : "Skipped"}
+    </RenkuBadge>
   );
 }
 
@@ -365,23 +264,41 @@ interface SessionRepositoryWarningProps {
   accordionId: string;
   connected?: boolean;
   hasWriteAccess: boolean;
-  openInNewTab?: boolean;
   repository: GetRepositoriesApiResponse;
   project: Project;
   showActions?: boolean;
   skipped?: boolean;
 }
+function repositoryBadge(
+  skipped: boolean,
+  connected: boolean,
+): "skipped" | "connected" | undefined {
+  if (skipped) {
+    return "skipped";
+  }
+  if (connected) {
+    return "connected";
+  }
+  return undefined;
+}
+
 function SessionRepositoryWarning({
   accordionId,
+  connected = false,
   hasWriteAccess,
-  openInNewTab = false,
   repository,
   project,
   showActions = true,
+  skipped = false,
 }: SessionRepositoryWarningProps) {
   const title = getRepositoryName(repository.url);
+  const badge = repositoryBadge(skipped, connected);
   return (
-    <RepositoryAccordionItem accordionId={accordionId} title={title}>
+    <RepositoryAccordionItem
+      accordionId={accordionId}
+      badge={badge}
+      title={title}
+    >
       <p className="mb-2">URL: {repository.url}</p>
       <div className="mb-2">
         <RepositoryPermissionsBadge
@@ -392,7 +309,7 @@ function SessionRepositoryWarning({
       {showActions && (
         <RepositoryCallToActionAlert
           hasWriteAccess={hasWriteAccess}
-          openInNewTab={openInNewTab}
+          openInNewTab
           repositoryUrl={repository.url}
           project={project}
         />
