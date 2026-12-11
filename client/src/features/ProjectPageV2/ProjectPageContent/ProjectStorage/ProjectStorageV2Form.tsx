@@ -113,7 +113,7 @@ export default function ProjectStorageV2Form({
             />
           </div>
         )}
-        <p>Error: could not load storage classes</p>
+        <p>Error: could not load storage quotas</p>
         <RtkOrDataServicesError error={error} dismissible={false} />
       </ModalBody>
     );
