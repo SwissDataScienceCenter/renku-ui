@@ -54,25 +54,32 @@ export default function SessionClassRemoteAlert({
 
   const { description } = REMOTE_KIND_TEXT[kind];
 
+  if (
+    imageCompatibility.isCompatible !== false ||
+    imageCompatibility.imagePlatforms == null
+  ) {
+    return (
+      <InfoAlert
+        className={className}
+        data-cy="session-class-remote-alert"
+        dismissible={false}
+        timeout={0}
+      >
+        <p className="mb-1">
+          This {launcherInlineText} will run {description} using the{" "}
+          <span className="fw-bold">{resourcePool.name}</span> resource pool.
+        </p>
+        <p className="mb-0">
+          It requires an image compatible with{" "}
+          <code>{resourcePool.platform}</code>.
+        </p>
+      </InfoAlert>
+    );
+  }
   return (
-    <InfoAlert
-      className={className}
-      data-cy="session-class-remote-alert"
-      dismissible={false}
-      timeout={0}
-    >
-      <p className="mb-1">
-        This {launcherInlineText} will run {description} using the{" "}
-        <span className="fw-bold">{resourcePool.name}</span> resource pool.
-      </p>
-      <p className="mb-0">
-        It requires an image compatible with{" "}
-        <code>{resourcePool.platform}</code>.
-      </p>
-      <ImagePlatformMismatchMessage
-        className="mt-1"
-        compatibility={imageCompatibility}
-      />
-    </InfoAlert>
+    <ImagePlatformMismatchMessage
+      className="mt-2"
+      compatibility={imageCompatibility}
+    />
   );
 }

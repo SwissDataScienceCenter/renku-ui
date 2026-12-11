@@ -21,7 +21,14 @@ import type {
   ResourcePoolWithIdFiltered,
 } from "../../api/computeResources.api";
 import type { SessionLauncher } from "../../api/sessionLaunchersV2.api";
-import { getJSONStringArray } from "../../session.utils";
+import type { SessionResponse } from "../../api/sessionsV2.generated-api";
+import {
+  getJSONStringArray,
+  isSubmissionIdTaken,
+  isValidJSONStringArray,
+  isValidRequiredJSONStringArray,
+  validateSubmissionId,
+} from "../../session.utils";
 
 export interface SubmitJobForm {
   submissionId: string;
@@ -56,4 +63,56 @@ export function resolveDefaultResourceClass({
   return resourcePools
     .flatMap((pool) => pool.classes)
     .find((c) => c.id === launcher.resource_class_id && c.matching);
+}
+
+export function isJsonJobFieldValid(value: string, required: boolean): boolean {
+  const result = required
+    ? isValidRequiredJSONStringArray(value)
+    : isValidJSONStringArray(value);
+  return result === true || result == null;
+}
+
+interface IsSubmitJobReviewValidArgs {
+  args: string;
+  argsRequired: boolean;
+  command: string;
+  commandRequired: boolean;
+  launcherId: string;
+  projectId: string;
+  resourceClass: ResourceClassWithId | undefined;
+  sessions: SessionResponse[] | undefined;
+  submissionId: string;
+}
+
+export function isSubmitJobReviewValid({
+  args,
+  argsRequired,
+  command,
+  commandRequired,
+  launcherId,
+  projectId,
+  resourceClass,
+  sessions,
+  submissionId,
+}: IsSubmitJobReviewValidArgs): boolean {
+  if (validateSubmissionId(submissionId) !== true) {
+    return false;
+  }
+  if (
+    isSubmissionIdTaken({
+      sessions,
+      launcherId,
+      projectId,
+      submissionId,
+    })
+  ) {
+    return false;
+  }
+  if (resourceClass == null) {
+    return false;
+  }
+  return (
+    isJsonJobFieldValid(command, commandRequired) &&
+    isJsonJobFieldValid(args, argsRequired)
+  );
 }

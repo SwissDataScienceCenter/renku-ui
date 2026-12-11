@@ -22,6 +22,7 @@ import type { ResourcePoolWithId } from "./api/computeResources.api";
 import type { RemotePoolRequiredEnvVariable } from "./session.constants";
 import {
   applyEnvVariableOverrides,
+  buildLauncherPageUrl,
   getEnvVariableOverridesFromSearchParams,
   getMissingRequiredEnvVariables,
   getRemotePoolIntegrationId,
@@ -31,7 +32,10 @@ import {
   matchesRemotePool,
   remotePoolNeedsConnection,
 } from "./session.utils";
-import { remotePoolNeedsAttention } from "./sessionLaunchValidation.utils";
+import {
+  countRemotePoolWarningCategories,
+  remotePoolNeedsAttention,
+} from "./sessionLaunchValidation.utils";
 
 type Pool = Pick<ResourcePoolWithId, "remote">;
 
@@ -282,5 +286,48 @@ describe("remotePoolNeedsConnection", () => {
         { provider_id: "cscs.ch", status: "connected" },
       ]),
     ).toBe(false);
+  });
+});
+
+describe("countRemotePoolWarningCategories", () => {
+  const missing: RemotePoolRequiredEnvVariable[] = [
+    {
+      match: CSCS_MATCH,
+      platformName: "CSCS",
+      name: "SLURM_ACCOUNT",
+      valueDescription: "your CSCS project",
+    },
+    {
+      match: CSCS_MATCH,
+      platformName: "CSCS",
+      name: "SLURM_PARTITION",
+      valueDescription: "a CSCS partition",
+    },
+  ];
+
+  it("counts image mismatch and missing variables as one category each", () => {
+    expect(countRemotePoolWarningCategories(missing, true)).toBe(1);
+    expect(countRemotePoolWarningCategories([], false)).toBe(1);
+    expect(countRemotePoolWarningCategories(missing, false)).toBe(2);
+  });
+
+  it("counts unknown or matching compatibility as no image warning", () => {
+    expect(countRemotePoolWarningCategories([], true)).toBe(0);
+    expect(countRemotePoolWarningCategories([], undefined)).toBe(0);
+  });
+
+  it("counts a missing integration connection as one category", () => {
+    expect(countRemotePoolWarningCategories([], true, true)).toBe(1);
+    expect(countRemotePoolWarningCategories([], true, false)).toBe(0);
+    expect(countRemotePoolWarningCategories([], true, undefined)).toBe(0);
+    expect(countRemotePoolWarningCategories(missing, false, true)).toBe(3);
+  });
+});
+
+describe("buildLauncherPageUrl", () => {
+  it("opens the project page on the launcher panel", () => {
+    expect(buildLauncherPageUrl("group", "project", "abc")).toBe(
+      "/p/group/project#launcher-abc",
+    );
   });
 });

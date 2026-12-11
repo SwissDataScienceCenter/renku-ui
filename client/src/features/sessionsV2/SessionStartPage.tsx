@@ -18,13 +18,14 @@
 
 import { skipToken } from "@reduxjs/toolkit/query";
 import cx from "classnames";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   generatePath,
   useNavigate,
   useParams,
   useSearchParams,
 } from "react-router";
+import { Button } from "reactstrap";
 
 import RtkOrDataServicesError from "../../components/errors/RtkOrDataServicesError";
 import PageLoader from "../../components/PageLoader";
@@ -37,11 +38,9 @@ import ProgressStepsIndicator, {
 import { ABSOLUTE_ROUTES } from "../../routing/routes.constants";
 import useAppDispatch from "../../utils/customHooks/useAppDispatch.hook";
 import useAppSelector from "../../utils/customHooks/useAppSelector.hook";
+import useFrozenValue from "../../utils/customHooks/useFrozenValue.hook";
 import { dataConnectorsOverrideFromConfig } from "../cloudStorage/projectCloudStorage.utils";
-import type { DataConnectorConfiguration } from "../dataConnectorsV2/components/useDataConnectorConfiguration.hook";
 import { resetFavicon, setFavicon } from "../display/displaySlice";
-import type { SessionSecretSlotWithSecret } from "../ProjectPageV2/ProjectPageContent/SessionSecrets/sessionSecrets.types";
-import useProjectPermissions from "../ProjectPageV2/utils/useProjectPermissions.hook";
 import type { Project } from "../projectsV2/api/projectV2.api";
 import { useGetNamespacesByNamespaceProjectsAndSlugQuery } from "../projectsV2/api/projectV2.enhanced-api";
 import { useGetResourcePoolsQuery } from "./api/computeResources.generated-api";
@@ -51,35 +50,37 @@ import {
   usePostSessionsMutation as useLaunchSessionMutation,
   type SessionPostRequest,
 } from "./api/sessionsV2.api";
-import { SelectResourceClassModal } from "./components/SessionModals/SelectResourceClass";
-import DataConnectorSecretsModal from "./DataConnectorSecretsModal";
-import SaveCloudStorageCredentials from "./SaveCloudStorageCredentials";
+import SaveCloudStorageCredentials, {
+  CredentialSaveFailure,
+  retainFailedCredentialSaves,
+  type CredentialSaveError,
+  type CredentialSaveResult,
+} from "./SaveCloudStorageCredentials";
 import { CUSTOM_LAUNCH_SEARCH_PARAM } from "./session.constants";
 import {
   getEnvVariableOverridesFromSearchParams,
   getLauncherImageToCheck,
   UsageAvailable,
 } from "./session.utils";
-import SessionExpiredDataConnectorsModal from "./SessionExpiredDataConnectorsModal";
-import SessionImageModal from "./SessionImageModal";
 import {
+  countRemotePoolWarningCategories,
   dataConnectorsNeedCredentials,
   dataConnectorsShouldSaveCredentials,
-  doesCloudStorageNeedCredentials,
 } from "./sessionLaunchValidation.utils";
-import SessionRemotePoolModal, {
-  type SessionRemotePoolIssues,
-} from "./SessionRemotePoolModal";
-import SessionRepositoriesModal from "./SessionRepositoriesModal";
-import SessionSecretsModal from "./SessionSecretsModal";
-import SessionSshKeyRequiredModal from "./SessionSshKeyRequiredModal";
-import EnvVariablesModal from "./SessionView/EnvVariablesModal";
+import SessionLaunchWizard from "./SessionLaunchWizard";
+import {
+  buildSessionLaunchSnapshot,
+  sessionLaunchSnapshotInput,
+  type SessionLaunchStepId,
+} from "./sessionLaunchWizard.utils";
+import { resolveLaunchScreen } from "./sessionStartFlow.utils";
 import startSessionOptionsV2Slice from "./startSessionOptionsV2.slice";
 import type {
   SessionStartDataConnectorConfiguration,
   StartSessionOptionsV2,
 } from "./startSessionOptionsV2.types";
 import useSessionLaunchState from "./useSessionLaunchState.hook";
+import useSkippedSteps from "./useSkippedSteps.hook";
 
 import progressBoxStyles from "~/components/progress/ProgressBox.module.scss";
 
@@ -87,24 +88,40 @@ interface SaveCloudStorageProps extends Omit<
   StartSessionFromLauncherProps,
   "project"
 > {
+  onSaveFailed: (error: CredentialSaveError) => void;
   startSessionOptionsV2: StartSessionOptionsV2;
 }
 
 function SaveCloudStorage({
   launcher,
+  onSaveFailed,
   startSessionOptionsV2,
 }: SaveCloudStorageProps) {
   const dispatch = useAppDispatch();
 
   const onComplete = useCallback(
-    (cloudStorageConfigs: SessionStartDataConnectorConfiguration[]) => {
+    (
+      cloudStorageConfigs: SessionStartDataConnectorConfiguration[],
+      result: CredentialSaveResult,
+    ) => {
+      if (result.failedIds.length > 0) {
+        dispatch(
+          startSessionOptionsV2Slice.actions.setDataConnectorsOverrides(
+            retainFailedCredentialSaves(cloudStorageConfigs, result.failedIds),
+          ),
+        );
+        onSaveFailed(
+          result.error ?? { message: "Credentials could not be saved." },
+        );
+        return;
+      }
       dispatch(
         startSessionOptionsV2Slice.actions.setDataConnectorsOverrides(
           cloudStorageConfigs,
         ),
       );
     },
-    [dispatch],
+    [dispatch, onSaveFailed],
   );
 
   if (!startSessionOptionsV2.dataConnectors) {
@@ -120,6 +137,46 @@ function SaveCloudStorage({
   );
 }
 
+function CredentialSaveRecovery({
+  error,
+  onCancel,
+  onRetry,
+}: {
+  error: CredentialSaveError;
+  onCancel: () => void;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="mt-3" data-cy="credential-save-recovery">
+      <CredentialSaveFailure error={error} />
+      <div
+        className={cx(
+          "d-flex",
+          "flex-wrap",
+          "gap-2",
+          "justify-content-center",
+          "mt-3",
+        )}
+      >
+        <Button
+          color="outline-primary"
+          data-cy="credential-save-cancel"
+          onClick={onCancel}
+        >
+          Cancel
+        </Button>
+        <Button
+          color="primary"
+          data-cy="credential-save-retry"
+          onClick={onRetry}
+        >
+          Try again
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function SessionStarting({ launcher, project }: StartSessionFromLauncherProps) {
   const [steps, setSteps] = useState<StepsProgressBar[]>([]);
   const [searchParams] = useSearchParams();
@@ -132,6 +189,7 @@ function SessionStarting({ launcher, project }: StartSessionFromLauncherProps) {
     startSessionV2,
     { data: session, error: error, isLoading: isLoadingStartSession, isError },
   ] = useLaunchSessionMutation();
+  const hasRequestedSession = useRef(false);
 
   const launcherToStart = useMemo(() => {
     const request: SessionPostRequest = {
@@ -153,9 +211,18 @@ function SessionStarting({ launcher, project }: StartSessionFromLauncherProps) {
     searchParams,
   ]);
 
-  // Request session
+  // Request session. The ref blocks a second POST when this effect runs again
+  // before the mutation state updates, including the StrictMode replay.
   useEffect(() => {
-    if (isLoadingStartSession || session != null || isError) return;
+    if (
+      hasRequestedSession.current ||
+      isLoadingStartSession ||
+      session != null ||
+      isError
+    ) {
+      return;
+    }
+    hasRequestedSession.current = true;
     startSessionV2({
       sessionPostRequest: launcherToStart,
     });
@@ -243,107 +310,6 @@ function SessionStarting({ launcher, project }: StartSessionFromLauncherProps) {
   );
 }
 
-interface StartSessionWithCloudStorageModalProps extends StartSessionFromLauncherProps {
-  dataConnectors: SessionStartDataConnectorConfiguration[];
-}
-
-function StartSessionWithCloudStorageModal({
-  dataConnectors,
-  launcher,
-  project,
-}: StartSessionWithCloudStorageModalProps) {
-  const [showDataConnectorSecretsModal, setShowDataConnectorSecretsModal] =
-    useState<boolean>(false);
-  const dispatch = useAppDispatch();
-
-  const configsWithCredentials = useMemo(
-    () =>
-      dataConnectors.filter(
-        (config) => !doesCloudStorageNeedCredentials(config),
-      ),
-    [dataConnectors],
-  );
-
-  const configsNeedingCredentials = useMemo(
-    () =>
-      dataConnectors.filter((config) =>
-        doesCloudStorageNeedCredentials(config),
-      ),
-    [dataConnectors],
-  );
-
-  useEffect(() => {
-    if (configsNeedingCredentials.length > 0)
-      // TODO: fix react-hooks/set-state-in-effect
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setShowDataConnectorSecretsModal(true);
-  }, [configsNeedingCredentials]);
-
-  const onStart = useCallback(
-    (configs: DataConnectorConfiguration[]) => {
-      setShowDataConnectorSecretsModal(false);
-      const changedCloudStorageConfigs = configs;
-      const cloudStorageConfigs = [
-        ...configsWithCredentials,
-        ...changedCloudStorageConfigs,
-      ];
-      dispatch(
-        startSessionOptionsV2Slice.actions.setDataConnectorsOverrides(
-          cloudStorageConfigs,
-        ),
-      );
-    },
-    [dispatch, configsWithCredentials],
-  );
-
-  const steps = [
-    {
-      id: 0,
-      status: StatusStepProgressBar.EXECUTING,
-      step: "Loading session configuration",
-    },
-    {
-      id: 1,
-      status: StatusStepProgressBar.WAITING,
-      step: "Requesting session",
-    },
-  ];
-
-  const navigate = useNavigate();
-  const onCancel = useCallback(() => {
-    const url = generatePath(ABSOLUTE_ROUTES.v2.projects.show.root, {
-      namespace: project.namespace,
-      slug: project.slug,
-    });
-    navigate(url);
-  }, [navigate, project.namespace, project.slug]);
-
-  return (
-    <div>
-      <div
-        className={cx(
-          progressBoxStyles.progressBoxSmall,
-          progressBoxStyles.progressBoxSmallSteps,
-        )}
-      >
-        <ProgressStepsIndicator
-          description="Preparing to start session"
-          type={ProgressType.Determinate}
-          style={ProgressStyle.Light}
-          title={`Launching session ${launcher.name}`}
-          status={steps}
-        />
-        <DataConnectorSecretsModal
-          isOpen={showDataConnectorSecretsModal}
-          onCancel={onCancel}
-          onStart={onStart}
-          dataConnectorConfigs={configsNeedingCredentials}
-        />
-      </div>
-    </div>
-  );
-}
-
 interface StartSessionFromLauncherProps {
   launcher: SessionLauncher;
   project: Project;
@@ -358,8 +324,18 @@ function StartSessionFromLauncher({
   const hasCustomQuery = !!+(
     searchParams.get(CUSTOM_LAUNCH_SEARCH_PARAM) ?? ""
   );
+  const [saveScreenHeld, setSaveScreenHeld] = useState(false);
   const [sessionStarted, setSessionStarted] = useState(false);
-  const [showSaveCredentials, setShowSaveCredentials] = useState(false);
+  const [launchRequested, setLaunchRequested] = useState(false);
+  const [credentialSaveError, setCredentialSaveError] = useState<
+    CredentialSaveError | undefined
+  >(undefined);
+  const [skippedLaunchStepIds, skipLaunchSteps] =
+    useSkippedSteps<SessionLaunchStepId>();
+  const [skippedResourceClassId, setSkippedResourceClassId] = useState<
+    number | null
+  >(null);
+  const navigate = useNavigate();
   const projectUrl = generatePath(ABSOLUTE_ROUTES.v2.projects.show.root, {
     namespace: project.namespace,
     slug: project.slug,
@@ -371,8 +347,12 @@ function StartSessionFromLauncher({
 
   const {
     containerImage,
+    hasWritePermission,
+    isExternalImageEnvironment,
     isFetchingOrLoadingStorages,
     isPendingResourceClass,
+    isResourceClassSettled,
+    launcherClassAvailable,
     setResourceClass,
     isFetchingSessionSecrets,
     isFetchingSshKeys,
@@ -380,8 +360,12 @@ function StartSessionFromLauncher({
     isLoadingSessionImage,
     sessionImage,
     isFetchingRepositories,
+    isLoadingPermissions,
     launcherResourcesError,
+    repositories,
+    sshKeys,
     isCheckingRemotePool,
+    isRemotePoolCheckUnsettled,
     remotePoolIssues,
   } = useSessionLaunchState({
     launcher,
@@ -413,6 +397,59 @@ function StartSessionFromLauncher({
     isFetchingSessionSecrets ||
     isFetchingSshKeys ||
     isLoadingSessionImage;
+  const remotePoolWarningCount = countRemotePoolWarningCategories(
+    remotePoolIssues?.missingEnvVariables ?? [],
+    remotePoolIssues?.imageCompatibility.isCompatible,
+    remotePoolIssues?.integration.needsConnection,
+  );
+  const snapshot = useFrozenValue(
+    sessionLaunchSnapshotInput({
+      containerImage,
+      dataConnectors: startSessionOptionsV2.dataConnectors,
+      hasWritePermission,
+      isCustomLaunch: hasCustomQuery,
+      isExternalImageEnvironment,
+      launcher,
+      launcherClassAvailable,
+      launcherResourcesError,
+      remotePoolAttention: remotePoolIssues != null,
+      remotePoolAttentionSettled: !isCheckingRemotePool,
+      repositories,
+      sessionImageAccessible: sessionImage?.accessible,
+      sessionSecretSlotsWithSecrets,
+      settled: !fetchingApi && isResourceClassSettled && !isLoadingPermissions,
+      sshKeys,
+    }),
+    buildSessionLaunchSnapshot,
+  );
+  const skipResourceClassWarnings = useCallback((classId: number) => {
+    setSkippedResourceClassId(classId);
+  }, []);
+  const wizardOpen = (snapshot?.steps.length ?? 0) > 0 && !launchRequested;
+  const launchScreen = resolveLaunchScreen({
+    allDataFetched: Boolean(allDataFetched),
+    dataConnectorsPresent: startSessionOptionsV2.dataConnectors != null,
+    launchBlocked:
+      credentialSaveError != null || snapshot == null || wizardOpen,
+    launcherResourcesError: launcherResourcesError != null,
+    needsCredentials,
+    prerequisitesReady:
+      startSessionOptionsV2.dataConnectorsExpirationReady &&
+      startSessionOptionsV2.imageReady &&
+      startSessionOptionsV2.remotePoolReady &&
+      startSessionOptionsV2.repositoriesReady &&
+      startSessionOptionsV2.sshKeysReady &&
+      startSessionOptionsV2.userSecretsReady,
+    saveScreenHeld,
+    shouldSaveCredentials,
+  });
+  if (launchScreen.showSaveCredentials !== saveScreenHeld) {
+    setSaveScreenHeld(launchScreen.showSaveCredentials);
+  }
+  if (!sessionStarted && launchScreen.canStartSession) {
+    setSessionStarted(true);
+  }
+  const showSaveCredentials = launchScreen.showSaveCredentials;
 
   // set favicon during session launch
   useEffect(() => {
@@ -425,53 +462,13 @@ function StartSessionFromLauncher({
     };
   }, [allDataFetched, launcherResourcesError, needsCredentials, dispatch]);
 
-  useEffect(() => {
-    // Handle all data fetched and no credentials needed
-    if (
-      allDataFetched &&
-      !needsCredentials &&
-      startSessionOptionsV2.dataConnectors &&
-      shouldSaveCredentials
-    ) {
-      // TODO: fix react-hooks/set-state-in-effect
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setShowSaveCredentials(true);
-    } else {
-      // TODO: fix react-hooks/set-state-in-effect
-
-      setShowSaveCredentials(false);
-    }
-
-    if (
-      launcherResourcesError == null &&
-      allDataFetched &&
-      !needsCredentials &&
-      !shouldSaveCredentials &&
-      startSessionOptionsV2.dataConnectors &&
-      startSessionOptionsV2.dataConnectorsExpirationReady &&
-      startSessionOptionsV2.imageReady &&
-      startSessionOptionsV2.remotePoolReady &&
-      startSessionOptionsV2.repositoriesReady &&
-      startSessionOptionsV2.sshKeysReady &&
-      startSessionOptionsV2.userSecretsReady &&
-      !sessionStarted
-    ) {
-      setSessionStarted(true);
-    }
-  }, [
-    allDataFetched,
-    launcherResourcesError,
-    needsCredentials,
-    sessionStarted,
-    shouldSaveCredentials,
-    startSessionOptionsV2.dataConnectors,
-    startSessionOptionsV2.dataConnectorsExpirationReady,
-    startSessionOptionsV2.imageReady,
-    startSessionOptionsV2.remotePoolReady,
-    startSessionOptionsV2.repositoriesReady,
-    startSessionOptionsV2.sshKeysReady,
-    startSessionOptionsV2.userSecretsReady,
-  ]);
+  const onCredentialSaveFailed = useCallback((error: CredentialSaveError) => {
+    setCredentialSaveError(error);
+    setLaunchRequested(false);
+  }, []);
+  const retryCredentialSave = useCallback(() => {
+    setCredentialSaveError(undefined);
+  }, []);
 
   const { data: resourcePools } = useGetResourcePoolsQuery({});
   const resourceClass = resourcePools
@@ -495,87 +492,13 @@ function StartSessionFromLauncher({
     return (
       <SaveCloudStorage
         launcher={launcher}
+        onSaveFailed={onCredentialSaveFailed}
         startSessionOptionsV2={startSessionOptionsV2}
       />
     );
 
-  if (sessionStarted)
+  if (sessionStarted && credentialSaveError == null)
     return <SessionStarting launcher={launcher} project={project} />;
-
-  if (
-    !fetchingApi &&
-    !sessionImage?.accessible &&
-    !startSessionOptionsV2.imageReady
-  ) {
-    return <StartSessionImageModal launcher={launcher} project={project} />;
-  }
-
-  if (
-    !fetchingApi &&
-    !isCheckingRemotePool &&
-    remotePoolIssues != null &&
-    !startSessionOptionsV2.remotePoolReady
-  ) {
-    return (
-      <StartSessionRemotePoolModal
-        launcher={launcher}
-        project={project}
-        remotePoolIssues={remotePoolIssues}
-      />
-    );
-  }
-
-  if (!fetchingApi && !startSessionOptionsV2.repositoriesReady) {
-    return (
-      <StartSessionRepositoriesModal launcher={launcher} project={project} />
-    );
-  }
-
-  if (
-    !fetchingApi &&
-    startSessionOptionsV2.dataConnectors &&
-    !startSessionOptionsV2.dataConnectorsExpirationReady
-  ) {
-    return (
-      <StartSessionExpiredDataConnectorsModal
-        launcher={launcher}
-        project={project}
-      />
-    );
-  }
-
-  if (
-    !fetchingApi &&
-    sessionSecretSlotsWithSecrets &&
-    !startSessionOptionsV2.userSecretsReady
-  ) {
-    return (
-      <StartSessionWithSessionSecretsModal
-        launcher={launcher}
-        project={project}
-        sessionSecretSlotsWithSecrets={sessionSecretSlotsWithSecrets}
-      />
-    );
-  }
-
-  if (!fetchingApi && !startSessionOptionsV2.sshKeysReady) {
-    return <StartSessionSshKeyModal launcher={launcher} project={project} />;
-  }
-
-  // Handle all data fetched and credentials needed
-  if (
-    allDataFetched &&
-    needsCredentials &&
-    startSessionOptionsV2.dataConnectors
-  ) {
-    return (
-      <StartSessionWithCloudStorageModal
-        dataConnectors={startSessionOptionsV2.dataConnectors}
-        launcher={launcher}
-        project={project}
-      />
-    );
-  }
 
   return (
     <div
@@ -598,14 +521,46 @@ function StartSessionFromLauncher({
           )
         }
       />
-      <SelectResourceClassModal
-        image={getLauncherImageToCheck(launcher)}
-        isOpen={isPendingResourceClass}
-        resourceClassId={launcher.resource_class_id}
-        onContinue={setResourceClass}
-        isCustom={hasCustomQuery}
-        projectUrl={projectUrl}
-      />
+      {credentialSaveError != null && !wizardOpen && (
+        <CredentialSaveRecovery
+          error={credentialSaveError}
+          onCancel={() => navigate(projectUrl)}
+          onRetry={retryCredentialSave}
+        />
+      )}
+      {wizardOpen && snapshot != null && (
+        <SessionLaunchWizard
+          hasWritePermission={hasWritePermission}
+          imageResolved={sessionImage?.accessible === true}
+          isCustomLaunch={hasCustomQuery}
+          isPendingResourceClass={isPendingResourceClass}
+          isRemotePoolCheckUnsettled={isRemotePoolCheckUnsettled}
+          launcher={launcher}
+          launcherClassAvailable={launcherClassAvailable}
+          notice={
+            credentialSaveError != null ? (
+              <CredentialSaveFailure error={credentialSaveError} />
+            ) : null
+          }
+          onCancel={() => navigate(projectUrl)}
+          onLaunch={() => {
+            setCredentialSaveError(undefined);
+            setLaunchRequested(true);
+          }}
+          onResourceClass={setResourceClass}
+          onResourceClassWarningsSkipped={skipResourceClassWarnings}
+          onSkipSteps={skipLaunchSteps}
+          project={project}
+          remotePoolWarningCount={remotePoolWarningCount}
+          repositories={repositories}
+          sessionSecretSlotsWithSecrets={sessionSecretSlotsWithSecrets ?? []}
+          skippedResourceClassId={skippedResourceClassId}
+          skippedStepIds={skippedLaunchStepIds}
+          snapshot={snapshot}
+          sshKeys={sshKeys}
+          image={getLauncherImageToCheck(launcher)}
+        />
+      )}
     </div>
   );
 }
@@ -620,6 +575,7 @@ export default function SessionStartPage() {
     error: projectError,
   } = useGetNamespacesByNamespaceProjectsAndSlugQuery(
     namespace && slug ? { namespace, slug } : skipToken,
+    { refetchOnFocus: true },
   );
   const projectId = project?.id ?? "";
 
@@ -627,10 +583,17 @@ export default function SessionStartPage() {
     data: launchers,
     isLoading: isLoadingLaunchers,
     error: launchersError,
-  } = useGetProjectSessionLaunchersQuery(projectId ? { projectId } : skipToken);
+  } = useGetProjectSessionLaunchersQuery(
+    projectId ? { projectId } : skipToken,
+    { refetchOnFocus: true },
+  );
 
   const isLoading = isLoadingProject || isLoadingLaunchers;
-  const error = projectError ?? launchersError;
+  // A failed refresh keeps the last project and launcher list. Treating that
+  // error as fatal would unmount the wizard and drop the frozen steps.
+  const error =
+    (project == null ? projectError : undefined) ??
+    (launchers == null ? launchersError : undefined);
 
   const launcher = useMemo(
     () => launchers?.find(({ id }) => id === launcherId),
@@ -660,305 +623,11 @@ export default function SessionStartPage() {
     return <PageLoader />;
   }
 
-  return <StartSessionFromLauncher launcher={launcher} project={project} />;
-}
-
-interface StartSessionWithSessionSecretsModalProps extends StartSessionFromLauncherProps {
-  sessionSecretSlotsWithSecrets: SessionSecretSlotWithSecret[];
-}
-
-function StartSessionWithSessionSecretsModal({
-  launcher,
-  project,
-  sessionSecretSlotsWithSecrets,
-}: StartSessionWithSessionSecretsModalProps) {
-  const startSessionOptionsV2 = useAppSelector(
-    ({ startSessionOptionsV2 }) => startSessionOptionsV2,
-  );
-
-  const showModal = !startSessionOptionsV2.userSecretsReady;
-
-  const steps = [
-    {
-      id: 0,
-      status: StatusStepProgressBar.EXECUTING,
-      step: "Loading session configuration",
-    },
-    {
-      id: 1,
-      status: StatusStepProgressBar.WAITING,
-      step: "Requesting session",
-    },
-  ];
-
   return (
-    <div>
-      <div
-        className={cx(
-          progressBoxStyles.progressBoxSmall,
-          progressBoxStyles.progressBoxSmallSteps,
-        )}
-      >
-        <ProgressStepsIndicator
-          description="Preparing to start session"
-          type={ProgressType.Determinate}
-          style={ProgressStyle.Light}
-          title={`Launching session ${launcher.name}`}
-          status={steps}
-        />
-        <SessionSecretsModal
-          isOpen={showModal}
-          project={project}
-          sessionSecretSlotsWithSecrets={sessionSecretSlotsWithSecrets}
-        />
-      </div>
-    </div>
-  );
-}
-
-function StartSessionImageModal({
-  launcher,
-  project,
-}: StartSessionFromLauncherProps) {
-  const startSessionOptionsV2 = useAppSelector(
-    ({ startSessionOptionsV2 }) => startSessionOptionsV2,
-  );
-
-  const showModal = !startSessionOptionsV2.imageReady;
-
-  const steps = [
-    {
-      id: 0,
-      status: StatusStepProgressBar.EXECUTING,
-      step: "Loading session configuration",
-    },
-    {
-      id: 1,
-      status: StatusStepProgressBar.WAITING,
-      step: "Requesting session",
-    },
-  ];
-
-  return (
-    <div>
-      <div
-        className={cx(
-          progressBoxStyles.progressBoxSmall,
-          progressBoxStyles.progressBoxSmallSteps,
-        )}
-      >
-        <ProgressStepsIndicator
-          description="Preparing to start session"
-          type={ProgressType.Determinate}
-          style={ProgressStyle.Light}
-          title={`Launching session ${launcher.name}`}
-          status={steps}
-        />
-        <SessionImageModal
-          isOpen={showModal}
-          launcher={launcher}
-          project={project}
-        />
-      </div>
-    </div>
-  );
-}
-
-function StartSessionRepositoriesModal({
-  launcher,
-  project,
-}: StartSessionFromLauncherProps) {
-  const startSessionOptionsV2 = useAppSelector(
-    ({ startSessionOptionsV2 }) => startSessionOptionsV2,
-  );
-
-  const showModal = !startSessionOptionsV2.repositoriesReady;
-
-  const steps = [
-    {
-      id: 0,
-      status: StatusStepProgressBar.EXECUTING,
-      step: "Loading session configuration",
-    },
-    {
-      id: 1,
-      status: StatusStepProgressBar.WAITING,
-      step: "Requesting session",
-    },
-  ];
-
-  return (
-    <div>
-      <div
-        className={cx(
-          progressBoxStyles.progressBoxSmall,
-          progressBoxStyles.progressBoxSmallSteps,
-        )}
-      >
-        <ProgressStepsIndicator
-          description="Preparing to start session"
-          type={ProgressType.Determinate}
-          style={ProgressStyle.Light}
-          title={`Launching session ${launcher.name}`}
-          status={steps}
-        />
-        <SessionRepositoriesModal isOpen={showModal} project={project} />
-      </div>
-    </div>
-  );
-}
-
-function StartSessionRemotePoolModal({
-  launcher,
-  project,
-  remotePoolIssues,
-}: StartSessionFromLauncherProps & {
-  remotePoolIssues: SessionRemotePoolIssues;
-}) {
-  const startSessionOptionsV2 = useAppSelector(
-    ({ startSessionOptionsV2 }) => startSessionOptionsV2,
-  );
-
-  const showModal = !startSessionOptionsV2.remotePoolReady;
-  const { write: canWriteProject } = useProjectPermissions({
-    projectId: project.id,
-  });
-  const [isEnvVariablesOpen, setIsEnvVariablesOpen] = useState(false);
-  const toggleEnvVariables = useCallback(
-    () => setIsEnvVariablesOpen((open) => !open),
-    [],
-  );
-
-  const steps = [
-    {
-      id: 0,
-      status: StatusStepProgressBar.EXECUTING,
-      step: "Loading session configuration",
-    },
-    {
-      id: 1,
-      status: StatusStepProgressBar.WAITING,
-      step: "Requesting session",
-    },
-  ];
-
-  return (
-    <div>
-      <div
-        className={cx(
-          progressBoxStyles.progressBoxSmall,
-          progressBoxStyles.progressBoxSmallSteps,
-        )}
-      >
-        <ProgressStepsIndicator
-          description="Preparing to start session"
-          type={ProgressType.Determinate}
-          style={ProgressStyle.Light}
-          title={`Launching session ${launcher.name}`}
-          status={steps}
-        />
-        <SessionRemotePoolModal
-          isOpen={showModal && !isEnvVariablesOpen}
-          onEditEnvVariables={canWriteProject ? toggleEnvVariables : undefined}
-          project={project}
-          {...remotePoolIssues}
-        />
-        {canWriteProject && (
-          <EnvVariablesModal
-            isOpen={isEnvVariablesOpen}
-            launcher={launcher}
-            toggle={toggleEnvVariables}
-          />
-        )}
-      </div>
-    </div>
-  );
-}
-
-function StartSessionSshKeyModal({
-  launcher,
-  project,
-}: StartSessionFromLauncherProps) {
-  const startSessionOptionsV2 = useAppSelector(
-    ({ startSessionOptionsV2 }) => startSessionOptionsV2,
-  );
-
-  const showModal = !startSessionOptionsV2.sshKeysReady;
-
-  const steps = [
-    {
-      id: 0,
-      status: StatusStepProgressBar.EXECUTING,
-      step: "Loading session configuration",
-    },
-    {
-      id: 1,
-      status: StatusStepProgressBar.WAITING,
-      step: "Requesting session",
-    },
-  ];
-
-  return (
-    <div
-      className={cx(
-        progressBoxStyles.progressBoxSmall,
-        progressBoxStyles.progressBoxSmallSteps,
-      )}
-    >
-      <ProgressStepsIndicator
-        description="Preparing to start session"
-        type={ProgressType.Determinate}
-        style={ProgressStyle.Light}
-        title={`Launching session ${launcher.name}`}
-        status={steps}
-      />
-      <SessionSshKeyRequiredModal isOpen={showModal} project={project} />
-    </div>
-  );
-}
-
-function StartSessionExpiredDataConnectorsModal({
-  launcher,
-  project,
-}: StartSessionFromLauncherProps) {
-  const startSessionOptionsV2 = useAppSelector(
-    ({ startSessionOptionsV2 }) => startSessionOptionsV2,
-  );
-
-  const showModal = !startSessionOptionsV2.dataConnectorsExpirationReady;
-
-  const steps = [
-    {
-      id: 0,
-      status: StatusStepProgressBar.EXECUTING,
-      step: "Loading session configuration",
-    },
-    {
-      id: 1,
-      status: StatusStepProgressBar.WAITING,
-      step: "Requesting session",
-    },
-  ];
-
-  return (
-    <div
-      className={cx(
-        progressBoxStyles.progressBoxSmall,
-        progressBoxStyles.progressBoxSmallSteps,
-      )}
-    >
-      <ProgressStepsIndicator
-        description="Preparing to start session"
-        type={ProgressType.Determinate}
-        style={ProgressStyle.Light}
-        title={`Launching session ${launcher.name}`}
-        status={steps}
-      />
-      <SessionExpiredDataConnectorsModal
-        isOpen={showModal}
-        project={project}
-        dataConnectors={startSessionOptionsV2.dataConnectors ?? []}
-      />
-    </div>
+    <StartSessionFromLauncher
+      key={launcher.id}
+      launcher={launcher}
+      project={project}
+    />
   );
 }

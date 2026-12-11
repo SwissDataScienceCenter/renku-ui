@@ -18,7 +18,12 @@
 
 import cx from "classnames";
 import { useRef } from "react";
-import { ExclamationTriangleFill, Pencil, Plus } from "react-bootstrap-icons";
+import {
+  BoxArrowUpRight,
+  ExclamationTriangleFill,
+  Pencil,
+  Plus,
+} from "react-bootstrap-icons";
 import { Link } from "react-router";
 import {
   Button,
@@ -219,11 +224,39 @@ export function RemotePoolEnvVariablesAlert({
           onClick={onEditEnvVariables}
           size="sm"
         >
-          <Pencil className="me-1" />
+          <Pencil aria-hidden="true" className={cx("bi", "me-1")} />
           Edit variables
         </Button>
       )}
     </WarnAlert>
+  );
+}
+
+export function LauncherEnvEditHint({
+  className,
+  launcherUrl,
+}: {
+  className?: string;
+  launcherUrl?: string;
+}) {
+  return (
+    <div className={className}>
+      <p className={launcherUrl == null ? "mb-0" : "mb-2"}>
+        Environment variables are edited from the launcher options.
+      </p>
+      {launcherUrl != null && (
+        <a
+          className={cx("btn", "btn-outline-primary", "btn-sm")}
+          data-cy="remote-pool-open-launcher"
+          href={launcherUrl}
+          rel="noreferrer noopener"
+          target="_blank"
+        >
+          <BoxArrowUpRight className={cx("bi", "me-1")} />
+          Open launcher
+        </a>
+      )}
+    </div>
   );
 }
 
