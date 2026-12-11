@@ -133,14 +133,18 @@ export function remotePoolNeedsAttention(
   );
 }
 
+export function launcherHasSshFrontend(launcher: SessionLauncher): boolean {
+  return (
+    "build_parameters" in launcher.environment &&
+    launcher.environment.build_parameters?.frontend_variant === "ssh"
+  );
+}
+
 export function sshKeyNeedsAttention(
   launcher: SessionLauncher,
   sshKeys: SshKey[] | undefined,
 ): boolean {
-  if (
-    !("build_parameters" in launcher.environment) ||
-    launcher.environment.build_parameters?.frontend_variant !== "ssh"
-  ) {
+  if (!launcherHasSshFrontend(launcher)) {
     return false;
   }
   return !sshKeys || sshKeys.length === 0;
