@@ -88,7 +88,7 @@ const injectedRtkApi = api.injectEndpoints({
       query: (queryArg) => ({
         url: `/storages/${queryArg.storageId}/admin`,
         method: "PATCH",
-        body: queryArg.projectStorageAdminPatchV2,
+        body: queryArg.projectStorageAdminPatch,
         headers: {
           "If-Match": queryArg["If-Match"],
         },
@@ -152,7 +152,7 @@ export type PatchStoragesByStorageIdAdminApiArg = {
   storageId: Ulid;
   /** If-Match header, for avoiding mid-air collisions */
   "If-Match": ETag;
-  projectStorageAdminPatchV2: ProjectStorageAdminPatchV2;
+  projectStorageAdminPatch: ProjectStorageAdminPatch;
 };
 export type RCloneOption = {
   /** name of the option */
@@ -261,7 +261,7 @@ export type ProjectStoragePatch = {
   requested_size?: MaxStorageSize;
   mount_path?: string;
 };
-export type ProjectStorageAdminPatchV2 = {
+export type ProjectStorageAdminPatch = {
   project_id?: Ulid;
   storage_quota_id?: Ulid;
   k8s_pvc_name?: string;
