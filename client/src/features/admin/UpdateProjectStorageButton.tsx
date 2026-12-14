@@ -88,10 +88,6 @@ function UpdateProjectStorageModal({
     projectV2Api.endpoints.getProjectsByProjectId.useQueryState({
       projectId: storage.project_id,
     });
-  // const { data: storageQuotas } =
-  //   computeResourcesApi.endpoints.getStorageQuotas.useQueryState();
-  // const { data: resourcePools } =
-  //   computeResourcesApi.endpoints.getResourcePools.useQueryState({});
 
   const [patchStorage, result] = usePatchStoragesByStorageIdAdminMutation();
 
