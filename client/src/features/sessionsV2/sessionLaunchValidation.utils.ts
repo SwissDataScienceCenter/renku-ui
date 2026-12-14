@@ -20,7 +20,6 @@ import { DateTime } from "luxon";
 
 import { ensureDateTime } from "~/utils/helpers/DateTimeUtils";
 import { shouldInterrupt } from "../ProjectPageV2/ProjectPageContent/CodeRepositories/repositories.utils";
-import type { SessionSecretSlotWithSecret } from "../ProjectPageV2/ProjectPageContent/SessionSecrets/sessionSecrets.types";
 import type { GetRepositoriesApiResponse } from "../repositories/api/repositories.api";
 import { storageSecretNameToFieldName } from "../secretsV2/secrets.utils";
 import type { SshKey } from "../usersV2/api/users.api";
@@ -72,24 +71,6 @@ export function repositoriesNeedAttention(
   );
 }
 
-export function allSessionSecretsReady(
-  sessionSecretSlotsWithSecrets: SessionSecretSlotWithSecret[] | null,
-): boolean {
-  if (!sessionSecretSlotsWithSecrets?.length) {
-    return true;
-  }
-  return sessionSecretSlotsWithSecrets.every(({ secretId }) => secretId);
-}
-
-export function secretsNeedAttention(
-  sessionSecretSlotsWithSecrets: SessionSecretSlotWithSecret[] | null,
-): boolean {
-  if (!sessionSecretSlotsWithSecrets?.length) {
-    return false;
-  }
-  return !allSessionSecretsReady(sessionSecretSlotsWithSecrets);
-}
-
 export function dataConnectorsNeedCredentials(
   configs: SessionStartDataConnectorConfiguration[] | undefined,
 ): boolean {
@@ -121,15 +102,32 @@ export function dataConnectorsHaveExpired(
   return configs?.some(isDataConnectorExpired) ?? false;
 }
 
+/**
+ * Image mismatch, missing variables and a missing integration connection each
+ * count as one warning.
+ */
+export function countRemotePoolWarningCategories(
+  missingEnvVariables: readonly RemotePoolRequiredEnvVariable[],
+  isImageCompatible: boolean | undefined,
+  needsIntegration?: boolean,
+): number {
+  const missingVariables = missingEnvVariables.length > 0 ? 1 : 0;
+  const incompatibleImage = isImageCompatible === false ? 1 : 0;
+  const missingIntegration = needsIntegration === true ? 1 : 0;
+  return missingVariables + incompatibleImage + missingIntegration;
+}
+
 export function remotePoolNeedsAttention(
   missingEnvVariables: RemotePoolRequiredEnvVariable[],
   isImageCompatible: boolean | undefined,
   needsIntegration?: boolean,
 ): boolean {
   return (
-    missingEnvVariables.length > 0 ||
-    isImageCompatible === false ||
-    needsIntegration === true
+    countRemotePoolWarningCategories(
+      missingEnvVariables,
+      isImageCompatible,
+      needsIntegration,
+    ) > 0
   );
 }
 
