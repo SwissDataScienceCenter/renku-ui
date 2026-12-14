@@ -168,6 +168,10 @@ const SessionClassSelector = ({
         isClearable={false}
         isDisabled={disabled}
         isSearchable={false}
+        menuPortalTarget={
+          typeof document === "undefined" ? null : document.body
+        }
+        menuPosition="fixed"
         onChange={onChange}
         options={options}
         unstyled
@@ -261,6 +265,7 @@ const selectClassNamesV2: ClassNamesConfig<
   groupHeading: () => cx("px-2", styles.groupHeading),
   menu: () => cx("bg-white", "rounded-bottom", "border", "border-top-0"),
   menuList: () => cx("d-grid", "gap-2"),
+  menuPortal: () => styles.menuPortal,
   option: ({ isFocused, isSelected }) =>
     cx(
       "d-grid",

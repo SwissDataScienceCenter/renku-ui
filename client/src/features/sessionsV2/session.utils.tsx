@@ -18,7 +18,9 @@
 
 import cx from "classnames";
 import { Alarm, Stopwatch } from "react-bootstrap-icons";
+import { generatePath } from "react-router";
 
+import { ABSOLUTE_ROUTES } from "~/routing/routes.constants";
 import { dataConnectorsOverrideFromConfig } from "../cloudStorage/projectCloudStorage.utils";
 import type { Connection } from "../connectedServices/api/connectedServices.api";
 import { FaviconStatus } from "../display/display.types";
@@ -998,6 +1000,18 @@ const JOB_HASH_SEGMENT = "/job/";
 
 export function buildLauncherHash(launcherId: string): string {
   return `${LAUNCHER_HASH_PREFIX}${launcherId}`;
+}
+
+export function buildLauncherPageUrl(
+  namespace: string,
+  slug: string,
+  launcherId: string,
+): string {
+  const path = generatePath(ABSOLUTE_ROUTES.v2.projects.show.root, {
+    namespace,
+    slug,
+  });
+  return `${path}#${buildLauncherHash(launcherId)}`;
 }
 
 export function buildLauncherJobHash(
