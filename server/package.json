@@ -28,13 +28,13 @@
     "@sentry/node": "^7.119.2",
     "express": "^5.2.1",
     "express-prom-bundle": "^6.6.0",
-    "http-proxy-middleware": "^2.0.10",
+    "http-proxy-middleware": "^2.0.12",
     "jsonwebtoken": "^9.0.1",
     "morgan": "^1.12.1",
     "openid-client": "^4.9.1",
     "uuid": "^14.0.3",
     "winston": "^3.10.0",
-    "ws": "^8.21.0"
+    "ws": "^8.23.0"
   },
   "devDependencies": {
     "@types/cookie-parser": "^1.4.2",
