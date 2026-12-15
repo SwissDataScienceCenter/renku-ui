@@ -19,6 +19,10 @@
 import { FixturesConstructor } from "./fixtures";
 import { NameOnlyFixture, SimpleFixture } from "./fixtures.types";
 
+interface SessionImageFixture extends NameOnlyFixture {
+  platforms?: string[];
+}
+
 /**
  * Fixtures for Sessions
  */
@@ -50,20 +54,24 @@ export function Sessions<T extends FixturesConstructor>(Parent: T) {
       return this;
     }
 
-    sessionImage(args?: NameOnlyFixture) {
-      const { name = "getSessionImage" } = args ?? {};
+    createSessionV2(args?: SimpleFixture) {
+      const { fixture = "sessions/sessionV2.json", name = "createSession" } =
+        args ?? {};
+      cy.intercept("POST", "/api/data/sessions", { fixture }).as(name);
+      return this;
+    }
+
+    sessionImage(args?: SessionImageFixture) {
+      const {
+        name = "getSessionImage",
+        platforms = ["linux/amd64", "linux/arm64"],
+      } = args ?? {};
       const response = {
         accessible: true,
-        platforms: [
-          {
-            architecture: "amd64",
-            os: "linux",
-          },
-          {
-            architecture: "arm64",
-            os: "linux",
-          },
-        ],
+        platforms: platforms.map((platform) => {
+          const [os, architecture] = platform.split("/");
+          return { architecture, os };
+        }),
       };
       cy.intercept("GET", "/api/data/sessions/images?image_url=*", response).as(
         name,

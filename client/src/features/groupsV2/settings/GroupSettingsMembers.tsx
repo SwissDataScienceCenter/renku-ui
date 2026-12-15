@@ -18,7 +18,14 @@
 
 import cx from "classnames";
 import { capitalize } from "lodash-es";
-import { ReactNode, useCallback, useMemo, useRef, useState } from "react";
+import {
+  ReactNode,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { PencilSquare, PersonGear, PlusLg, Trash } from "react-bootstrap-icons";
 import {
   Button,
@@ -383,7 +390,9 @@ function MemberActionMenu({
         </MenuButton>
       </span>
       {tooltip && (
-        <UncontrolledTooltip target={ref}>{tooltip}</UncontrolledTooltip>
+        <UncontrolledTooltip target={ref as RefObject<HTMLElement>}>
+          {tooltip}
+        </UncontrolledTooltip>
       )}
     </>
   );

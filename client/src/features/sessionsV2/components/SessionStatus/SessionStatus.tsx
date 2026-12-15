@@ -22,7 +22,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import cx from "classnames";
-import { ReactNode, useRef } from "react";
+import { ReactNode, useRef, type RefObject } from "react";
 import {
   CheckCircleFill,
   CircleFill,
@@ -111,7 +111,11 @@ function MissingHibernationInfo() {
       <span ref={ref}>
         <FontAwesomeIcon className="ms-1" icon={faExclamationTriangle} />
       </span>
-      <UncontrolledPopover placement="bottom" target={ref} trigger="hover">
+      <UncontrolledPopover
+        placement="bottom"
+        target={ref as RefObject<HTMLElement>}
+        trigger="hover"
+      >
         <PopoverHeader>Missing information</PopoverHeader>
         <PopoverBody>
           Information about when this session was paused is not available.
@@ -427,7 +431,7 @@ function SessionListRowStatusExtraDetailsV2({
 
   const popover = (
     <UncontrolledPopover
-      target={ref}
+      target={ref as RefObject<HTMLElement>}
       trigger="hover focus"
       placement="bottom"
       onClick={(event) => {

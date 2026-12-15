@@ -1,0 +1,13 @@
+[
+  {
+    "id": "cscs.ch",
+    "kind": "generic_oidc",
+    "app_slug": "",
+    "client_id": "CLIENT_ID",
+    "client_secret": "redacted",
+    "display_name": "CSCS",
+    "scope": "openid",
+    "url": "https://cscs.ch",
+    "use_pkce": false
+  }
+]

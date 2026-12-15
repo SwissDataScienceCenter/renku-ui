@@ -25,6 +25,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type RefObject,
 } from "react";
 import {
   BoxArrowUpRight,
@@ -469,7 +470,10 @@ function AppActionButton({
         {label}
       </Button>
       {tooltip ? (
-        <UncontrolledTooltip placement="top" target={buttonRef}>
+        <UncontrolledTooltip
+          placement="top"
+          target={buttonRef as RefObject<HTMLElement>}
+        >
           {tooltip}
         </UncontrolledTooltip>
       ) : null}

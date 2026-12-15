@@ -29,6 +29,7 @@ import { Input, Label } from "reactstrap";
 
 import RtkOrDataServicesError from "../../../../../components/errors/RtkOrDataServicesError";
 import { Loader } from "../../../../../components/Loader";
+import SecretUsageSummary from "../../../../secretsV2/SecretUsageSummary";
 import {
   useGetUserSecretsQuery,
   type SecretWithId,
@@ -137,6 +138,16 @@ function UserSecretSelector<T extends FieldValues>({
               components={selectComponents}
               getOptionValue={(option) => option.id}
               getOptionLabel={(option) => option.name}
+              formatOptionLabel={(option, { context }) =>
+                context === "menu" ? (
+                  <>
+                    <div className="fw-semibold">{option.name}</div>
+                    <SecretUsageSummary secret={option} />
+                  </>
+                ) : (
+                  option.name
+                )
+              }
               inputId="session-secret-select-user-secret"
               isClearable={false}
               options={userSecrets}

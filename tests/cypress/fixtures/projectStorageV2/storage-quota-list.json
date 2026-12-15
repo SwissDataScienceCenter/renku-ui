@@ -1,0 +1,28 @@
+[
+  {
+    "id": "STORAGEQUOTAULID26CHARS123",
+    "resource_pool_id": 2,
+    "storage_flavor_id": "STORAGEFLAVORULID26CHARS12",
+    "storage_flavor_display_name": "My Files",
+    "storage_flavor_min_size": 1,
+    "storage_flavor_documentation": "Standard project storage.",
+    "total_size": 128,
+    "max_size": 16,
+    "creation_date": "2026-11-30T14:12:32.267869Z",
+    "updated_at": "2026-11-30T14:12:32.267869Z",
+    "etag": "\"F39D577AA046D6E0F53BAA25B99B925C\""
+  },
+  {
+    "id": "STORAGEQUOTAULID26CHARS456",
+    "resource_pool_id": 2,
+    "storage_flavor_id": "STORAGEFLAVORULID26CHARS34",
+    "storage_flavor_display_name": "Premium Files",
+    "storage_flavor_min_size": 32,
+    "storage_flavor_documentation": "Premium file storage.",
+    "total_size": 128,
+    "max_size": 32,
+    "creation_date": "2026-11-30T14:12:42.068282Z",
+    "updated_at": "2026-11-30T14:12:42.068282Z",
+    "etag": "\"C3AFEF9F4B0281A886F4CF9CC6E77F05\""
+  }
+]
