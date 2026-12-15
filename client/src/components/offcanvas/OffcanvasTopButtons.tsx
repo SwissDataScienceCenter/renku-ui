@@ -1,5 +1,5 @@
 import cx from "classnames";
-import { useRef } from "react";
+import { useRef, type RefObject } from "react";
 import { ArrowsFullscreen, XLg } from "react-bootstrap-icons";
 import { Link } from "react-router";
 import { UncontrolledTooltip } from "reactstrap";
@@ -16,8 +16,8 @@ export default function OffcanvasTopButtons({
   fullPageLink,
   toggleView,
 }: OffcanvasTopButtonsProps) {
-  const refClose = useRef(null);
-  const refExpand = useRef(null);
+  const refClose = useRef<HTMLButtonElement>(null);
+  const refExpand = useRef<HTMLAnchorElement>(null);
 
   return (
     <div className={cx("align-items-center", "d-flex", "gap-2", "mb-3")}>
@@ -44,7 +44,7 @@ export default function OffcanvasTopButtons({
         <XLg />
         <span className="visually-hidden">Close side panel</span>
       </button>
-      <UncontrolledTooltip target={refClose}>
+      <UncontrolledTooltip target={refClose as RefObject<HTMLElement>}>
         Close side panel
       </UncontrolledTooltip>
 
@@ -63,7 +63,7 @@ export default function OffcanvasTopButtons({
             <ArrowsFullscreen />
             <span className="visually-hidden">Open full page</span>
           </Link>
-          <UncontrolledTooltip target={refExpand}>
+          <UncontrolledTooltip target={refExpand as RefObject<HTMLElement>}>
             Open full page
           </UncontrolledTooltip>
         </>

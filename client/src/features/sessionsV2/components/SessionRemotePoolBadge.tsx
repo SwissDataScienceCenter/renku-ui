@@ -17,7 +17,7 @@
  */
 
 import cx from "classnames";
-import { useRef } from "react";
+import { useRef, type RefObject } from "react";
 import { ExclamationTriangleFill, HddNetwork } from "react-bootstrap-icons";
 import { Link } from "react-router";
 import { PopoverBody, PopoverHeader, UncontrolledPopover } from "reactstrap";
@@ -94,7 +94,7 @@ export default function SessionRemotePoolBadge({
       </RenkuBadge>
       <UncontrolledPopover
         placement="bottom"
-        target={ref}
+        target={ref as RefObject<HTMLElement>}
         trigger="hover focus"
       >
         <PopoverHeader>{title}</PopoverHeader>

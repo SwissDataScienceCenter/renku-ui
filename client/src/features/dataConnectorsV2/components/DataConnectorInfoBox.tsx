@@ -2,7 +2,7 @@ import { skipToken } from "@reduxjs/toolkit/query";
 import cx from "classnames";
 import { capitalize } from "lodash-es";
 import { DateTime } from "luxon";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
 import {
   ArrowClockwise,
   Folder,
@@ -645,14 +645,17 @@ export function InfoEntry({
 }
 
 function MountPointHead() {
-  const ref = useRef(null);
+  const ref = useRef<HTMLSpanElement>(null);
   return (
     <>
       <span>Mount Point</span>
       <span ref={ref}>
         <InfoCircle className="ms-1" />
       </span>
-      <UncontrolledTooltip target={ref} placement="bottom">
+      <UncontrolledTooltip
+        target={ref as RefObject<HTMLElement>}
+        placement="bottom"
+      >
         This is where the data connector will be mounted during sessions.
       </UncontrolledTooltip>
     </>
@@ -665,14 +668,17 @@ interface ExpiresAtTitleProps {
 function ExpiresAtTitle({ expiresAt: expiresAt_ }: ExpiresAtTitleProps) {
   const expiresAt = ensureDateTime(expiresAt_);
   const expired = expiresAt < DateTime.now();
-  const ref = useRef(null);
+  const ref = useRef<HTMLSpanElement>(null);
   return (
     <>
       {expired ? "Expired" : "Expires"}
       <span ref={ref}>
         <InfoCircle className="ms-1" tabIndex={0} />
       </span>
-      <UncontrolledTooltip target={ref} placement="bottom">
+      <UncontrolledTooltip
+        target={ref as RefObject<HTMLElement>}
+        placement="bottom"
+      >
         {expired
           ? "This data connector has expired. You need to refresh it to use it in sessions or jobs."
           : "This data connector has an expire date and will need to be refreshed after reaching it."}

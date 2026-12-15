@@ -18,7 +18,13 @@
 
 import { skipToken } from "@reduxjs/toolkit/query";
 import cx from "classnames";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { InfoCircle } from "react-bootstrap-icons";
 import {
   Card,
@@ -203,14 +209,17 @@ function ProjectStorageV2InfoBox({
 }
 
 function MountPointHead() {
-  const ref = useRef(null);
+  const ref = useRef<HTMLSpanElement>(null);
   return (
     <>
       <span>Mount Point</span>
       <span className="ms-1" ref={ref} tabIndex={0}>
         <InfoCircle />
       </span>
-      <UncontrolledTooltip target={ref} placement="bottom">
+      <UncontrolledTooltip
+        target={ref as RefObject<HTMLElement>}
+        placement="bottom"
+      >
         This is where the project storage will be mounted.
       </UncontrolledTooltip>
     </>

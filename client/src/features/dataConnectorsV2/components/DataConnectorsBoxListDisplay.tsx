@@ -19,7 +19,7 @@
 import { skipToken } from "@reduxjs/toolkit/query";
 import cx from "classnames";
 import { DateTime } from "luxon";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
 import {
   CircleFill,
   CloudArrowUp,
@@ -337,7 +337,10 @@ function DataConnectorNotVisibleToAllUsersBadge({
           Visibility warning
         </RenkuBadge>
       </span>
-      <UncontrolledTooltip target={ref} placement="bottom">
+      <UncontrolledTooltip
+        target={ref as RefObject<HTMLElement>}
+        placement="bottom"
+      >
         {DATA_CONNECTORS_VISIBILITY_WARNING}
       </UncontrolledTooltip>
     </>
@@ -364,7 +367,7 @@ function DataConnectorExpiredWarningBadge({
         </RenkuBadge>
       </div>
 
-      <UncontrolledTooltip target={ref}>
+      <UncontrolledTooltip target={ref as RefObject<HTMLElement>}>
         This data connector has expired. You need to refresh it to use it in
         sessions or jobs.
       </UncontrolledTooltip>

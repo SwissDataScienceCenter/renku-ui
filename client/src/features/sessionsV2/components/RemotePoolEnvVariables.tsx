@@ -17,7 +17,7 @@
  */
 
 import cx from "classnames";
-import { useRef } from "react";
+import { RefObject, useRef } from "react";
 import {
   BoxArrowUpRight,
   ExclamationTriangleFill,
@@ -152,7 +152,7 @@ export function RemotePoolEnvVariablesBadge({
       </RenkuBadge>
       <UncontrolledPopover
         placement="bottom"
-        target={ref}
+        target={ref as RefObject<HTMLElement>}
         trigger="hover focus"
       >
         <PopoverHeader>{title}</PopoverHeader>

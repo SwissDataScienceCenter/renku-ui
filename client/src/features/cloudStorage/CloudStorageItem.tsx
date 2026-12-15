@@ -17,7 +17,7 @@
  */
 
 import cx from "classnames";
-import { useRef } from "react";
+import { useRef, type RefObject } from "react";
 import { InfoCircle } from "react-bootstrap-icons";
 import { PopoverBody, UncontrolledPopover } from "reactstrap";
 
@@ -31,7 +31,11 @@ export function CredentialMoreInfo({ help }: { help: string }) {
       <span ref={ref}>
         <InfoCircle className={cx("bi", "ms-1")} tabIndex={0} />
       </span>
-      <UncontrolledPopover target={ref} placement="right" trigger="hover focus">
+      <UncontrolledPopover
+        target={ref as RefObject<HTMLElement>}
+        placement="right"
+        trigger="hover focus"
+      >
         <PopoverBody>
           <LazyMarkdown>{help}</LazyMarkdown>
         </PopoverBody>

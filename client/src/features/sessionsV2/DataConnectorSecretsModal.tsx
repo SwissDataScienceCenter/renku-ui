@@ -17,7 +17,7 @@
  */
 
 import cx from "classnames";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { Eraser, XLg } from "react-bootstrap-icons";
 import { Control, useForm } from "react-hook-form";
 import {
@@ -65,7 +65,7 @@ function ClearCredentialsButton({
           Clear <Eraser className={cx("bi", "me-1")} />
         </Button>
       </span>
-      <UncontrolledTooltip target={clearButtonRef}>
+      <UncontrolledTooltip target={clearButtonRef as RefObject<HTMLElement>}>
         Forget saved credentials.
       </UncontrolledTooltip>
     </>
