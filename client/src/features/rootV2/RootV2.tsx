@@ -28,7 +28,7 @@ import {
 } from "react-router";
 
 import ContainerWrap from "../../components/container/ContainerWrap";
-import LazyNotFound from "../../not-found/LazyNotFound";
+import NotFound from "../../not-found/NotFound";
 import {
   ABSOLUTE_ROUTES,
   RELATIVE_ROUTES,
@@ -163,7 +163,7 @@ export default function RootV2() {
             path="*"
             element={
               <ContainerWrap fullSize>
-                <LazyNotFound />
+                <NotFound />
               </ContainerWrap>
             }
           />
@@ -209,7 +209,7 @@ function ProjectsV2Routes() {
           path="*"
           element={
             <ContainerWrap fullSize>
-              <LazyNotFound />
+              <NotFound />
             </ContainerWrap>
           }
         />
@@ -228,7 +228,7 @@ function ProjectAppsRoutes() {
   if (!appsEnabled) {
     return (
       <ContainerWrap fullSize>
-        <LazyNotFound />
+        <NotFound />
       </ContainerWrap>
     );
   }
@@ -247,7 +247,7 @@ function ProjectAppsRoutes() {
         path="*"
         element={
           <ContainerWrap fullSize>
-            <LazyNotFound />
+            <NotFound />
           </ContainerWrap>
         }
       />
@@ -278,7 +278,7 @@ function ProjectSessionsRoutes() {
         path="*"
         element={
           <ContainerWrap fullSize>
-            <LazyNotFound />
+            <NotFound />
           </ContainerWrap>
         }
       />
