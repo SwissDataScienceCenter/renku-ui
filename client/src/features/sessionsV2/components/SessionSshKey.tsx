@@ -17,7 +17,7 @@
  */
 
 import cx from "classnames";
-import { useRef } from "react";
+import { useRef, type RefObject } from "react";
 import { ExclamationTriangleFill, FiletypeKey } from "react-bootstrap-icons"; // eslint-disable-line spellcheck/spell-checker
 import { Link } from "react-router";
 import {
@@ -75,7 +75,7 @@ export function SessionSshKeyBadge({
       </RenkuBadge>
       <UncontrolledPopover
         placement="bottom"
-        target={ref}
+        target={ref as RefObject<HTMLElement>}
         trigger="hover focus"
       >
         <PopoverHeader>{SSH_KEY_REQUIRED_TITLE}</PopoverHeader>
