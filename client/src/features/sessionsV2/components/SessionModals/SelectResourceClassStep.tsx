@@ -28,6 +28,8 @@ import {
   UncontrolledTooltip,
 } from "reactstrap";
 
+import LoginAlert from "~/components/loginAlert/LoginAlert";
+import { useGetUserQueryState } from "~/features/usersV2/api/users.api";
 import useAppSelector from "~/utils/customHooks/useAppSelector.hook";
 import {
   useGetClassesByClassIdQuery,
@@ -84,6 +86,8 @@ export function SelectResourceClassStep({
     );
   const { sessionClass: savedSessionClassId, storage: savedStorage } =
     useAppSelector(({ startSessionOptionsV2 }) => startSessionOptionsV2);
+  const { data: user } = useGetUserQueryState();
+  const isAnonymousUser = user != null && !user.isLoggedIn;
   const poolsReady =
     !isLoading && resourcePools != null && resourcePools.length > 0 && !isError;
 
@@ -119,6 +123,15 @@ export function SelectResourceClassStep({
         isCustom={isCustom}
         launcherClassAvailable={launcherClassAvailable}
       />
+      {!isCustom && !launcherClassAvailable && isAnonymousUser && (
+        <div data-cy="anonymous-resource-class-login">
+          <LoginAlert
+            logged={false}
+            textPre="Private resource classes cannot be accessed by anonymous users."
+            textPost="if you have an account."
+          />
+        </div>
+      )}
       {launcherClass && (
         <p>
           <span className={cx("fw-bold", "me-3")}>
