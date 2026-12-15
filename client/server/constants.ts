@@ -43,7 +43,7 @@ export const SITEMAP = `<?xml version="1.0" encoding="UTF-8"?>
     <loc>${BASE_URL}/help/release</loc>
   </url>
 </urlset>`;
-export const ROBOTS = `User-agent: Applebot
+export const DEFAULT_ROBOTS = `User-agent: Applebot
 User-agent: AhrefsBot
 User-agent: GPTBot
 User-agent: ClaudeBot
@@ -51,6 +51,7 @@ User-agent: Google-Extended
 Disallow: /p/*/sessions/*/start
 
 Sitemap: ${BASE_URL}/sitemap.xml`;
+export const ROBOTS = process.env.ROBOTS_TXT || DEFAULT_ROBOTS;
 export const CONFIG_JSON = {
   UI_VERSION: process.env.UI_VERSION || "",
   RENKU_CHART_VERSION: process.env.RENKU_CHART_VERSION,

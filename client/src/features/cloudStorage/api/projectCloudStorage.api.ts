@@ -94,6 +94,11 @@ export const projectCloudStorageApi = withFixedEndpoints.enhanceEndpoints({
     deleteStoragesByStorageId: {
       invalidatesTags: ["ProjectStorageV2"],
     },
+    patchStoragesByStorageIdAdmin: {
+      invalidatesTags: (_result, _error, { storageId }) => [
+        { id: storageId, type: "ProjectStorageV2" },
+      ],
+    },
   },
 });
 
@@ -106,6 +111,7 @@ export const {
   usePostStoragesMutation,
   usePatchStoragesByStorageIdMutation,
   useDeleteStoragesByStorageIdMutation,
+  usePatchStoragesByStorageIdAdminMutation,
 } = projectCloudStorageApi;
 
 export type * from "./projectCloudStorage.generated-api";
