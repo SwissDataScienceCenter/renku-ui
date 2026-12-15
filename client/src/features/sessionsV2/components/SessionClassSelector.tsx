@@ -22,7 +22,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import cx from "classnames";
-import { useContext, useMemo } from "react";
+import { useContext, useEffect, useMemo } from "react";
 import { ChevronDown } from "react-bootstrap-icons";
 import Select, {
   ClassNamesConfig,
@@ -149,6 +149,13 @@ const SessionClassSelector = ({
     [resourcePools, cullingThresholds],
   );
 
+  // We need to set the default value by hand here
+  useEffect(() => {
+    if (onChange != null && defaultSessionClass && !currentSessionClass) {
+      onChange(defaultSessionClass);
+    }
+  }, [currentSessionClass, defaultSessionClass, onChange]);
+
   return (
     <div data-cy="session-class-select">
       <Select
@@ -161,6 +168,10 @@ const SessionClassSelector = ({
         isClearable={false}
         isDisabled={disabled}
         isSearchable={false}
+        menuPortalTarget={
+          typeof document === "undefined" ? null : document.body
+        }
+        menuPosition="fixed"
         onChange={onChange}
         options={options}
         unstyled
@@ -254,6 +265,7 @@ const selectClassNamesV2: ClassNamesConfig<
   groupHeading: () => cx("px-2", styles.groupHeading),
   menu: () => cx("bg-white", "rounded-bottom", "border", "border-top-0"),
   menuList: () => cx("d-grid", "gap-2"),
+  menuPortal: () => styles.menuPortal,
   option: ({ isFocused, isSelected }) =>
     cx(
       "d-grid",

@@ -56,6 +56,8 @@ export const computeResourcesApi = withFixedEndpoints.enhanceEndpoints({
     "ResourceFlavor",
     "ResourcePool",
     "ResourcePoolMember",
+    "StorageFlavor",
+    "StorageQuota",
   ],
   endpoints: {
     getResourcePools: {
@@ -166,6 +168,70 @@ export const computeResourcesApi = withFixedEndpoints.enhanceEndpoints({
         { id: `LIST-${resourcePoolId}`, type: "ResourcePoolMember" },
       ],
     },
+    getStorageFlavors: {
+      providesTags: (result) =>
+        result
+          ? [
+              ...result.map(({ id }) => ({
+                id,
+                type: "StorageFlavor" as const,
+              })),
+              { id: "LIST", type: "StorageFlavor" },
+            ]
+          : ["StorageFlavor"],
+    },
+    postStorageFlavors: {
+      invalidatesTags: [{ id: "LIST", type: "StorageFlavor" }],
+    },
+    patchStorageFlavorsByStorageFlavorId: {
+      invalidatesTags: (_result, _error, { storageFlavorId }) => [
+        { id: storageFlavorId, type: "StorageFlavor" },
+      ],
+    },
+    deleteStorageFlavorsByStorageFlavorId: {
+      invalidatesTags: (_result, _error, { storageFlavorId }) => [
+        { id: storageFlavorId, type: "StorageFlavor" },
+        { id: "LIST", type: "StorageFlavor" },
+      ],
+    },
+    getStorageQuotas: {
+      providesTags: (result) =>
+        result
+          ? [
+              ...result.map(({ id }) => ({
+                id,
+                type: "StorageQuota" as const,
+              })),
+              ...result.map(({ storage_flavor_id }) => ({
+                id: storage_flavor_id,
+                type: "StorageFlavor" as const,
+              })),
+              { id: "LIST", type: "StorageQuota" },
+            ]
+          : [{ id: "LIST", type: "StorageQuota" }],
+    },
+    postStorageQuotas: {
+      invalidatesTags: [{ id: "LIST", type: "StorageQuota" }],
+    },
+    getStorageQuotasByStorageQuotaId: {
+      providesTags: (result) =>
+        result ? [{ id: result.id, type: "StorageQuota" }] : ["StorageQuota"],
+    },
+    patchStorageQuotasByStorageQuotaId: {
+      invalidatesTags: (_result, _error, { storageQuotaId }) => [
+        { id: storageQuotaId, type: "StorageQuota" },
+      ],
+    },
+    deleteStorageQuotasByStorageQuotaId: {
+      invalidatesTags: (_result, _error, { storageQuotaId }) => [
+        { id: storageQuotaId, type: "StorageQuota" },
+        { id: "LIST", type: "StorageQuota" },
+      ],
+    },
+    getStorageQuotasByStorageQuotaIdResources: {
+      providesTags: (result) =>
+        result ? [{ id: result.id, type: "StorageQuota" }] : ["StorageQuota"],
+    },
   },
 });
 
@@ -195,6 +261,20 @@ export const {
   useGetResourcePoolsByResourcePoolIdMembersQuery,
   usePostResourcePoolsByResourcePoolIdMembersMutation,
   useDeleteResourcePoolsByResourcePoolIdMembersAndMemberTypeMemberIdMutation,
+
+  // "storage flavors" hooks
+  useGetStorageFlavorsQuery,
+  usePostStorageFlavorsMutation,
+  usePatchStorageFlavorsByStorageFlavorIdMutation,
+  useDeleteStorageFlavorsByStorageFlavorIdMutation,
+
+  // "storage quotas" hooks
+  useGetStorageQuotasQuery,
+  usePostStorageQuotasMutation,
+  useGetStorageQuotasByStorageQuotaIdQuery,
+  usePatchStorageQuotasByStorageQuotaIdMutation,
+  useDeleteStorageQuotasByStorageQuotaIdMutation,
+  useGetStorageQuotasByStorageQuotaIdResourcesQuery,
 } = computeResourcesApi;
 
 export type * from "./computeResources.generated-api";

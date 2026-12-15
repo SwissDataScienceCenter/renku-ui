@@ -88,8 +88,8 @@ export function MenuButton({
             "btn",
             `btn-${color}`,
             "dropdown-toggle",
-            defaultButton && "dropdown-toggle-split",
-            defaultButton && "border-start-0",
+            !!defaultButton && "dropdown-toggle-split",
+            !!defaultButton && "border-start-0",
             isOpen && "show",
           )}
           data-bs-toggle="dropdown"

@@ -17,12 +17,13 @@
  */
 
 import cx from "classnames";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Trash } from "react-bootstrap-icons";
 import { useNavigate } from "react-router";
 import { Button, Card, CardBody, CardHeader, Input } from "reactstrap";
 
 import useRenkuToast from "~/components/toast/useRenkuToast";
+import { useGetStoragesQuery } from "~/features/cloudStorage/api/projectCloudStorage.api";
 import { Loader } from "../../../../components/Loader";
 import { NOTIFICATION_TOPICS } from "../../../../notifications/Notifications.constants";
 import { ABSOLUTE_ROUTES } from "../../../../routing/routes.constants";
@@ -39,6 +40,20 @@ export default function ProjectPageDelete({ project }: ProjectDeleteProps) {
   const onDelete = useCallback(() => {
     deleteProject({ projectId: project.id });
   }, [deleteProject, project.id]);
+
+  const { data: projectStorages } = useGetStoragesQuery({
+    params: { project_id: project.id },
+  });
+
+  const projectStorageSize = useMemo(
+    () =>
+      projectStorages?.reduce(
+        (size, { actual_size, requested_size }) =>
+          size + (actual_size ?? requested_size),
+        0,
+      ),
+    [projectStorages],
+  );
 
   useEffect(() => {
     if (result.isSuccess) {
@@ -73,6 +88,12 @@ export default function ProjectPageDelete({ project }: ProjectDeleteProps) {
       <CardBody>
         <p className="fw-bold">Are you sure you want to delete this project?</p>
         <div className="mb-3">
+          {projectStorageSize != null && projectStorageSize > 0 && (
+            <p className={cx("mb-2", "fw-bold")}>
+              Note that project storage ({projectStorageSize} GB) will also be
+              deleted.
+            </p>
+          )}
           <p className="mb-2">
             Deleted projects cannot be restored. Please type{" "}
             <strong>{project.slug}</strong>, the slug of the project, to

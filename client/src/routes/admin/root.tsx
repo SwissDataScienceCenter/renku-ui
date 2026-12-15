@@ -7,7 +7,7 @@ import {
   useGetUserQueryState,
   usersApi,
 } from "~/features/usersV2/api/users.api";
-import LazyNotFound from "~/not-found/LazyNotFound";
+import NotFound from "~/not-found/NotFound";
 import { store, type RootState } from "~/store/store";
 import { storeContext } from "~/store/store.utils.server";
 import { makeMeta, makeMetaTitle } from "~/utils/meta/meta";
@@ -93,7 +93,7 @@ export default function AdminPage() {
   if (user == null || !user.isLoggedIn || !user.is_admin) {
     return (
       <ContainerWrap fullSize>
-        <LazyNotFound />
+        <NotFound />
       </ContainerWrap>
     );
   }
