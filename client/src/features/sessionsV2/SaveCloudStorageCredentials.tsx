@@ -19,6 +19,7 @@
 import cx from "classnames";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { WarnAlert } from "~/components/Alert";
 import RtkOrDataServicesError from "~/components/errors/RtkOrDataServicesError";
 import ProgressStepsIndicator, {
   ProgressStyle,
@@ -26,16 +27,74 @@ import ProgressStepsIndicator, {
   StatusStepProgressBar,
   StepsProgressBar,
 } from "~/components/progress/ProgressSteps";
-import { storageDefinitionAfterSavingCredentialsFromConfig } from "../cloudStorage/projectCloudStorage.utils";
+import { configsAfterCredentialSave } from "../cloudStorage/projectCloudStorage.utils";
 import { usePatchDataConnectorsByDataConnectorIdSecretsMutation } from "../dataConnectorsV2/api/data-connectors.enhanced-api";
 import { shouldCloudStorageSaveCredentials } from "./sessionLaunchValidation.utils";
 import type { SessionStartDataConnectorConfiguration } from "./startSessionOptionsV2.types";
 
 import progressBoxStyles from "~/components/progress/ProgressBox.module.scss";
 
+export interface CredentialSaveResult {
+  failedIds: readonly string[];
+  error?: CredentialSaveError;
+}
+
+export type CredentialSaveError = NonNullable<
+  ReturnType<
+    typeof usePatchDataConnectorsByDataConnectorIdSecretsMutation
+  >[1]["error"]
+>;
+
+function isAbortError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error != null &&
+    "name" in error &&
+    error.name === "AbortError"
+  );
+}
+
+export function retainFailedCredentialSaves(
+  configs: SessionStartDataConnectorConfiguration[],
+  failedIds: readonly string[],
+): SessionStartDataConnectorConfiguration[] {
+  const failed = new Set(failedIds);
+  return configs.map((config) =>
+    failed.has(config.dataConnector.id)
+      ? { ...config, saveCredentials: true }
+      : config,
+  );
+}
+
+export function CredentialSaveFailure({
+  error,
+}: {
+  error?: CredentialSaveError;
+}) {
+  return (
+    <div
+      className={cx("d-flex", "flex-column", "gap-3")}
+      data-cy="credential-save-error"
+    >
+      <WarnAlert className="mb-0" dismissible={false}>
+        <p className="mb-0">
+          Credentials could not be saved, so the data connector will not be
+          mounted. Check the error and try again.
+        </p>
+      </WarnAlert>
+      {error != null && (
+        <RtkOrDataServicesError dismissible={false} error={error} />
+      )}
+    </div>
+  );
+}
+
 interface SaveCloudStorageCredentialsProps {
   dataConnectors: SessionStartDataConnectorConfiguration[];
-  onComplete: (configs: SessionStartDataConnectorConfiguration[]) => void;
+  onComplete: (
+    configs: SessionStartDataConnectorConfiguration[],
+    result: CredentialSaveResult,
+  ) => void;
   title?: string;
 }
 
@@ -63,7 +122,7 @@ export default function SaveCloudStorageCredentials({
   );
 
   const [index, setIndex] = useState(0);
-  const [hasFailed, setHasFailed] = useState(false);
+  const [failedIds, setFailedIds] = useState<string[]>([]);
   const [failedError, setFailedError] =
     useState<typeof saveCredentialsResult.error>(undefined);
   const hasCompletedRef = useRef(false);
@@ -79,13 +138,12 @@ export default function SaveCloudStorageCredentials({
     setSteps(theSteps);
   }, [credentialsToSave, results]);
 
+  const storageToSave = credentialsToSave[index];
+
   useEffect(() => {
-    if (
-      hasFailed ||
-      credentialsToSave.length < 1 ||
-      index >= credentialsToSave.length
-    )
+    if (storageToSave == null || index >= credentialsToSave.length) {
       return;
+    }
     // TODO: fix react-hooks/set-state-in-effect
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setResults((prev) => {
@@ -93,17 +151,21 @@ export default function SaveCloudStorageCredentials({
       newResults[index] = StatusStepProgressBar.EXECUTING;
       return newResults;
     });
-    const storage = credentialsToSave[index];
-    saveCredentials({
-      dataConnectorId: storage.storageId,
-      dataConnectorSecretPatchList: Object.entries(storage.secrets).map(
+    const request = saveCredentials({
+      dataConnectorId: storageToSave.storageId,
+      dataConnectorSecretPatchList: Object.entries(storageToSave.secrets).map(
         ([key, value]) => ({
           name: key,
           value,
         }),
       ),
     });
-  }, [credentialsToSave, hasFailed, index, saveCredentials]);
+    // The app runs in StrictMode, which repeats this effect on mount. Abort the
+    // first request so only the second one is sent.
+    return () => {
+      request.abort();
+    };
+  }, [credentialsToSave.length, index, saveCredentials, storageToSave]);
 
   useEffect(() => {
     if (
@@ -123,39 +185,73 @@ export default function SaveCloudStorageCredentials({
       setIndex((prev) => prev + 1);
       return;
     }
-    if (saveCredentialsResult.error != null) {
+    if (
+      saveCredentialsResult.error != null &&
+      !isAbortError(saveCredentialsResult.error)
+    ) {
+      if (hasCompletedRef.current) {
+        return;
+      }
+      const failedId =
+        credentialsToSave[index]?.storageId ??
+        saveCredentialsResult.originalArgs?.dataConnectorId;
+      const nextFailedIds =
+        failedId != null && !failedIds.includes(failedId)
+          ? [...failedIds, failedId]
+          : failedIds;
+      hasCompletedRef.current = true;
       setResults((prev) => {
         const newResults = [...prev];
         newResults[index] = StatusStepProgressBar.FAILED;
         return newResults;
       });
       setFailedError(saveCredentialsResult.error);
-      setHasFailed(true);
+      setFailedIds(nextFailedIds);
+      onComplete(
+        configsAfterCredentialSave(dataConnectors, new Set(nextFailedIds)),
+        {
+          failedIds: nextFailedIds,
+          error: saveCredentialsResult.error,
+        },
+      );
       saveCredentialsResult.reset();
     }
-  }, [index, saveCredentialsResult]);
+  }, [
+    credentialsToSave,
+    dataConnectors,
+    failedIds,
+    index,
+    onComplete,
+    saveCredentialsResult,
+  ]);
 
   useEffect(() => {
     if (
-      hasFailed ||
       saveCredentialsResult.isLoading ||
-      hasCompletedRef.current
+      hasCompletedRef.current ||
+      (saveCredentialsResult.error != null &&
+        !isAbortError(saveCredentialsResult.error))
     ) {
       return;
     }
     if (index >= credentialsToSave.length) {
       hasCompletedRef.current = true;
-      const cloudStorageConfigs = dataConnectors.map((cs) =>
-        storageDefinitionAfterSavingCredentialsFromConfig(cs),
+      onComplete(
+        configsAfterCredentialSave(dataConnectors, new Set(failedIds)),
+        {
+          failedIds,
+          error: failedError,
+        },
       );
-      onComplete(cloudStorageConfigs);
     }
   }, [
     credentialsToSave.length,
     dataConnectors,
-    hasFailed,
+    failedError,
+    failedIds,
     index,
     onComplete,
+    saveCredentialsResult.error,
     saveCredentialsResult.isLoading,
   ]);
 
@@ -166,11 +262,8 @@ export default function SaveCloudStorageCredentials({
         progressBoxStyles.progressBoxSmallSteps,
       )}
     >
-      {hasFailed && failedError != null && (
-        <RtkOrDataServicesError
-          dismissible={false}
-          error={failedError as never}
-        />
+      {failedError != null && (
+        <RtkOrDataServicesError dismissible={false} error={failedError} />
       )}
       <ProgressStepsIndicator
         description="Saving credentials..."

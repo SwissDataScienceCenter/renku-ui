@@ -18,7 +18,14 @@
 
 import { skipToken } from "@reduxjs/toolkit/query";
 import cx from "classnames";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { Bell, BoxArrowUpRight, XLg } from "react-bootstrap-icons";
 import ReactMarkdown from "react-markdown";
 import { Link } from "react-router";
@@ -132,7 +139,10 @@ function Alerts({ alerts }: AlertsProps) {
             <span className="visually-hidden">Session alerts</span>
           </Button>
         </span>
-        <UncontrolledTooltip placement="bottom" target={ref}>
+        <UncontrolledTooltip
+          placement="bottom"
+          target={ref as RefObject<HTMLElement>}
+        >
           Session alerts — no alerts
         </UncontrolledTooltip>
       </>
@@ -162,13 +172,16 @@ function Alerts({ alerts }: AlertsProps) {
         </Button>
         <AlertsBadge count={alerts.length} />
         {!isOpen && (
-          <UncontrolledTooltip placement="bottom" target={ref}>
+          <UncontrolledTooltip
+            placement="bottom"
+            target={ref as RefObject<HTMLElement>}
+          >
             Session alerts - {alerts.length} alerts
           </UncontrolledTooltip>
         )}
       </div>
       <Popover
-        target={ref}
+        target={ref as RefObject<HTMLElement>}
         isOpen={isOpen}
         toggle={togglePopover}
         trigger="click"

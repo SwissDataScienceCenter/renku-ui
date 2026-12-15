@@ -32,12 +32,14 @@ interface UseSessionSecretsArgs {
   projectId: string;
   autoMarkReady?: boolean;
   excludedSecretSlotIds?: ReadonlySet<string>;
+  refetchOnFocus?: boolean;
 }
 
 export default function useSessionSecrets({
   projectId,
   autoMarkReady = true,
   excludedSecretSlotIds,
+  refetchOnFocus = false,
 }: UseSessionSecretsArgs) {
   const { data: user } = useGetUserQueryState();
   const isUserLoggedIn = !!user?.isLoggedIn;
@@ -48,6 +50,7 @@ export default function useSessionSecrets({
     error: sessionSecretSlotsError,
   } = useGetProjectsByProjectIdSessionSecretSlotsQuery(
     projectId ? { projectId } : skipToken,
+    { refetchOnFocus },
   );
   const {
     currentData: sessionSecrets,
@@ -55,6 +58,7 @@ export default function useSessionSecrets({
     error: sessionSecretsError,
   } = useGetProjectsByProjectIdSessionSecretsQuery(
     isUserLoggedIn ? { projectId } : skipToken,
+    { refetchOnFocus },
   );
 
   const isFetching = isFetchingSessionSecretSlots || isFetchingSessionSecrets;

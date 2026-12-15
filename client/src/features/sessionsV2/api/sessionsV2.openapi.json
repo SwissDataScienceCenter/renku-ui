@@ -220,6 +220,48 @@
         "tags": ["sessions"]
       }
     },
+    "/sessions/{session_id}/authorize": {
+      "post": {
+        "summary": "Authorize a session name coming from a remote cluster",
+        "parameters": [
+          {
+            "description": "The id of the session",
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionAuthorizeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Information for connection to the session via ssh",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionAuthorizeResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": ["sessions"]
+      }
+    },
     "/sessions/images": {
       "get": {
         "summary": "Check if a session image exists",
@@ -263,6 +305,38 @@
   },
   "components": {
     "schemas": {
+      "SessionAuthorizeResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "target_host": {
+            "type": "string"
+          },
+          "target_port": {
+            "type": "integer"
+          },
+          "target_user": {
+            "type": "string"
+          },
+          "host_key_pub": {
+            "type": "string"
+          },
+          "auth_key_priv": {
+            "type": "string"
+          }
+        },
+        "required": ["target_host", "target_port", "target_user"]
+      },
+      "SessionAuthorizeRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "public_key": {
+            "type": "string"
+          }
+        },
+        "required": ["public_key"]
+      },
       "EnvVariableOverrides": {
         "description": "Environment variable overrides for the session pod",
         "type": "array",

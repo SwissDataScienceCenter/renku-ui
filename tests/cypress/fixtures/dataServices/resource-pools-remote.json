@@ -1,0 +1,96 @@
+[
+  {
+    "id": 1,
+    "name": "Public pool",
+    "default": true,
+    "public": true,
+    "quota": {
+      "cpu": 100,
+      "memory": 1000,
+      "gpu": 0,
+      "storage": 1000000
+    },
+    "user_used": 10,
+    "classes": [
+      {
+        "id": 1,
+        "name": "public class 1",
+        "cpu": 1,
+        "memory": 1,
+        "gpu": 0,
+        "max_storage": 20,
+        "default_storage": 5,
+        "default": true,
+        "matching": false,
+        "usage_available": 90,
+        "usage_available_percentage": 90
+      }
+    ],
+    "platform": "linux/amd64"
+  },
+  {
+    "id": 6,
+    "name": "CSCS Eiger",
+    "default": false,
+    "public": false,
+    "platform": "linux/amd64",
+    "quota": {
+      "cpu": 100,
+      "memory": 1000,
+      "gpu": 0,
+      "storage": 1000000
+    },
+    "remote": {
+      "kind": "firecrest",
+      "provider_id": "cscs.ch",
+      "api_url": "https://api.cscs.ch/hpc/firecrest/v2",
+      "system_name": "eiger",
+      "partition": "debug"
+    },
+    "classes": [
+      {
+        "id": 2,
+        "name": "eiger small",
+        "cpu": 1,
+        "memory": 1,
+        "gpu": 0,
+        "max_storage": 20,
+        "default_storage": 5,
+        "default": true,
+        "matching": true,
+        "usage_available": 90,
+        "usage_available_percentage": 90,
+        "preemptible": true
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "name": "Remote cluster",
+    "default": false,
+    "public": false,
+    "platform": "linux/amd64",
+    "quota": {
+      "cpu": 100,
+      "memory": 1000,
+      "gpu": 0,
+      "storage": 1000000
+    },
+    "cluster_id": "01JEXAMPLECLUSTER0000000000",
+    "classes": [
+      {
+        "id": 21,
+        "name": "cluster small",
+        "cpu": 1,
+        "memory": 1,
+        "gpu": 0,
+        "max_storage": 20,
+        "default_storage": 5,
+        "default": true,
+        "matching": true,
+        "usage_available": 90,
+        "usage_available_percentage": 90
+      }
+    ]
+  }
+]

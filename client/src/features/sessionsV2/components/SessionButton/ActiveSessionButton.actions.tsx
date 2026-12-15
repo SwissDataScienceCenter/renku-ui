@@ -17,7 +17,7 @@
  */
 
 import cx from "classnames";
-import { ReactNode, useRef } from "react";
+import { ReactNode, useRef, type RefObject } from "react";
 import {
   ArrowRightCircle,
   FileEarmarkText,
@@ -149,7 +149,7 @@ function UsageQuotaReachedResumeButton() {
           Quota Reached
         </Button>
       </span>
-      <UncontrolledTooltip target={tooltipTarget}>
+      <UncontrolledTooltip target={tooltipTarget as RefObject<HTMLElement>}>
         Please modify the session to use a different resource class. The quota
         for this resource pool has been fully used.
       </UncontrolledTooltip>

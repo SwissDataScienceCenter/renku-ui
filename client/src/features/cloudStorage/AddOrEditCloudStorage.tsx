@@ -18,14 +18,7 @@
 
 import cx from "classnames";
 import { startCase } from "lodash-es";
-import {
-  RefObject,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BoxArrowUpRight,
   ExclamationTriangleFill,
@@ -614,7 +607,7 @@ export function AddStorageType({
   setStorage,
   isV2,
 }: AddStorageStepProps) {
-  const providerRef: RefObject<HTMLDivElement> = useRef(null);
+  const providerRef = useRef<HTMLDivElement>(null);
   const scrollToProvider = () => {
     setTimeout(() => {
       if (!providerRef.current) return;

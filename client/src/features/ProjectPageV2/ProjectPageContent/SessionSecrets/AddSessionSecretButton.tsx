@@ -17,7 +17,14 @@
  */
 
 import cx from "classnames";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { PlusLg, ShieldLock, XLg } from "react-bootstrap-icons";
 import { useForm } from "react-hook-form";
 import {
@@ -60,7 +67,7 @@ export default function AddSessionSecretButton() {
         <span className="visually-hidden">Add session secret slot</span>
       </Button>
       <AddSessionSecretModal isOpen={isOpen} toggle={toggle} />
-      <UncontrolledTooltip target={ref}>
+      <UncontrolledTooltip target={ref as RefObject<HTMLElement>}>
         Add session secret slot
       </UncontrolledTooltip>
     </>

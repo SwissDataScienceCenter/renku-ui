@@ -23,7 +23,7 @@
  */
 
 import cx from "classnames";
-import { ReactNode, useRef } from "react";
+import { ReactNode, useRef, type RefObject } from "react";
 import { ArrowRight } from "react-bootstrap-icons";
 import { Link } from "react-router";
 import { UncontrolledTooltip } from "reactstrap";
@@ -40,7 +40,7 @@ export function UnderlineArrowLink({
   to: string;
   tooltip: ReactNode;
 }) {
-  const ref = useRef(null);
+  const ref = useRef<HTMLSpanElement>(null);
   return (
     <>
       <span ref={ref}>
@@ -49,7 +49,9 @@ export function UnderlineArrowLink({
           <ArrowRight className={cx("bi", "ms-1")} />
         </Link>
       </span>
-      <UncontrolledTooltip target={ref}>{tooltip}</UncontrolledTooltip>
+      <UncontrolledTooltip target={ref as RefObject<HTMLElement>}>
+        {tooltip}
+      </UncontrolledTooltip>
     </>
   );
 }
