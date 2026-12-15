@@ -34,10 +34,12 @@ export interface DataConnectorConfiguration extends Omit<
 
 interface UseDataSourceConfigurationArgs {
   dataConnectors: DataConnectorRead[] | undefined;
+  refetchOnFocus?: boolean;
 }
 
 export default function useDataConnectorConfiguration({
   dataConnectors,
+  refetchOnFocus = false,
 }: UseDataSourceConfigurationArgs) {
   const {
     data: dataConnectorSecrets,
@@ -48,6 +50,7 @@ export default function useDataConnectorConfiguration({
     dataConnectors != null
       ? { dataConnectorIds: dataConnectors.map((dc) => dc.id) }
       : skipToken,
+    { refetchOnFocus },
   );
   const dataConnectorConfigs = useMemo(
     () =>
@@ -108,6 +111,9 @@ export default function useDataConnectorConfiguration({
   return {
     dataConnectorConfigs,
     isReadyDataConnectorConfigs:
-      dataConnectors != null && !isUninitialized && !isLoading && !isFetching,
+      dataConnectors != null &&
+      !isUninitialized &&
+      !isLoading &&
+      (dataConnectorSecrets != null || !isFetching),
   };
 }

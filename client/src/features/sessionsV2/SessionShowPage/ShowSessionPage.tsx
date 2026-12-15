@@ -18,7 +18,14 @@
 
 import { skipToken } from "@reduxjs/toolkit/query";
 import cx from "classnames";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import {
   ArrowLeft,
   Box,
@@ -434,7 +441,10 @@ function LogsBtn({ toggle }: LogsBtnProps) {
       >
         <FileEarmarkText className="bi" />
       </Button>
-      <UncontrolledTooltip placement="bottom" target={ref}>
+      <UncontrolledTooltip
+        placement="bottom"
+        target={ref as RefObject<HTMLElement>}
+      >
         View logs
       </UncontrolledTooltip>
     </div>
@@ -474,7 +484,10 @@ function PauseSessionBtn({ openPauseSession }: PauseSessionBtnProps) {
         <PauseCircle className="bi" />
         <span className="visually-hidden">{tooltip}</span>
       </Button>
-      <UncontrolledTooltip placement="bottom" target={ref}>
+      <UncontrolledTooltip
+        placement="bottom"
+        target={ref as RefObject<HTMLElement>}
+      >
         {tooltip}
       </UncontrolledTooltip>
     </div>
@@ -509,7 +522,10 @@ function DeleteSessionBtn({ openDeleteSession }: DeleteSessionBtnProps) {
         <Trash className="bi" />
         <span className="visually-hidden">{tooltip}</span>
       </Button>
-      <UncontrolledTooltip placement="bottom" target={ref}>
+      <UncontrolledTooltip
+        placement="bottom"
+        target={ref as RefObject<HTMLElement>}
+      >
         {tooltip}
       </UncontrolledTooltip>
     </div>
@@ -694,7 +710,10 @@ function ShareSessionLinkButton({
         <Link45deg className="bi" />
         <span className="visually-hidden">{tooltip}</span>
       </Button>
-      <UncontrolledTooltip placement="bottom" target={ref}>
+      <UncontrolledTooltip
+        placement="bottom"
+        target={ref as RefObject<HTMLElement>}
+      >
         {tooltip}
       </UncontrolledTooltip>
       <SessionLaunchLinkModal

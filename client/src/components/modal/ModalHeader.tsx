@@ -34,7 +34,7 @@ export default function ModalHeader({
   return (
     <>
       <div
-        className={cx(className, "modal-header", children && "border-0")}
+        className={cx(className, "modal-header", !!children && "border-0")}
         {...props}
       >
         <h2 className="modal-title">{modalTitle}</h2>

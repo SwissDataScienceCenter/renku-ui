@@ -17,7 +17,7 @@
  */
 
 import cx from "classnames";
-import { useRef } from "react";
+import { useRef, type RefObject } from "react";
 import { UncontrolledTooltip } from "reactstrap";
 
 import { Clipboard } from "../clipboard/Clipboard";
@@ -65,7 +65,10 @@ export const CommandCopy = ({ command, noMargin }: CommandCopyProps) => {
         )}
         clipboardText={command}
       />
-      <UncontrolledTooltip autohide={false} target={ref}>
+      <UncontrolledTooltip
+        autohide={false}
+        target={ref as RefObject<HTMLElement>}
+      >
         <code className="text-white user-select-all">{command}</code>
       </UncontrolledTooltip>
     </div>

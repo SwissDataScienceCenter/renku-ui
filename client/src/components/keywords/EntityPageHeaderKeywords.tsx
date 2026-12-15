@@ -43,9 +43,9 @@ function useKeywordsInline({
 }: {
   enabled: boolean;
   keywords: string[];
-  rowRef: RefObject<HTMLDivElement>;
-  metadataRef: RefObject<HTMLDivElement>;
-  measureRef: RefObject<HTMLDivElement>;
+  rowRef: RefObject<HTMLDivElement | null>;
+  metadataRef: RefObject<HTMLDivElement | null>;
+  measureRef: RefObject<HTMLDivElement | null>;
 }): boolean | null {
   const [inline, setInline] = useState<boolean | null>(null);
 
@@ -116,7 +116,7 @@ const KEYWORD_MEASURE_STYLE = { width: "max-content" } as const;
 interface EntityPageHeaderKeywordsProps {
   keywordsSorted: string[];
   leadingSeparator?: boolean;
-  measureRef?: RefObject<HTMLDivElement>; // The ref enables off-screen measurement. Visible rows don't use it
+  measureRef?: RefObject<HTMLDivElement | null>; // The ref enables off-screen measurement. Visible rows don't use it
   wrapBadges?: boolean;
 }
 

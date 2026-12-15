@@ -18,8 +18,11 @@
 
 import cx from "classnames";
 import { Alarm, Stopwatch } from "react-bootstrap-icons";
+import { generatePath } from "react-router";
 
+import { ABSOLUTE_ROUTES } from "~/routing/routes.constants";
 import { dataConnectorsOverrideFromConfig } from "../cloudStorage/projectCloudStorage.utils";
+import type { Connection } from "../connectedServices/api/connectedServices.api";
 import { FaviconStatus } from "../display/display.types";
 import type {
   RemoteConfiguration,
@@ -646,6 +649,32 @@ export function ensureHTTPS(url: string): string {
 }
 
 /**
+ * The integration (provider ID) users must connect to start sessions on a
+ * remote resource pool. Only "firecrest" pools use it when starting sessions.
+ */
+export function getRemotePoolIntegrationId(
+  resourcePool: Pick<ResourcePoolWithIdFiltered, "remote"> | null | undefined,
+): string | undefined {
+  const remote = resourcePool?.remote;
+  return remote?.kind === "firecrest"
+    ? (remote.provider_id ?? undefined)
+    : undefined;
+}
+
+export function remotePoolNeedsConnection(
+  providerId: string | undefined,
+  connections: Pick<Connection, "provider_id" | "status">[] | undefined,
+): boolean | undefined {
+  if (providerId == null) return false;
+  if (connections == null) return undefined;
+  return !connections.some(
+    (connection) =>
+      connection.provider_id === providerId &&
+      connection.status === "connected",
+  );
+}
+
+/**
  * How a resource pool runs sessions remotely: through a remote session
  * controller (`remote.kind`), or on another Kubernetes cluster (`cluster_id`).
  * Null for local pools, or when the pool is unknown.
@@ -971,6 +1000,18 @@ const JOB_HASH_SEGMENT = "/job/";
 
 export function buildLauncherHash(launcherId: string): string {
   return `${LAUNCHER_HASH_PREFIX}${launcherId}`;
+}
+
+export function buildLauncherPageUrl(
+  namespace: string,
+  slug: string,
+  launcherId: string,
+): string {
+  const path = generatePath(ABSOLUTE_ROUTES.v2.projects.show.root, {
+    namespace,
+    slug,
+  });
+  return `${path}#${buildLauncherHash(launcherId)}`;
 }
 
 export function buildLauncherJobHash(
