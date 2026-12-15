@@ -31,7 +31,7 @@ import ProgressStepsIndicator, {
   StatusStepProgressBar,
   type StepsProgressBar,
 } from "~/components/progress/ProgressSteps";
-import LazyNotFound from "~/not-found/LazyNotFound";
+import NotFound from "~/not-found/NotFound";
 import { ABSOLUTE_ROUTES } from "~/routing/routes.constants";
 import useAppDispatch from "~/utils/customHooks/useAppDispatch.hook";
 import type { FaviconStatus } from "../../display/display.types";
@@ -60,7 +60,7 @@ export default function AppLobbyPage() {
   }>();
 
   if (namespace == null || slug == null || launcherId == null) {
-    return <LazyNotFound />;
+    return <NotFound />;
   }
 
   return <AppLobby namespace={namespace} slug={slug} launcherId={launcherId} />;
@@ -137,11 +137,11 @@ function AppLobby({ namespace, slug, launcherId }: AppLobbyProps) {
   // A launcher id that does not resolve is a bad address, not a stopped app.
   // Only trust the absence when the query succeeded.
   if (launchersError == null && launcher == null) {
-    return <LazyNotFound />;
+    return <NotFound />;
   }
 
   if (launcher != null && getLauncherCategory(launcher) !== "app") {
-    return <LazyNotFound />;
+    return <NotFound />;
   }
 
   return (
