@@ -28,7 +28,8 @@ import {
   UncontrolledTooltip,
 } from "reactstrap";
 
-import LoginAlert from "~/components/loginAlert/LoginAlert";
+import { useLoginUrl } from "~/authentication/useLoginUrl.hook";
+import { WarnAlert } from "~/components/Alert";
 import { useGetUserQueryState } from "~/features/usersV2/api/users.api";
 import useAppSelector from "~/utils/customHooks/useAppSelector.hook";
 import {
@@ -88,6 +89,7 @@ export function SelectResourceClassStep({
     useAppSelector(({ startSessionOptionsV2 }) => startSessionOptionsV2);
   const { data: user } = useGetUserQueryState();
   const isAnonymousUser = user != null && !user.isLoggedIn;
+  const loginUrl = useLoginUrl();
   const poolsReady =
     !isLoading && resourcePools != null && resourcePools.length > 0 && !isError;
 
@@ -124,13 +126,18 @@ export function SelectResourceClassStep({
         launcherClassAvailable={launcherClassAvailable}
       />
       {!isCustom && !launcherClassAvailable && isAnonymousUser && (
-        <div data-cy="anonymous-resource-class-login">
-          <LoginAlert
-            logged={false}
-            textPre="Private resource classes cannot be accessed by anonymous users."
-            textPost="if you have an account."
-          />
-        </div>
+        <WarnAlert data-cy="anonymous-resource-class-login" dismissible={false}>
+          <p className="mb-0">
+            Private resource classes cannot be accessed by anonymous users.{" "}
+            <a
+              className={cx("btn", "btn-primary", "btn-sm")}
+              href={loginUrl.href}
+            >
+              Log in
+            </a>{" "}
+            if you have an account.
+          </p>
+        </WarnAlert>
       )}
       {launcherClass && (
         <p>

@@ -21,8 +21,11 @@ import { Ban, Check, FiletypeKey } from "react-bootstrap-icons"; // eslint-disab
 import { Link } from "react-router";
 import { Button } from "reactstrap";
 
+import { useLoginUrl } from "~/authentication/useLoginUrl.hook";
+import { WarnAlert } from "~/components/Alert";
 import RenkuBadge from "~/components/renkuBadge/RenkuBadge";
 import { ABSOLUTE_ROUTES } from "~/routing/routes.constants";
+import { useGetUserQueryState } from "../usersV2/api/users.api";
 
 interface SessionSshKeyStepProps {
   hasSshKey: boolean;
@@ -31,6 +34,31 @@ interface SessionSshKeyStepProps {
 export default function SessionSshKeyStep({
   hasSshKey,
 }: SessionSshKeyStepProps) {
+  const { data: user } = useGetUserQueryState();
+  const loginUrl = useLoginUrl();
+
+  if (!user?.isLoggedIn) {
+    return (
+      <WarnAlert
+        className="mb-0"
+        data-cy="session-ssh-anonymous-warning"
+        dismissible={false}
+      >
+        <p className="mb-0">
+          This session requires an SSH key linked to a Renku account. Anonymous
+          users will not be able to connect to it.{" "}
+          <a
+            className={cx("btn", "btn-primary", "btn-sm")}
+            href={loginUrl.href}
+          >
+            Log in
+          </a>{" "}
+          and try again.
+        </p>
+      </WarnAlert>
+    );
+  }
+
   return (
     <div data-cy="session-ssh-key-required-modal">
       {hasSshKey ? (
