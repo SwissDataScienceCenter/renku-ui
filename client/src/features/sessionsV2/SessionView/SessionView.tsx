@@ -89,6 +89,7 @@ import { ModifyResourcesLauncherModal } from "../components/SessionModals/Modify
 import UpdateSessionLauncherEnvironmentModal from "../components/SessionModals/UpdateSessionLauncherModal";
 import SessionRemotePoolBadge from "../components/SessionRemotePoolBadge";
 import { SessionRowResourceRequests } from "../components/SessionsList";
+import { SessionSshKeyAlert } from "../components/SessionSshKey";
 import {
   SessionStatusV2Badge,
   SessionStatusV2Description,
@@ -450,6 +451,7 @@ export function SessionView({
               }
             />
           )}
+          {launcher != null && <SessionSshKeyAlert launcher={launcher} />}
           {isRestricted && (
             <Card>
               <CardBody className={cx("d-flex", "flex-row", "gap-2")}>
