@@ -47,6 +47,7 @@ import {
 import { LauncherActions } from "../components/launcherActions/LauncherActions";
 import { RemotePoolEnvVariablesBadge } from "../components/RemotePoolEnvVariables";
 import { LauncherEnvironmentIcon } from "../components/SessionForm/LauncherEnvironmentIcon";
+import { SessionSshKeyBadge } from "../components/SessionSshKey";
 import SessionImageBadge from "../components/SessionStatus/SessionImageBadge";
 import { getEnvironmentKindLabel } from "../launcherEnvironment.utils";
 import {
@@ -294,6 +295,9 @@ export default function SessionLauncherCard({
                         launcher={launcher}
                         resourcePool={resourcePool}
                       />
+                    )}
+                    {launcher != null && (
+                      <SessionSshKeyBadge launcher={launcher} />
                     )}
                   </Col>
                   <Col xs={12} xl="auto" className="d-flex">

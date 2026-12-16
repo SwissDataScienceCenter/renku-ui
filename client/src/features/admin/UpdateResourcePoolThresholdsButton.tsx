@@ -39,7 +39,10 @@ import {
   usePatchResourcePoolsByResourcePoolIdMutation,
   type ResourcePoolWithId,
 } from "../sessionsV2/api/computeResources.api";
-import { ResourcePoolDefaultThreshold } from "./AddResourcePoolButton";
+import {
+  ResourcePoolDefaultPauseWarning,
+  ResourcePoolDefaultThreshold,
+} from "./AddResourcePoolButton";
 import type { UpdateResourcePoolThresholdsForm } from "./adminComputeResources.types";
 
 interface UpdateResourcePoolThresholdsButtonProps {
@@ -58,7 +61,8 @@ export default function UpdateResourcePoolThresholdsButton({
   const localKey =
     resourcePool.id.toString() +
     resourcePool.hibernation_threshold +
-    resourcePool.idle_threshold;
+    resourcePool.idle_threshold +
+    resourcePool.hibernation_warning_period;
 
   return (
     <div key={localKey}>
@@ -103,6 +107,9 @@ function UpdateResourcePoolThresholdsModal({
       idleThresholdMinutes: resourcePool.idle_threshold
         ? resourcePool.idle_threshold / 60
         : undefined,
+      pauseWarningMinutes: resourcePool.hibernation_warning_period
+        ? resourcePool.hibernation_warning_period / 60
+        : undefined,
       hibernationThresholdMinutes: resourcePool.hibernation_threshold
         ? resourcePool.hibernation_threshold / 60
         : undefined,
@@ -119,6 +126,9 @@ function UpdateResourcePoolThresholdsModal({
         resourcePoolPatch: {
           idle_threshold: data.idleThresholdMinutes
             ? data.idleThresholdMinutes * 60
+            : undefined,
+          hibernation_warning_period: data.pauseWarningMinutes
+            ? data.pauseWarningMinutes * 60
             : undefined,
           hibernation_threshold: data.hibernationThresholdMinutes
             ? data.hibernationThresholdMinutes * 60
@@ -166,7 +176,7 @@ function UpdateResourcePoolThresholdsModal({
 
           <div className="mb-3">
             <Label className="form-label" for="updateResourcePoolIdleThreshold">
-              Maximum idle time before hibernating (minutes)
+              Maximum idle time before pausing (minutes)
             </Label>
             <Controller
               control={control}
@@ -195,6 +205,43 @@ function UpdateResourcePoolThresholdsModal({
               duration={cullingThresholds.registered.idle}
             />
             {resourcePool.idle_threshold && (
+              <Label className={cx("d-block", "form-text")}>
+                Use 0 to remove the current value and fallback to the default.
+              </Label>
+            )}
+          </div>
+          <div className="mb-3">
+            <Label
+              className="form-label"
+              for="updateResourcePoolPauseWarningMinutes"
+            >
+              How long in advance users are warned about pausing (minutes)
+            </Label>
+            <Controller
+              control={control}
+              name="pauseWarningMinutes"
+              render={({ field }) => (
+                <Input
+                  className={cx(
+                    "form-control",
+                    errors.pauseWarningMinutes && "is-invalid",
+                  )}
+                  id="updateResourcePoolPauseWarningMinutes"
+                  placeholder="pause warning"
+                  type="number"
+                  min="0"
+                  step="1"
+                  required={false}
+                  {...field}
+                />
+              )}
+              rules={{ min: 0 }}
+            />
+            <div className="invalid-feedback">
+              Please enter a number greater than 0 or leave blank.
+            </div>
+            <ResourcePoolDefaultPauseWarning />
+            {resourcePool.hibernation_warning_period && (
               <Label className={cx("d-block", "form-text")}>
                 Use 0 to remove the current value and fallback to the default.
               </Label>
