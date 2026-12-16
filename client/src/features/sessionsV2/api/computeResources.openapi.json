@@ -4423,19 +4423,19 @@
       },
       "IdleThreshold": {
         "type": "integer",
-        "description": "A threshold in seconds after which a session gets hibernated (0 means no threshold)",
+        "description": "A threshold in seconds after which a session gets hibernated when it is idle (0 means no threshold)",
         "minimum": 0,
         "maximum": 2147483647
       },
       "HibernationThreshold": {
         "type": "integer",
-        "description": "A threshold in seconds after which a session gets culled/deleted (0 means no threshold)",
+        "description": "A threshold in seconds after which a session gets culled/deleted when it is hibernated (0 means no threshold)",
         "minimum": 0,
         "maximum": 2147483647
       },
       "HibernationWarningPeriod": {
         "type": "integer",
-        "description": "A duration in seconds, lower than `HibernationThreshold`,\nwhich indicates when to let the user know about a session that\nis going to be hibernated. If `0` is specified, some default\nvalue will be chosen. If no `HibernationThreshold` is defined,\nthis value is ignored.\n",
+        "description": "A duration in seconds, lower than `IdleThreshold`,\nwhich indicates when to let the user know about a session that\nis going to be hibernated. If `0` is specified, no warning is given.\nA value larger than `0` requires an `IdleThreshold` to be defined.\n",
         "minimum": 0,
         "maximum": 2147483647
       },
