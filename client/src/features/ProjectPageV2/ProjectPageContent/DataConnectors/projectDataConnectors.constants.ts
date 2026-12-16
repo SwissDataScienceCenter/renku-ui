@@ -7,6 +7,6 @@ export const DC_SEARCH_TYPE = "type:DataConnector";
 export const DC_SEARCH_INHERITED_PREFIX = "inherited_member:@";
 
 export const DC_SEARCH_QUERY_DEBOUNCE_MS = 300;
-export const DC_SEARCH_MAX_RESULTS = 10;
+export const DC_SEARCH_MAX_RESULTS = 8;
 
 export const DC_SUCCESS_MESSAGE_TIMEOUT_MS = 5_000;
