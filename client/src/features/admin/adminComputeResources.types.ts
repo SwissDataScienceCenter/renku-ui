@@ -25,6 +25,7 @@ export interface ResourcePoolForm {
   quota: ResourcePoolFormQuota;
   hibernationThresholdMinutes?: number;
   idleThresholdMinutes?: number;
+  pauseWarningMinutes?: number;
   clusterId: string;
   remote: RemoteConfiguration;
 }
@@ -105,5 +106,6 @@ export interface ResourceClassFormNodeAffinity {
 
 export interface UpdateResourcePoolThresholdsForm {
   idleThresholdMinutes?: number;
+  pauseWarningMinutes?: number;
   hibernationThresholdMinutes?: number;
 }

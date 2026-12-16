@@ -79,6 +79,7 @@ import {
 import { getSessionFavicon } from "../session.utils";
 import { SessionV2 } from "../sessionsV2.types";
 import SessionLaunchLinkModal from "../SessionView/SessionLaunchLinkModal";
+import useResourcePoolByClassId from "../useResourcePoolByClassId.hook";
 import PauseWarningModal from "./PauseWarningModal";
 import SessionAlerts from "./SessionAlerts";
 import SessionIframe from "./SessionIframe";
@@ -90,10 +91,12 @@ import { StartSessionProgressBarV2 } from "./StartSessionProgressBar";
 import styles from "./ShowSession.module.scss";
 
 export default function ShowSessionPage() {
-  const [nextPauseWarning, setNextPauseWarning] = useState<Date | null>(null);
-  const [lastClosedWarningModal, setLastClosedWarningModal] =
-    useState<Date | null>(null);
-  const [showPauseWarningModal, setShowPauseWarningModal] = useState(false);
+  const [lastClosedWarningModal, setLastClosedWarningModal] = useState<
+    number | null
+  >(null);
+  const [pauseWarningShownFor, setPauseWarningShownFor] = useState<
+    number | null
+  >(null);
 
   const dispatch = useAppDispatch();
   const {
@@ -129,8 +132,8 @@ export default function ShowSessionPage() {
     usePatchSessionsBySessionIdMutation();
 
   const closePauseWarningModal = useCallback(() => {
-    setShowPauseWarningModal(false);
-    setLastClosedWarningModal(new Date());
+    setPauseWarningShownFor(null);
+    setLastClosedWarningModal(Date.now());
     patchSession({
       sessionId: sessionName,
       sessionPatchRequest: {
@@ -149,61 +152,47 @@ export default function ShowSessionPage() {
     }
   }, [postponePauseError]);
 
-  // Set next pause warning notification based on the current session data
+  // The pause warning period can be customized per resource pool
+  const { resourcePool, isLoading: isLoadingResourcePool } =
+    useResourcePoolByClassId(thisSession?.resource_class_id);
+  const pauseWarningSeconds =
+    resourcePool?.hibernation_warning_period ||
+    PAUSE_SESSION_WARNING_GRACE_PERIOD_SECONDS;
+
+  // Time at which the pause warning should be shown
+  const nextPauseWarning = useMemo(() => {
+    const willHibernateAt = thisSession?.status.will_hibernate_at;
+    if (isLoadingResourcePool || !willHibernateAt) {
+      return null;
+    }
+    return new Date(willHibernateAt).getTime() - pauseWarningSeconds * 1000;
+  }, [
+    isLoadingResourcePool,
+    pauseWarningSeconds,
+    thisSession?.status.will_hibernate_at,
+  ]);
+
+  // Show the modal only for the current warning
+  const showPauseWarningModal =
+    nextPauseWarning != null && pauseWarningShownFor === nextPauseWarning;
+
+  // Schedule the warning but wait for the debounce period after last modal closure
   useEffect(() => {
-    const willHibernateAt = thisSession?.status.will_hibernate_at
-      ? new Date(thisSession.status.will_hibernate_at)
-      : null;
-    if (!willHibernateAt) {
-      // TODO: fix react-hooks/set-state-in-effect
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setNextPauseWarning(null);
+    if (nextPauseWarning == null) {
       return;
     }
-    const notificationTime = new Date(
-      willHibernateAt.getTime() -
-        PAUSE_SESSION_WARNING_GRACE_PERIOD_SECONDS * 1000,
+    const showAt =
+      lastClosedWarningModal == null
+        ? nextPauseWarning
+        : Math.max(
+            nextPauseWarning,
+            lastClosedWarningModal +
+              PAUSE_SESSION_WARNING_DEBOUNCE_SECONDS * 1000,
+          );
+    const id = setTimeout(
+      () => setPauseWarningShownFor(nextPauseWarning),
+      Math.max(showAt - Date.now(), 0),
     );
-    // TODO: fix react-hooks/set-state-in-effect
-
-    setNextPauseWarning(notificationTime);
-  }, [thisSession?.status.will_hibernate_at]);
-
-  // Handle showing the pause warning
-  useEffect(() => {
-    if (!nextPauseWarning) {
-      // TODO: fix react-hooks/set-state-in-effect
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setShowPauseWarningModal(false);
-      return;
-    }
-
-    const nextNotificationDelay = nextPauseWarning.getTime() - Date.now();
-
-    const showWarningIfNeeded = () => {
-      // Show the modal only if enough time has passed since last close
-      if (!lastClosedWarningModal) {
-        // TODO: fix react-hooks/set-state-in-effect
-
-        setShowPauseWarningModal(true);
-        return;
-      }
-      const timeSinceLastClose = Date.now() - lastClosedWarningModal.getTime();
-      if (timeSinceLastClose >= PAUSE_SESSION_WARNING_DEBOUNCE_SECONDS * 1000) {
-        // TODO: fix react-hooks/set-state-in-effect
-
-        setShowPauseWarningModal(true);
-      }
-    };
-
-    // Either show it immediately or set a timeout
-    if (nextNotificationDelay <= 0) {
-      showWarningIfNeeded();
-      return;
-    }
-    const id = setTimeout(showWarningIfNeeded, nextNotificationDelay);
-
-    // Cleanup timeout on unmount or when nextPauseWarning changes
     return () => {
       clearTimeout(id);
     };
