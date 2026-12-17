@@ -63,6 +63,7 @@ import {
   type ResourcePoolWithId,
   type ResourcePoolWithIdFiltered,
 } from "../sessionsV2/api/computeResources.api";
+import { PAUSE_SESSION_WARNING_GRACE_PERIOD_SECONDS } from "../sessionsV2/session.constants";
 import AddMemberToResourcePoolButton from "./AddMemberToResourcePoolButton";
 import AddResourceClassButton from "./AddResourceClassButton";
 import AddResourcePoolButton from "./AddResourcePoolButton";
@@ -365,6 +366,7 @@ function ResourcePoolItem({ resourcePool }: ResourcePoolItemProps) {
 function ResourcePoolThresholds({ resourcePool }: ResourcePoolItemProps) {
   const {
     idle_threshold: idleThreshold,
+    hibernation_warning_period: hibernationWarningPeriod,
     hibernation_threshold: hibernationThreshold,
   } = resourcePool;
 
@@ -378,8 +380,8 @@ function ResourcePoolThresholds({ resourcePool }: ResourcePoolItemProps) {
         "align-items-center",
         "row",
         "row-cols-1",
-        "row-cols-sm-3",
-        "row-cols-lg-4",
+        "row-cols-sm-4",
+        "row-cols-lg-5",
         "text-end",
       )}
     >
@@ -394,6 +396,15 @@ function ResourcePoolThresholds({ resourcePool }: ResourcePoolItemProps) {
             : cullingThresholds.registered.idle
               ? toFullHumanDuration(cullingThresholds.registered.idle)
               : "unknown"}
+        </span>
+      </div>
+      <div className="col">
+        Warn in advance{" "}
+        <span className="text-nowrap">
+          {toFullHumanDuration(
+            hibernationWarningPeriod ||
+              PAUSE_SESSION_WARNING_GRACE_PERIOD_SECONDS,
+          )}
         </span>
       </div>
       <div className="col">

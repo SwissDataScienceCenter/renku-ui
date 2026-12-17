@@ -3,11 +3,13 @@ import { data, matchPath, Outlet, type MetaDescriptor } from "react-router";
 import ContainerWrap from "~/components/container/ContainerWrap";
 import AdminPageLayout from "~/features/admin/AdminPageLayout";
 import { ADMIN_TABS } from "~/features/admin/adminTabs.constants";
+import GroupNew from "~/features/groupsV2/new/GroupNew";
+import ProjectV2New from "~/features/projectsV2/new/ProjectV2New";
 import {
   useGetUserQueryState,
   usersApi,
 } from "~/features/usersV2/api/users.api";
-import LazyNotFound from "~/not-found/LazyNotFound";
+import NotFound from "~/not-found/NotFound";
 import { store, type RootState } from "~/store/store";
 import { storeContext } from "~/store/store.utils.server";
 import { makeMeta, makeMetaTitle } from "~/utils/meta/meta";
@@ -93,12 +95,18 @@ export default function AdminPage() {
   if (user == null || !user.isLoggedIn || !user.is_admin) {
     return (
       <ContainerWrap fullSize>
-        <LazyNotFound />
+        <ProjectV2New />
+        <GroupNew />
+
+        <NotFound />
       </ContainerWrap>
     );
   }
   return (
     <ContainerWrap>
+      <ProjectV2New />
+      <GroupNew />
+
       <AdminPageLayout>
         <Outlet />
       </AdminPageLayout>
