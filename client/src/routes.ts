@@ -114,6 +114,8 @@ export default [
   ]),
   // SSH keys page
   route(RELATIVE_ROUTES.v2.ssh_keys, "routes/sshKeys.tsx"),
+  // User secrets page
+  route(RELATIVE_ROUTES.v2.secrets, "routes/secrets.tsx"),
   // Legacy projects (may redirect)
   route(RELATIVE_ROUTES.projects.splat, "routes/legacy/projects.tsx"),
   // Legacy datasets
