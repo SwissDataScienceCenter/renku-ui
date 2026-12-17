@@ -3,7 +3,7 @@ import { type MetaDescriptor } from "react-router";
 import ContainerWrap from "~/components/container/ContainerWrap";
 import GroupNew from "~/features/groupsV2/new/GroupNew";
 import ProjectV2New from "~/features/projectsV2/new/ProjectV2New";
-import LazySshKeysPage from "~/features/sshKeys/LazySshKeysPage";
+import SshKeysPageContent from "~/features/sshKeys/SshKeysPage";
 import { makeMeta, makeMetaTitle } from "~/utils/meta/meta";
 
 const title = makeMetaTitle(["SSH Keys", "Renku"]);
@@ -19,7 +19,7 @@ export default function SshKeysPage() {
       <ProjectV2New />
       <GroupNew />
 
-      <LazySshKeysPage />
+      <SshKeysPageContent />
     </ContainerWrap>
   );
 }
