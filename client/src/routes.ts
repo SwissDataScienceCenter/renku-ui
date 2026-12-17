@@ -104,6 +104,14 @@ export default [
     ),
     route(RELATIVE_ROUTES.v2.admin.maintenance, "routes/admin/maintenance.tsx"),
   ]),
+  // Integrations pages
+  ...prefix(RELATIVE_ROUTES.v2.integrations.root, [
+    index("routes/integrations/index.tsx"),
+    route(
+      RELATIVE_ROUTES.v2.integrations.complete,
+      "routes/integrations/complete.tsx",
+    ),
+  ]),
   // SSH keys page
   route(RELATIVE_ROUTES.v2.ssh_keys, "routes/sshKeys.tsx"),
   // Legacy projects (may redirect)
