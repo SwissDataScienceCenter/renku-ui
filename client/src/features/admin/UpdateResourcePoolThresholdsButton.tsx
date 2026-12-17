@@ -202,46 +202,6 @@ function UpdateResourcePoolThresholdsModal({
           <div className="mb-3">
             <Label
               className="form-label"
-              for="updateResourcePoolHibernationThreshold"
-            >
-              Paused time before stopping (minutes, 0 means never)
-            </Label>
-            <Controller
-              control={control}
-              name="hibernationThresholdMinutes"
-              render={({ field, fieldState: { error } }) => (
-                <>
-                  <Input
-                    className={cx(
-                      "form-control",
-                      (error || isThresholdEmpty(field.value)) && "is-invalid",
-                    )}
-                    id="updateResourcePoolHibernationThreshold"
-                    min="0"
-                    placeholder="hibernation threshold"
-                    step="1"
-                    type="number"
-                    {...field}
-                    value={field.value ?? ""}
-                  />
-                  <div
-                    className="invalid-feedback"
-                    data-cy="updateResourcePoolHibernationThreshold-feedback"
-                  >
-                    {error
-                      ? error.message ||
-                        "Please enter a positive number or leave blank."
-                      : "If you leave this empty, the session will never automatically hibernate."}
-                  </div>
-                </>
-              )}
-              rules={{ min: 0 }}
-            />
-          </div>
-
-          <div className="mb-3">
-            <Label
-              className="form-label"
               for="updateResourcePoolPauseWarningMinutes"
             >
               How long in advance users are warned about pausing (minutes, 0
@@ -277,6 +237,46 @@ function UpdateResourcePoolThresholdsModal({
                 </>
               )}
               rules={{ min: 0, validate: validatePauseWarningMinutes }}
+            />
+          </div>
+
+          <div>
+            <Label
+              className="form-label"
+              for="updateResourcePoolHibernationThreshold"
+            >
+              Paused time before stopping (minutes, 0 means never)
+            </Label>
+            <Controller
+              control={control}
+              name="hibernationThresholdMinutes"
+              render={({ field, fieldState: { error } }) => (
+                <>
+                  <Input
+                    className={cx(
+                      "form-control",
+                      (error || isThresholdEmpty(field.value)) && "is-invalid",
+                    )}
+                    id="updateResourcePoolHibernationThreshold"
+                    min="0"
+                    placeholder="hibernation threshold"
+                    step="1"
+                    type="number"
+                    {...field}
+                    value={field.value ?? ""}
+                  />
+                  <div
+                    className="invalid-feedback"
+                    data-cy="updateResourcePoolHibernationThreshold-feedback"
+                  >
+                    {error
+                      ? error.message ||
+                        "Please enter a positive number or leave blank."
+                      : "If you leave this empty, the session will never automatically hibernate."}
+                  </div>
+                </>
+              )}
+              rules={{ min: 0 }}
             />
           </div>
         </Form>
