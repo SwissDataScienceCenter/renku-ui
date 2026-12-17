@@ -375,6 +375,21 @@ describe("session launch wizard - steps and progress", () => {
     cy.getDataCy("session-ssh-key-required-warning").should("be.visible");
   });
 
+  it("asks anonymous users to log in for SSH sessions", () => {
+    fixtures.userNone().sessionLaunchers({
+      fixture: "projectV2/session-launchers-ssh.json",
+    });
+
+    visitStartPage();
+    cy.getDataCy("session-ssh-anonymous-warning")
+      .should("be.visible")
+      .and("contain.text", "Anonymous users will not be able to connect")
+      .find("a")
+      .should("contain.text", "Log in");
+    cy.getDataCy("session-ssh-key-required-warning").should("not.exist");
+    stepAriaLabel("sshKey").should("match", /pending/);
+  });
+
   it("asks for the environment image when it is not accessible and launches anyway", () => {
     cy.fixture("projectV2/session-launchers.json").then((launchers) => {
       const [launcher] = launchers;

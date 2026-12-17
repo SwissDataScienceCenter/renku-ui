@@ -111,14 +111,15 @@ export default function SessionSecretsStep({
         <>
           <WarnAlert dismissible={false} timeout={0}>
             <p className="mb-0">
-              This session is expecting some secrets.{" "}
+              This session requires secrets that can be saved in a Renku
+              account. Anonymous users cannot save secrets.{" "}
               <a
                 className={cx("btn", "btn-primary", "btn-sm")}
                 href={loginUrl.href}
               >
                 Log in
               </a>{" "}
-              to provide a value for these secrets.
+              to provide the required values.
             </p>
           </WarnAlert>
 
