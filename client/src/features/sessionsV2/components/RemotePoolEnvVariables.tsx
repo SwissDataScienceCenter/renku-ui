@@ -122,7 +122,7 @@ export function RemotePoolEnvVariablesBadge({
 }: RemotePoolEnvVariablesBadgeProps) {
   const ref = useRef<HTMLDivElement>(null);
   const missing = getMissingRequiredEnvVariables(launcher, resourcePool);
-  const { needsConnection, providerId, providerName } =
+  const { needsConnection, providerId } =
     useRemotePoolIntegration(resourcePool);
   const integrationLink = useIntegrationLink(providerId);
   const hasMissingEnvVariables = missing.length > 0;
@@ -167,8 +167,7 @@ export function RemotePoolEnvVariablesBadge({
             >
               Sessions on the{" "}
               <span className="fw-bold">{resourcePool.name}</span> resource pool
-              run with your <span className="fw-bold">{providerName}</span>{" "}
-              account. Connect it from the{" "}
+              require a provider account. Connect it from the{" "}
               <Link to={integrationLink}>Integrations</Link> page.
             </p>
           )}
