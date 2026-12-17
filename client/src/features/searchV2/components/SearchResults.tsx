@@ -129,7 +129,9 @@ function SearchResultListItem({ item }: SearchResultListItemProps) {
             <SearchResultListItemIcon item={item} />
           </h5>
         </Col>
-        <Col className={cx("d-flex", "flex-column", "gap-2", "min-w-0")}>
+        <Col
+          className={cx("d-flex", "flex-column", "gap-2", "min-w-0", "min-w-1")}
+        >
           <SearchResultTitle item={item} />
           <SearchResultItemMembers item={item} />
           {!isNamespaceType && item.description && (
