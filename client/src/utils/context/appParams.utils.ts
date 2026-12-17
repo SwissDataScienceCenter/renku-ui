@@ -29,7 +29,6 @@ import type {
   AppParamsBooleans,
   AppParamsNumbers,
   AppParamsStrings,
-  CullingThresholdsParams,
   PreviewThresholdParams,
   PrivacyBannerLayoutParams,
   SessionClassEmailUsParams,
@@ -106,7 +105,6 @@ export function validatedAppParams(params: unknown): AppParams {
   const TEMPLATES = validateTemplates(params_);
   const UPLOAD_THRESHOLD = validateUploadThreshold(params_);
   const SESSION_CLASS_EMAIL_US = validateSessionClassEmailUs(params_);
-  const CULLING_THRESHOLDS = validateCullingThresholds(params_);
   const APP_LOBBY = validateAppLobby(params_);
 
   return {
@@ -116,7 +114,6 @@ export function validatedAppParams(params: unknown): AppParams {
     BASE_URL,
     BUILD_PRIVATE_REPO_BUILDS_ENABLED,
     CONTACT_EMAIL,
-    CULLING_THRESHOLDS,
     ENVIDAT_EXPORTS_ENABLED,
     GATEWAY_URL,
     HOMEPAGE,
@@ -314,32 +311,6 @@ function validateUploadThreshold(params: RawAppParams): UploadThresholdParams {
       ? rawParams.soft
       : DEFAULT_APP_PARAMS["PREVIEW_THRESHOLD"].soft;
   return { soft };
-}
-
-function validateCullingThresholds(
-  params: RawAppParams,
-): CullingThresholdsParams {
-  const value = params["CULLING_THRESHOLDS"];
-  if (typeof value !== "object" || value == null) {
-    return DEFAULT_APP_PARAMS["CULLING_THRESHOLDS"];
-  }
-
-  const rawParams = value as {
-    registered?: { idle: unknown; hibernation: unknown };
-    anonymous?: { idle: unknown; hibernation: unknown };
-  };
-
-  const validateGroup = (
-    group: { idle: unknown; hibernation: unknown } | undefined,
-  ) => ({
-    idle: typeof group?.idle === "number" ? group.idle : 0,
-    hibernation: typeof group?.hibernation === "number" ? group.hibernation : 0,
-  });
-
-  return {
-    registered: validateGroup(rawParams.registered),
-    anonymous: validateGroup(rawParams.anonymous),
-  };
 }
 
 function validateSessionClassEmailUs(
