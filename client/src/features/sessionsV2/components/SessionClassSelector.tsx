@@ -22,7 +22,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import cx from "classnames";
-import { useContext, useEffect, useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { ChevronDown } from "react-bootstrap-icons";
 import Select, {
   ClassNamesConfig,
@@ -40,8 +40,6 @@ import {
   type ResourceClassWithIdFiltered,
   type ResourcePoolWithIdFiltered,
 } from "~/features/sessionsV2/api/computeResources.api";
-import AppContext from "~/utils/context/appContext";
-import { DEFAULT_APP_PARAMS } from "~/utils/context/appParams.constants";
 import { toHumanDuration } from "~/utils/helpers/DurationUtils";
 import { usageAvailableString } from "../session.utils";
 
@@ -49,54 +47,47 @@ import styles from "./SessionClassSelector.module.scss";
 
 interface SessionClassThresholdsProps {
   currentSessionClass?: ResourceClassWithIdFiltered;
-  defaultHibernation?: number;
-  defaultIdle?: number;
   resourcePools: ResourcePoolWithIdFiltered[];
 }
 
 function SessionClassThresholds({
   currentSessionClass,
-  defaultHibernation,
-  defaultIdle,
   resourcePools,
 }: SessionClassThresholdsProps) {
-  const classesThresholds = useMemo(() => {
-    return resourcePools.flatMap((pool) =>
-      pool.classes.map((c) => ({
-        pollId: pool.id,
-        classId: c.id,
-        idleThreshold: pool.idle_threshold ?? defaultIdle ?? 0,
-        hibernationThreshold:
-          pool.hibernation_threshold ?? defaultHibernation ?? 0,
-      })),
-    );
-  }, [defaultHibernation, defaultIdle, resourcePools]);
-
-  const currentClassThresholds = useMemo(
-    () => classesThresholds.find((c) => c.classId === currentSessionClass?.id),
-    [classesThresholds, currentSessionClass],
+  const currentPool = useMemo(
+    () =>
+      currentSessionClass == null
+        ? undefined
+        : resourcePools.find(({ classes }) =>
+            classes.some(({ id }) => id === currentSessionClass.id),
+          ),
+    [currentSessionClass, resourcePools],
   );
 
-  if (
-    !currentSessionClass ||
-    !defaultHibernation ||
-    !defaultIdle ||
-    !resourcePools.length
-  ) {
+  const idleThreshold = currentPool?.idle_threshold;
+  const hibernationThreshold = currentPool?.hibernation_threshold;
+  if (!idleThreshold && !hibernationThreshold) {
     return null;
   }
 
   return (
     <div className="form-text">
-      This session will automatically pause after{" "}
-      {toHumanDuration({
-        duration: currentClassThresholds?.idleThreshold as number,
-      })}{" "}
-      of inactivity. If not resumed within{" "}
-      {toHumanDuration({
-        duration: currentClassThresholds?.hibernationThreshold as number,
-      })}
-      , the session will be deleted.
+      {idleThreshold ? (
+        <>
+          This session will automatically pause after{" "}
+          {toHumanDuration({ duration: idleThreshold })} of inactivity.
+        </>
+      ) : (
+        <>This session will not pause automatically.</>
+      )}
+      {hibernationThreshold && (
+        <>
+          {" "}
+          If paused and not resumed within{" "}
+          {toHumanDuration({ duration: hibernationThreshold })}, the session
+          will be deleted.
+        </>
+      )}
     </div>
   );
 }
@@ -119,16 +110,12 @@ interface OptionGroup extends GroupBase<ResourceClassWithIdFiltered> {
 
 const makeGroupedOptions = (
   resourcePools: ResourcePoolWithIdFiltered[],
-  defaultIdleThreshold?: number,
 ): OptionGroup[] =>
   resourcePools.map((pool) => ({
     label: pool.name,
-    maxIdle:
-      !pool.idle_threshold && !defaultIdleThreshold
-        ? ""
-        : toHumanDuration({
-            duration: pool.idle_threshold ?? (defaultIdleThreshold as number),
-          }),
+    maxIdle: pool.idle_threshold
+      ? toHumanDuration({ duration: pool.idle_threshold })
+      : "",
     pool,
     options: pool.classes,
   }));
@@ -141,12 +128,9 @@ const SessionClassSelector = ({
   onChange,
   resourcePools,
 }: SessionClassSelectorProps) => {
-  const { params } = useContext(AppContext);
-  const cullingThresholds =
-    params?.CULLING_THRESHOLDS ?? DEFAULT_APP_PARAMS["CULLING_THRESHOLDS"];
   const options = useMemo(
-    () => makeGroupedOptions(resourcePools, cullingThresholds.registered.idle),
-    [resourcePools, cullingThresholds],
+    () => makeGroupedOptions(resourcePools),
+    [resourcePools],
   );
 
   // We need to set the default value by hand here
@@ -178,8 +162,6 @@ const SessionClassSelector = ({
         value={currentSessionClass}
       />
       <SessionClassThresholds
-        defaultHibernation={cullingThresholds.registered.hibernation}
-        defaultIdle={cullingThresholds.registered.idle}
         currentSessionClass={currentSessionClass}
         resourcePools={resourcePools}
       />

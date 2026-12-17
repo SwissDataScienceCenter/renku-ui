@@ -19,7 +19,6 @@
 import { Button, Modal, ModalBody, ModalHeader } from "reactstrap";
 
 import { toHumanDuration } from "~/utils/helpers/DurationUtils";
-import { PAUSE_SESSION_WARNING_GRACE_PERIOD_SECONDS } from "../session.constants";
 
 interface PauseWarningModalProps {
   close: () => void;
@@ -35,10 +34,9 @@ export default function PauseWarningModal({
     ? (new Date(targetPauseDate).getTime() - new Date().getTime()) / 1_000
     : null;
   const stringyDuration =
+    // ? The modal is only shown when the pause date is known
     deltaPause == null
-      ? toHumanDuration({
-          duration: PAUSE_SESSION_WARNING_GRACE_PERIOD_SECONDS,
-        })
+      ? "a few minutes"
       : deltaPause > 0
         ? toHumanDuration({ duration: deltaPause })
         : "a few seconds";

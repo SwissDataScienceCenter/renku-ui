@@ -17,7 +17,7 @@
  */
 
 import cx from "classnames";
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { CheckLg, XLg } from "react-bootstrap-icons";
 import { Controller, useForm } from "react-hook-form";
 import {
@@ -33,17 +33,16 @@ import {
 
 import RtkOrDataServicesError from "~/components/errors/RtkOrDataServicesError";
 import { Loader } from "~/components/Loader";
-import AppContext from "~/utils/context/appContext";
-import { DEFAULT_APP_PARAMS } from "~/utils/context/appParams.constants";
 import {
   usePatchResourcePoolsByResourcePoolIdMutation,
   type ResourcePoolWithId,
 } from "../sessionsV2/api/computeResources.api";
-import {
-  ResourcePoolDefaultPauseWarning,
-  ResourcePoolDefaultThreshold,
-} from "./AddResourcePoolButton";
 import type { UpdateResourcePoolThresholdsForm } from "./adminComputeResources.types";
+import {
+  isThresholdEmpty,
+  thresholdMinutesToSeconds,
+  validatePauseWarningMinutes,
+} from "./adminComputeResources.utils";
 
 interface UpdateResourcePoolThresholdsButtonProps {
   resourcePool: ResourcePoolWithId;
@@ -91,30 +90,21 @@ function UpdateResourcePoolThresholdsModal({
 }: UpdateResourcePoolThresholdsModalProps) {
   const { id, name } = resourcePool;
 
-  // Fetch default values
-  const { params } = useContext(AppContext);
-  const cullingThresholds =
-    params?.CULLING_THRESHOLDS ?? DEFAULT_APP_PARAMS["CULLING_THRESHOLDS"];
-
   // Form state
-  const {
-    control,
-    formState: { errors },
-    handleSubmit,
-    reset,
-  } = useForm<UpdateResourcePoolThresholdsForm>({
-    defaultValues: {
-      idleThresholdMinutes: resourcePool.idle_threshold
-        ? resourcePool.idle_threshold / 60
-        : undefined,
-      pauseWarningMinutes: resourcePool.hibernation_warning_period
-        ? resourcePool.hibernation_warning_period / 60
-        : undefined,
-      hibernationThresholdMinutes: resourcePool.hibernation_threshold
-        ? resourcePool.hibernation_threshold / 60
-        : undefined,
-    },
-  });
+  const { control, handleSubmit, reset } =
+    useForm<UpdateResourcePoolThresholdsForm>({
+      defaultValues: {
+        idleThresholdMinutes: resourcePool.idle_threshold
+          ? resourcePool.idle_threshold / 60
+          : undefined,
+        pauseWarningMinutes: resourcePool.hibernation_warning_period
+          ? resourcePool.hibernation_warning_period / 60
+          : undefined,
+        hibernationThresholdMinutes: resourcePool.hibernation_threshold
+          ? resourcePool.hibernation_threshold / 60
+          : undefined,
+      },
+    });
 
   // Handle invoking API to update resource pools
   const [updateResourcePool, result] =
@@ -123,16 +113,14 @@ function UpdateResourcePoolThresholdsModal({
     (data: UpdateResourcePoolThresholdsForm) => {
       updateResourcePool({
         resourcePoolId: id,
+        // ? Sending 0 removes the current value
         resourcePoolPatch: {
-          idle_threshold: data.idleThresholdMinutes
-            ? data.idleThresholdMinutes * 60
-            : undefined,
-          hibernation_warning_period: data.pauseWarningMinutes
-            ? data.pauseWarningMinutes * 60
-            : undefined,
-          hibernation_threshold: data.hibernationThresholdMinutes
-            ? data.hibernationThresholdMinutes * 60
-            : undefined,
+          idle_threshold:
+            thresholdMinutesToSeconds(data.idleThresholdMinutes) ?? 0,
+          hibernation_warning_period:
+            thresholdMinutesToSeconds(data.pauseWarningMinutes) ?? 0,
+          hibernation_threshold:
+            thresholdMinutesToSeconds(data.hibernationThresholdMinutes) ?? 0,
         },
       });
     },
@@ -176,113 +164,120 @@ function UpdateResourcePoolThresholdsModal({
 
           <div className="mb-3">
             <Label className="form-label" for="updateResourcePoolIdleThreshold">
-              Maximum idle time before pausing (minutes)
+              Idle time before pausing (minutes, 0 means never)
             </Label>
             <Controller
               control={control}
               name="idleThresholdMinutes"
-              render={({ field }) => (
-                <Input
-                  className={cx(
-                    "form-control",
-                    errors.idleThresholdMinutes && "is-invalid",
-                  )}
-                  id="updateResourcePoolIdleThreshold"
-                  placeholder="idle threshold"
-                  type="number"
-                  min="0"
-                  step="1"
-                  required={false}
-                  {...field}
-                />
+              render={({ field, fieldState: { error } }) => (
+                <>
+                  <Input
+                    className={cx(
+                      "form-control",
+                      (error || isThresholdEmpty(field.value)) && "is-invalid",
+                    )}
+                    id="updateResourcePoolIdleThreshold"
+                    min="0"
+                    placeholder="idle threshold"
+                    step="1"
+                    type="number"
+                    {...field}
+                    value={field.value ?? ""}
+                  />
+                  <div
+                    className="invalid-feedback"
+                    data-cy="updateResourcePoolIdleThreshold-feedback"
+                  >
+                    {error
+                      ? error.message ||
+                        "Please enter a positive number or leave blank."
+                      : "If you leave this empty, the session will never automatically pause."}
+                  </div>
+                </>
               )}
               rules={{ min: 0 }}
             />
-            <div className="invalid-feedback">
-              Please enter a number greater than 0 or leave blank.
-            </div>
-            <ResourcePoolDefaultThreshold
-              duration={cullingThresholds.registered.idle}
-            />
-            {resourcePool.idle_threshold && (
-              <Label className={cx("d-block", "form-text")}>
-                Use 0 to remove the current value and fallback to the default.
-              </Label>
-            )}
           </div>
+
           <div className="mb-3">
             <Label
               className="form-label"
               for="updateResourcePoolPauseWarningMinutes"
             >
-              How long in advance users are warned about pausing (minutes)
+              How long in advance users are warned about pausing (minutes, 0
+              means never)
             </Label>
             <Controller
               control={control}
               name="pauseWarningMinutes"
-              render={({ field }) => (
-                <Input
-                  className={cx(
-                    "form-control",
-                    errors.pauseWarningMinutes && "is-invalid",
-                  )}
-                  id="updateResourcePoolPauseWarningMinutes"
-                  placeholder="pause warning"
-                  type="number"
-                  min="0"
-                  step="1"
-                  required={false}
-                  {...field}
-                />
+              render={({ field, fieldState: { error } }) => (
+                <>
+                  <Input
+                    className={cx(
+                      "form-control",
+                      (error || isThresholdEmpty(field.value)) && "is-invalid",
+                    )}
+                    id="updateResourcePoolPauseWarningMinutes"
+                    min="0"
+                    placeholder="pause warning"
+                    step="1"
+                    type="number"
+                    {...field}
+                    value={field.value ?? ""}
+                  />
+                  <div
+                    className="invalid-feedback"
+                    data-cy="updateResourcePoolPauseWarningMinutes-feedback"
+                  >
+                    {error
+                      ? error.message ||
+                        "Please enter a positive number or leave blank."
+                      : "If you leave this empty, users will never receive warnings before pausing."}
+                  </div>
+                </>
               )}
-              rules={{ min: 0 }}
+              rules={{ min: 0, validate: validatePauseWarningMinutes }}
             />
-            <div className="invalid-feedback">
-              Please enter a number greater than 0 or leave blank.
-            </div>
-            <ResourcePoolDefaultPauseWarning />
-            {resourcePool.hibernation_warning_period && (
-              <Label className={cx("d-block", "form-text")}>
-                Use 0 to remove the current value and fallback to the default.
-              </Label>
-            )}
           </div>
-          <div className="mb-3">
+
+          <div>
             <Label
               className="form-label"
               for="updateResourcePoolHibernationThreshold"
             >
-              Maximum hibernation time before deleting (minutes)
+              Paused time before stopping (minutes, 0 means never)
             </Label>
             <Controller
               control={control}
               name="hibernationThresholdMinutes"
-              render={({ field }) => (
-                <Input
-                  className={cx(
-                    "form-control",
-                    errors.hibernationThresholdMinutes && "is-invalid",
-                  )}
-                  id="updateResourcePoolHibernationThreshold"
-                  placeholder="hibernation threshold"
-                  type="number"
-                  min="0"
-                  step="1"
-                  required={false}
-                  {...field}
-                />
+              render={({ field, fieldState: { error } }) => (
+                <>
+                  <Input
+                    className={cx(
+                      "form-control",
+                      (error || isThresholdEmpty(field.value)) && "is-invalid",
+                    )}
+                    id="updateResourcePoolHibernationThreshold"
+                    min="0"
+                    placeholder="hibernation threshold"
+                    step="1"
+                    type="number"
+                    {...field}
+                    value={field.value ?? ""}
+                  />
+                  <div
+                    className="invalid-feedback"
+                    data-cy="updateResourcePoolHibernationThreshold-feedback"
+                  >
+                    {error
+                      ? error.message ||
+                        "Please enter a positive number or leave blank."
+                      : "If you leave this empty, the session will never automatically hibernate."}
+                  </div>
+                </>
               )}
               rules={{ min: 0 }}
             />
-            <div className="invalid-feedback">Please provide a threshold</div>
-            <ResourcePoolDefaultThreshold
-              duration={cullingThresholds.registered.hibernation}
-            />
-            {resourcePool.hibernation_threshold && (
-              <Label className={cx("d-block", "form-text")}>
-                Use 0 to remove the current value and fallback to the default.
-              </Label>
-            )}
           </div>
         </Form>
       </ModalBody>

@@ -26,7 +26,6 @@ export interface AppParams {
   BASE_URL: string;
   BUILD_PRIVATE_REPO_BUILDS_ENABLED: boolean;
   CONTACT_EMAIL: string;
-  CULLING_THRESHOLDS: CullingThresholdsParams;
   ENVIDAT_EXPORTS_ENABLED: boolean;
   GATEWAY_URL: string;
   HOMEPAGE: HomepageParams;
@@ -76,17 +75,6 @@ export type AppParamsNumbers = {
 export interface PreviewThresholdParams {
   hard: number;
   soft: number;
-}
-
-export interface CullingThresholdsParams {
-  registered: {
-    idle: number;
-    hibernation: number;
-  };
-  anonymous: {
-    idle: number;
-    hibernation: number;
-  };
 }
 
 export interface PrivacyBannerLayoutParams {

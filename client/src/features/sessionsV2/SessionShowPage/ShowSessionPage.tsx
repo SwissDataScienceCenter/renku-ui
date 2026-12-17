@@ -72,10 +72,7 @@ import {
 } from "../api/sessionsV2.api";
 import { SessionRowResourceRequests } from "../components/SessionsList";
 import PauseOrDeleteSessionModal from "../PauseOrDeleteSessionModal";
-import {
-  PAUSE_SESSION_WARNING_DEBOUNCE_SECONDS,
-  PAUSE_SESSION_WARNING_GRACE_PERIOD_SECONDS,
-} from "../session.constants";
+import { PAUSE_SESSION_WARNING_DEBOUNCE_SECONDS } from "../session.constants";
 import { getSessionFavicon } from "../session.utils";
 import { SessionV2 } from "../sessionsV2.types";
 import SessionLaunchLinkModal from "../SessionView/SessionLaunchLinkModal";
@@ -152,17 +149,15 @@ export default function ShowSessionPage() {
     }
   }, [postponePauseError]);
 
-  // The pause warning period can be customized per resource pool
+  // The pause warning period is set per resource pool
   const { resourcePool, isLoading: isLoadingResourcePool } =
     useResourcePoolByClassId(thisSession?.resource_class_id);
-  const pauseWarningSeconds =
-    resourcePool?.hibernation_warning_period ||
-    PAUSE_SESSION_WARNING_GRACE_PERIOD_SECONDS;
+  const pauseWarningSeconds = resourcePool?.hibernation_warning_period;
 
   // Time at which the pause warning should be shown
   const nextPauseWarning = useMemo(() => {
     const willHibernateAt = thisSession?.status.will_hibernate_at;
-    if (isLoadingResourcePool || !willHibernateAt) {
+    if (isLoadingResourcePool || !willHibernateAt || !pauseWarningSeconds) {
       return null;
     }
     return new Date(willHibernateAt).getTime() - pauseWarningSeconds * 1000;

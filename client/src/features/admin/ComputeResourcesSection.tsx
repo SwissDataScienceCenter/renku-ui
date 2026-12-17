@@ -17,7 +17,7 @@
  */
 
 import cx from "classnames";
-import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   CheckLg,
   Cpu,
@@ -46,8 +46,6 @@ import ExternalLink from "~/components/ExternalLink";
 import ChevronFlippedIcon from "~/components/icons/ChevronFlippedIcon";
 import { Loader } from "~/components/Loader";
 import { NEW_DOCS_ADMIN_OPERATIONS_RPS } from "~/utils/constants/NewDocs";
-import AppContext from "~/utils/context/appContext";
-import { DEFAULT_APP_PARAMS } from "~/utils/context/appParams.constants";
 import { toFullHumanDuration } from "~/utils/helpers/DurationUtils";
 import { useGetResourcePoolsByResourcePoolIdLimitsQuery } from "../resourceUsage/api/resourceUsage.api";
 import UpdateResourceClassCostButton from "../resourceUsage/UpdateResourceClassCostButton";
@@ -63,7 +61,6 @@ import {
   type ResourcePoolWithId,
   type ResourcePoolWithIdFiltered,
 } from "../sessionsV2/api/computeResources.api";
-import { PAUSE_SESSION_WARNING_GRACE_PERIOD_SECONDS } from "../sessionsV2/session.constants";
 import AddMemberToResourcePoolButton from "./AddMemberToResourcePoolButton";
 import AddResourceClassButton from "./AddResourceClassButton";
 import AddResourcePoolButton from "./AddResourcePoolButton";
@@ -370,10 +367,6 @@ function ResourcePoolThresholds({ resourcePool }: ResourcePoolItemProps) {
     hibernation_threshold: hibernationThreshold,
   } = resourcePool;
 
-  const { params } = useContext(AppContext);
-  const cullingThresholds =
-    params?.CULLING_THRESHOLDS ?? DEFAULT_APP_PARAMS["CULLING_THRESHOLDS"];
-
   return (
     <div
       className={cx(
@@ -391,20 +384,15 @@ function ResourcePoolThresholds({ resourcePool }: ResourcePoolItemProps) {
       <div className="col">
         Hibernate after{" "}
         <span className="text-nowrap">
-          {idleThreshold
-            ? toFullHumanDuration(idleThreshold)
-            : cullingThresholds.registered.idle
-              ? toFullHumanDuration(cullingThresholds.registered.idle)
-              : "unknown"}
+          {idleThreshold ? toFullHumanDuration(idleThreshold) : "not set"}
         </span>
       </div>
       <div className="col">
         Warn in advance{" "}
         <span className="text-nowrap">
-          {toFullHumanDuration(
-            hibernationWarningPeriod ||
-              PAUSE_SESSION_WARNING_GRACE_PERIOD_SECONDS,
-          )}
+          {hibernationWarningPeriod
+            ? toFullHumanDuration(hibernationWarningPeriod)
+            : "not set"}
         </span>
       </div>
       <div className="col">
@@ -412,9 +400,7 @@ function ResourcePoolThresholds({ resourcePool }: ResourcePoolItemProps) {
         <span className="text-nowrap">
           {hibernationThreshold
             ? toFullHumanDuration(hibernationThreshold)
-            : cullingThresholds.registered.hibernation
-              ? toFullHumanDuration(cullingThresholds.registered.hibernation)
-              : "unknown"}
+            : "not set"}
         </span>
       </div>
       <div className={cx("col", "ms-auto")}>

@@ -111,9 +111,41 @@ describe("admin page", () => {
 
     // Check the "Add resource pool" button
     cy.get("button").contains("Add resource pool").should("be.visible").click();
-    cy.get(".modal")
-      .contains(".modal-title", "Add resource pool")
-      .should("be.visible");
+    cy.get(".modal").within(() => {
+      cy.contains(".modal-title", "Add resource pool").should("be.visible");
+
+      // The thresholds are pre-filled with suggested values
+      cy.get("#addResourcePoolIdleThreshold").should("have.value", "1440");
+      cy.get("#addResourcePoolPauseWarningMinutes").should("have.value", "10");
+      cy.get("#addResourcePoolHibernationThreshold").should(
+        "have.value",
+        "4320",
+      );
+      cy.get("#addResourcePoolIdleThreshold").should(
+        "not.have.class",
+        "is-invalid",
+      );
+      cy.getDataCy("addResourcePoolIdleThreshold-feedback").should(
+        "not.be.visible",
+      );
+
+      // Empty values are highlighted
+      cy.get("#addResourcePoolIdleThreshold").clear();
+      cy.get("#addResourcePoolIdleThreshold").should(
+        "have.class",
+        "is-invalid",
+      );
+      cy.getDataCy("addResourcePoolIdleThreshold-feedback").should(
+        "be.visible",
+      );
+
+      // 0 is a value and is not highlighted
+      cy.get("#addResourcePoolIdleThreshold").type("0");
+      cy.get("#addResourcePoolIdleThreshold").should(
+        "not.have.class",
+        "is-invalid",
+      );
+    });
     cy.get(".modal").contains("button", "Close").should("be.visible").click();
 
     // check public resource pool
@@ -123,11 +155,15 @@ describe("admin page", () => {
       .click();
     cy.get(".card")
       .contains(".card", "Public pool")
-      .contains("Hibernate after 1d")
+      .contains("Hibernate after not set")
       .should("be.visible");
     cy.get(".card")
       .contains(".card", "Public pool")
-      .contains("Delete after 3d")
+      .contains("Warn in advance not set")
+      .should("be.visible");
+    cy.get(".card")
+      .contains(".card", "Public pool")
+      .contains("Delete after not set")
       .should("be.visible");
 
     // Check one of the private pools
@@ -230,12 +266,20 @@ describe("admin page", () => {
     cy.get(".modal").within(() => {
       cy.contains(".modal-title", "Add resource pool").should("be.visible");
       cy.get("#addResourcePoolName").should("be.visible").type("Local pool");
+      // An empty threshold is highlighted but does not block submitting
+      cy.get("#addResourcePoolHibernationThreshold").clear();
     });
     cy.get(".modal")
       .contains("button", "Add resource pool")
       .should("be.visible")
       .click();
-    cy.wait("@postResourcePool");
+    cy.wait("@postResourcePool")
+      .its("request.body")
+      .should((body) => {
+        expect(body.idle_threshold).to.equal(24 * 60 * 60);
+        expect(body.hibernation_warning_period).to.equal(10 * 60);
+        expect(body.hibernation_threshold).to.be.undefined;
+      });
   });
 
   it("should show support remote resources", () => {
