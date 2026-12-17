@@ -17,7 +17,7 @@
  */
 
 import cx from "classnames";
-import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { PlusLg, XLg } from "react-bootstrap-icons";
 import { Controller, useForm } from "react-hook-form";
 import {
@@ -33,17 +33,23 @@ import {
 
 import RtkOrDataServicesError from "~/components/errors/RtkOrDataServicesError";
 import { Loader } from "~/components/Loader";
-import AppContext from "~/utils/context/appContext";
-import { DEFAULT_APP_PARAMS } from "~/utils/context/appParams.constants";
-import { toFullHumanDuration } from "~/utils/helpers/DurationUtils";
 import {
   useGetResourcePoolsQuery,
   usePostResourcePoolsMutation,
   type RemoteConfiguration,
 } from "../sessionsV2/api/computeResources.api";
-import { PAUSE_SESSION_WARNING_GRACE_PERIOD_SECONDS } from "../sessionsV2/session.constants";
+import {
+  SUGGESTED_HIBERNATION_THRESHOLD_MINUTES,
+  SUGGESTED_IDLE_THRESHOLD_MINUTES,
+  SUGGESTED_PAUSE_WARNING_MINUTES,
+} from "./adminComputeResources.constants";
 import type { ResourcePoolForm } from "./adminComputeResources.types";
-import { poolRequiresIntegerCpu } from "./adminComputeResources.utils";
+import {
+  isThresholdEmpty,
+  poolRequiresIntegerCpu,
+  thresholdMinutesToSeconds,
+  validatePauseWarningMinutes,
+} from "./adminComputeResources.utils";
 import ResourcePoolClusterIdInput from "./forms/ResourcePoolClusterIdInput";
 import ResourcePoolRemoteSection from "./forms/ResourcePoolRemoteSection";
 
@@ -71,9 +77,6 @@ interface AddResourcePoolModalProps {
 function AddResourcePoolModal({ isOpen, toggle }: AddResourcePoolModalProps) {
   // Fetch existing resource pools and default values
   const { data: resourcePools } = useGetResourcePoolsQuery({});
-  const { params } = useContext(AppContext);
-  const cullingThresholds =
-    params?.CULLING_THRESHOLDS ?? DEFAULT_APP_PARAMS["CULLING_THRESHOLDS"];
   const defaultSessionClass = useMemo(
     () =>
       resourcePools
@@ -109,9 +112,9 @@ function AddResourcePoolModal({ isOpen, toggle }: AddResourcePoolModalProps) {
         memory: defaultQuota.memory,
         gpu: defaultQuota.gpu,
       },
-      idleThresholdMinutes: undefined,
-      pauseWarningMinutes: undefined,
-      hibernationThresholdMinutes: undefined,
+      idleThresholdMinutes: SUGGESTED_IDLE_THRESHOLD_MINUTES,
+      pauseWarningMinutes: SUGGESTED_PAUSE_WARNING_MINUTES,
+      hibernationThresholdMinutes: SUGGESTED_HIBERNATION_THRESHOLD_MINUTES,
       clusterId: "",
       remote: {
         enabled: false,
@@ -176,15 +179,13 @@ function AddResourcePoolModal({ isOpen, toggle }: AddResourcePoolModalProps) {
         resourcePool: {
           classes: populatedClass ? [populatedClass] : [],
           default: false,
-          hibernation_threshold: data.hibernationThresholdMinutes
-            ? data.hibernationThresholdMinutes * 60
-            : undefined,
-          idle_threshold: data.idleThresholdMinutes
-            ? data.idleThresholdMinutes * 60
-            : undefined,
-          hibernation_warning_period: data.pauseWarningMinutes
-            ? data.pauseWarningMinutes * 60
-            : undefined,
+          hibernation_threshold: thresholdMinutesToSeconds(
+            data.hibernationThresholdMinutes,
+          ),
+          idle_threshold: thresholdMinutesToSeconds(data.idleThresholdMinutes),
+          hibernation_warning_period: thresholdMinutesToSeconds(
+            data.pauseWarningMinutes,
+          ),
           name: data.name,
           public: data.public,
           quota: data.quota,
@@ -205,9 +206,9 @@ function AddResourcePoolModal({ isOpen, toggle }: AddResourcePoolModalProps) {
         memory: defaultQuota.memory,
         gpu: defaultQuota.gpu,
       },
-      idleThresholdMinutes: undefined,
-      pauseWarningMinutes: undefined,
-      hibernationThresholdMinutes: undefined,
+      idleThresholdMinutes: SUGGESTED_IDLE_THRESHOLD_MINUTES,
+      pauseWarningMinutes: SUGGESTED_PAUSE_WARNING_MINUTES,
+      hibernationThresholdMinutes: SUGGESTED_HIBERNATION_THRESHOLD_MINUTES,
       clusterId: "",
       remote: {
         enabled: false,
@@ -282,96 +283,119 @@ function AddResourcePoolModal({ isOpen, toggle }: AddResourcePoolModalProps) {
           </div>
           <div>
             <Label className="form-label" for="addResourcePoolIdleThreshold">
-              Maximum idle time before pausing (minutes)
+              Idle time before pausing (minutes, 0 means never)
             </Label>
             <Controller
               control={control}
               name="idleThresholdMinutes"
-              render={({ field }) => (
-                <Input
-                  className={cx(
-                    "form-control",
-                    errors.idleThresholdMinutes && "is-invalid",
-                  )}
-                  id="addResourcePoolIdleThreshold"
-                  min="1"
-                  placeholder="idle threshold"
-                  step="1"
-                  type="number"
-                  {...field}
-                />
+              render={({ field, fieldState: { error } }) => (
+                <>
+                  <Input
+                    className={cx(
+                      "form-control",
+                      (error || isThresholdEmpty(field.value)) && "is-invalid",
+                    )}
+                    id="addResourcePoolIdleThreshold"
+                    min="0"
+                    placeholder="idle threshold"
+                    step="1"
+                    type="number"
+                    {...field}
+                    value={field.value ?? ""}
+                  />
+                  <div
+                    className="invalid-feedback"
+                    data-cy="addResourcePoolIdleThreshold-feedback"
+                  >
+                    {error
+                      ? error.message ||
+                        "Please enter a positive number or leave blank."
+                      : "If you leave this empty, the session will never automatically pause."}
+                  </div>
+                </>
               )}
-              rules={{ min: 1 }}
-            />
-            <div className="invalid-feedback">
-              Please enter a number greater than 0 or leave blank.
-            </div>
-            <ResourcePoolDefaultThreshold
-              duration={cullingThresholds.registered.idle}
+              rules={{ min: 0 }}
             />
           </div>
-          <div>
-            <Label
-              className="form-label"
-              for="addResourcePoolPauseWarningMinutes"
-            >
-              How long in advance users are warned about pausing (minutes)
-            </Label>
-            <Controller
-              control={control}
-              name="pauseWarningMinutes"
-              render={({ field }) => (
-                <Input
-                  className={cx(
-                    "form-control",
-                    errors.pauseWarningMinutes && "is-invalid",
-                  )}
-                  id="addResourcePoolPauseWarningMinutes"
-                  min="1"
-                  placeholder="pause warning"
-                  step="1"
-                  type="number"
-                  {...field}
-                />
-              )}
-              rules={{ min: 1 }}
-            />
-            <div className="invalid-feedback">
-              Please enter a number greater than 0 or leave blank.
-            </div>
-            <ResourcePoolDefaultPauseWarning />
-          </div>
+
           <div>
             <Label
               className="form-label"
               for="addResourcePoolHibernationThreshold"
             >
-              Maximum hibernation time before deleting (minutes)
+              Paused time before stopping (minutes, 0 means never)
             </Label>
             <Controller
               control={control}
               name="hibernationThresholdMinutes"
-              render={({ field }) => (
-                <Input
-                  className={cx(
-                    "form-control",
-                    errors.hibernationThresholdMinutes && "is-invalid",
-                  )}
-                  id="addResourcePoolHibernationThreshold"
-                  placeholder="hibernation threshold"
-                  type="number"
-                  min="1"
-                  step="1"
-                  {...field}
-                />
+              render={({ field, fieldState: { error } }) => (
+                <>
+                  <Input
+                    className={cx(
+                      "form-control",
+                      (error || isThresholdEmpty(field.value)) && "is-invalid",
+                    )}
+                    id="addResourcePoolHibernationThreshold"
+                    min="0"
+                    placeholder="hibernation threshold"
+                    step="1"
+                    type="number"
+                    {...field}
+                    value={field.value ?? ""}
+                  />
+                  <div
+                    className="invalid-feedback"
+                    data-cy="addResourcePoolHibernationThreshold-feedback"
+                  >
+                    {error
+                      ? error.message ||
+                        "Please enter a positive number or leave blank."
+                      : "If you leave this empty, the session will never automatically hibernate."}
+                  </div>
+                </>
               )}
-              rules={{ required: false, min: 1 }}
+              rules={{ min: 0 }}
             />
-            <div className="invalid-feedback">
-              Please enter a number greater than 0 or leave blank.
-            </div>
-            <ResourcePoolDefaultThreshold
-              duration={cullingThresholds.registered.hibernation}
+          </div>
+
+          <div>
+            <Label
+              className="form-label"
+              for="addResourcePoolPauseWarningMinutes"
+            >
+              How long in advance users are warned about pausing (minutes, 0
+              means never)
+            </Label>
+            <Controller
+              control={control}
+              name="pauseWarningMinutes"
+              render={({ field, fieldState: { error } }) => (
+                <>
+                  <Input
+                    className={cx(
+                      "form-control",
+                      (error || isThresholdEmpty(field.value)) && "is-invalid",
+                    )}
+                    id="addResourcePoolPauseWarningMinutes"
+                    min="0"
+                    placeholder="pause warning"
+                    step="1"
+                    type="number"
+                    {...field}
+                    value={field.value ?? ""}
+                  />
+                  <div
+                    className="invalid-feedback"
+                    data-cy="addResourcePoolPauseWarningMinutes-feedback"
+                  >
+                    {error
+                      ? error.message ||
+                        "Please enter a positive number or leave blank."
+                      : "If you leave this empty, users will never receive warnings before pausing."}
+                  </div>
+                </>
+              )}
+              rules={{ min: 0, validate: validatePauseWarningMinutes }}
             />
           </div>
 
@@ -456,27 +480,4 @@ function AddResourcePoolModal({ isOpen, toggle }: AddResourcePoolModalProps) {
       </ModalFooter>
     </Modal>
   );
-}
-
-export function ResourcePoolDefaultPauseWarning() {
-  return (
-    <Label className="form-text">
-      {`Default: ${toFullHumanDuration(PAUSE_SESSION_WARNING_GRACE_PERIOD_SECONDS)}. `}
-      The value must be lower than the idle time before pausing.
-    </Label>
-  );
-}
-
-interface ResourcePoolDefaultThresholdInterface {
-  duration?: number;
-}
-export function ResourcePoolDefaultThreshold({
-  duration,
-}: ResourcePoolDefaultThresholdInterface) {
-  const text = useMemo(() => {
-    if (!duration) return "No default threshold available.";
-    return `Default threshold: ${toFullHumanDuration(duration)}`;
-  }, [duration]);
-
-  return <Label className="form-text">{text}</Label>;
 }

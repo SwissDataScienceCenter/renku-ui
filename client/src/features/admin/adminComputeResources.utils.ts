@@ -81,3 +81,41 @@ export function buildResourceFlavorPatch(data: ResourceFlavorForm) {
     description: data.description.trim(),
   };
 }
+
+/** Whether a resource pool threshold input has no value (0 is a value). */
+export function isThresholdEmpty(value: unknown): boolean {
+  return value == null || `${value}`.trim() === "";
+}
+
+export function thresholdMinutesToSeconds(
+  minutes: number | string | null | undefined,
+): number | undefined {
+  if (minutes == null || `${minutes}`.trim() === "") {
+    return undefined;
+  }
+  const value = Number(minutes);
+  if (!Number.isFinite(value) || value <= 0) {
+    return undefined;
+  }
+  return Math.round(value * 60);
+}
+
+export function validatePauseWarningMinutes(
+  pauseWarningMinutes: unknown,
+  { idleThresholdMinutes }: { idleThresholdMinutes?: number | string },
+): true | string {
+  const warning = thresholdMinutesToSeconds(
+    pauseWarningMinutes as number | string | undefined,
+  );
+  if (warning == null) {
+    return true;
+  }
+  const idle = thresholdMinutesToSeconds(idleThresholdMinutes);
+  if (idle == null) {
+    return "A pause warning requires a maximum idle time.";
+  }
+  if (warning >= idle) {
+    return "The pause warning must be shorter than the maximum idle time.";
+  }
+  return true;
+}

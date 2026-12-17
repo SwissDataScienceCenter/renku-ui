@@ -22,7 +22,10 @@ import {
   buildResourceClassRemote,
   buildResourceFlavor,
   buildResourceFlavorPatch,
+  isThresholdEmpty,
   poolRequiresIntegerCpu,
+  thresholdMinutesToSeconds,
+  validatePauseWarningMinutes,
 } from "./adminComputeResources.utils";
 
 const FLAVOR_FORM = {
@@ -150,5 +153,67 @@ describe("buildResourceFlavorPatch", () => {
       default_storage: 20,
       max_storage: 200,
     });
+  });
+});
+
+describe("isThresholdEmpty", () => {
+  it("detects empty values", () => {
+    expect(isThresholdEmpty(undefined)).toBe(true);
+    expect(isThresholdEmpty(null)).toBe(true);
+    expect(isThresholdEmpty("")).toBe(true);
+    expect(isThresholdEmpty(" ")).toBe(true);
+  });
+
+  it("does not consider 0 as empty", () => {
+    expect(isThresholdEmpty(0)).toBe(false);
+    expect(isThresholdEmpty("0")).toBe(false);
+    expect(isThresholdEmpty("10")).toBe(false);
+  });
+});
+
+describe("thresholdMinutesToSeconds", () => {
+  it("converts minutes to seconds", () => {
+    expect(thresholdMinutesToSeconds(10)).toBe(600);
+    expect(thresholdMinutesToSeconds("1440")).toBe(86400);
+  });
+
+  it("returns undefined when there is no value", () => {
+    expect(thresholdMinutesToSeconds(undefined)).toBeUndefined();
+    expect(thresholdMinutesToSeconds(null)).toBeUndefined();
+    expect(thresholdMinutesToSeconds("")).toBeUndefined();
+    expect(thresholdMinutesToSeconds(" ")).toBeUndefined();
+    expect(thresholdMinutesToSeconds(0)).toBeUndefined();
+    expect(thresholdMinutesToSeconds("0")).toBeUndefined();
+  });
+});
+
+describe("validatePauseWarningMinutes", () => {
+  it("accepts an empty warning", () => {
+    expect(validatePauseWarningMinutes("", {})).toBe(true);
+    expect(validatePauseWarningMinutes(0, { idleThresholdMinutes: 60 })).toBe(
+      true,
+    );
+  });
+
+  it("accepts a warning shorter than the idle time", () => {
+    expect(
+      validatePauseWarningMinutes("10", { idleThresholdMinutes: "60" }),
+    ).toBe(true);
+  });
+
+  it("rejects a warning without an idle time", () => {
+    expect(validatePauseWarningMinutes(10, {})).toEqual(expect.any(String));
+    expect(
+      validatePauseWarningMinutes(10, { idleThresholdMinutes: "" }),
+    ).toEqual(expect.any(String));
+  });
+
+  it("rejects a warning not shorter than the idle time", () => {
+    expect(
+      validatePauseWarningMinutes(60, { idleThresholdMinutes: 60 }),
+    ).toEqual(expect.any(String));
+    expect(
+      validatePauseWarningMinutes(90, { idleThresholdMinutes: 60 }),
+    ).toEqual(expect.any(String));
   });
 });
