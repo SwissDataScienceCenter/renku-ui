@@ -167,9 +167,9 @@ export function RemotePoolEnvVariablesBadge({
             >
               Sessions on the{" "}
               <span className="fw-bold">{resourcePool.name}</span> resource pool
-              run with your <span className="fw-bold">{providerName}</span>{" "}
-              account. Connect it from the{" "}
-              <Link to={integrationLink}>Integrations</Link> page.
+              require a <span className="fw-bold">{providerName}</span> account.
+              Connect it from the <Link to={integrationLink}>Integrations</Link>{" "}
+              page.
             </p>
           )}
           {hasMissingEnvVariables && (
